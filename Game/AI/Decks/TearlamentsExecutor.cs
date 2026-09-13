@@ -2126,7 +2126,8 @@ namespace WindBot.Game.AI.Decks
         }
         private bool MudoratheSwordOracleEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultCheckWhetherCardIsNegated(
+                Card, leavesFieldAsCost: Card.Location == CardLocation.MonsterZone)) return false;
             if (Card.Location == CardLocation.Hand)
             {
                 if ((Bot.Hand.Count(card => card != null && card.Id == CardId.AgidotheAncientSentinel) <= 0 || activate_AgidotheAncientSentinel_2)

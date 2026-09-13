@@ -19,7 +19,6 @@ namespace WindBot.Game.AI.Decks
         List<int> CombosInHand;
 
 
-        List<int> Impermanence_list = new List<int>();
         public class CardId
         {
             public const int JackJaguar = 56003780;
@@ -784,17 +783,6 @@ namespace WindBot.Game.AI.Decks
             {
                 if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !m.IsDisabled() && Duel.LastChainPlayer != 0)
                 {
-                    if (Card.Location == CardLocation.SpellZone)
-                    {
-                        for (int i = 0; i < 5; ++i)
-                        {
-                            if (Bot.SpellZone[i] == Card)
-                            {
-                                Impermanence_list.Add(i);
-                                break;
-                            }
-                        }
-                    }
                     if (Card.Location == CardLocation.Hand)
                     {
                         AI.SelectPlace(SelectSTPlace(Card, true));
@@ -831,7 +819,6 @@ namespace WindBot.Game.AI.Decks
                         if (card.IsFaceup() && !card.IsShouldNotBeTarget() && !card.IsShouldNotBeSpellTrapTarget())
                         {
                             AI.SelectCard(card);
-                            Impermanence_list.Add(this_seq);
                             return true;
                         }
                     }
@@ -842,17 +829,6 @@ namespace WindBot.Game.AI.Decks
                 return false;
             // negate monsters
             if (is_should_not_negate() && LastChainCard.Location == CardLocation.MonsterZone) return false;
-            if (Card.Location == CardLocation.SpellZone)
-            {
-                for (int i = 0; i < 5; ++i)
-                {
-                    if (Bot.SpellZone[i] == Card)
-                    {
-                        Impermanence_list.Add(i);
-                        break;
-                    }
-                }
-            }
             if (Card.Location == CardLocation.Hand)
             {
                 AI.SelectPlace(SelectSTPlace(Card, true));
@@ -899,7 +875,7 @@ namespace WindBot.Game.AI.Decks
                     && DefaultTrap() && spell_trap_activate(true);
         }
 
-        public bool spell_trap_activate(bool isCounter = false, ClientCard target = null)
+        private bool spell_trap_activate(bool isCounter = false, ClientCard target = null)
         {
             if (target == null) target = Card;
             if (target.Location != CardLocation.SpellZone && target.Location != CardLocation.Hand) return true;
@@ -939,7 +915,7 @@ namespace WindBot.Game.AI.Decks
                 int zone = (int)Math.Pow(2, seq);
                 if (Bot.SpellZone[seq] == null)
                 {
-                    if (card != null && card.Location == CardLocation.Hand && avoid_Impermanence && Impermanence_list.Contains(seq)) continue;
+                    if (card != null && card.Location == CardLocation.Hand && avoid_Impermanence && infiniteImpermanenceNegatedColumns.Contains(seq)) continue;
                     return zone;
                 };
             }

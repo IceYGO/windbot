@@ -570,7 +570,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool SpeedroidTaketomborgeff()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultCheckWhetherCardIsNegated(Card, leavesFieldAsCost: true)) return false;
             if (Bot.HasInDeck(CardId.SpeedroidRedEyedDice) &&
                 Bot.HasInMonstersZone(CardId.SpeedroidTerrortop))
             {

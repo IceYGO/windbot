@@ -1090,7 +1090,7 @@ namespace WindBot.Game.AI.Decks
         private bool CelticMysticSummon()
         {
             return !ShouldWaitForGallantThief() &&
-                !DefaultCheckWhetherCardIsNegated(Card) &&
+                !DefaultWouldCardBeNegatedOnField(Card) &&
                 (Bot.Hand.Any(c => c != null && c != Card &&
                      IsRitualRelatedCard(c)) ||
                  Bot.Hand.Any(IsRitualMonster));
@@ -1564,7 +1564,7 @@ namespace WindBot.Game.AI.Decks
             return Duel.CurrentChain.Count == 0 &&
                 Duel.MainPhase.SummonableCards.Any(c => c != null &&
                     c.IsCode(CardId.CelticMystic) &&
-                    !DefaultCheckWhetherCardIsNegated(c) &&
+                    !DefaultWouldCardBeNegatedOnField(c) &&
                     (Bot.Hand.Any(handCard => handCard != null && handCard != c &&
                          IsRitualRelatedCard(handCard)) ||
                      Bot.Hand.Any(IsRitualMonster)));
@@ -1601,7 +1601,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool EcclesiaActivate()
         {
-            if (ShouldWaitForGallantThief() || DefaultCheckWhetherCardIsNegated(Card))
+            if (ShouldWaitForGallantThief() || DefaultCheckWhetherCardIsNegated(Card, leavesFieldAsCost: true))
                 return false;
 
             if (Card.Location == CardLocation.MonsterZone)

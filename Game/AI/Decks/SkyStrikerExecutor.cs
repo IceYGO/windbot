@@ -949,7 +949,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool RayeEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultCheckWhetherCardIsNegated(Card, leavesFieldAsCost: true))
                 return false;
             if (Card.Location == CardLocation.Grave)
             {
@@ -1262,7 +1262,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool LinkuribohEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultCheckWhetherCardIsNegated(Card, leavesFieldAsCost: true))
                 return false;
             if (Card.Location != CardLocation.Grave)
                 return Duel.Player == 1 && Bot.BattlingMonster != null;

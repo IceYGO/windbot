@@ -428,7 +428,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool SolarRechargeEffect()
         {
-            if (!ShouldMillCards() || DefaultSpellWillBeNegated())
+            if (!ShouldMillCards() || DefaultWouldEffectBeNegated(Card))
                 return false;
 
             List<ClientCard> discards = GetDiscardPriority(true);
@@ -438,7 +438,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool ChargeOfTheLightBrigadeEffect()
         {
-            if (!ShouldMillCards() || DefaultSpellWillBeNegated())
+            if (!ShouldMillCards() || DefaultWouldEffectBeNegated(Card))
                 return false;
 
             List<int> priority = new List<int>();
@@ -464,7 +464,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool ReinforcementOfTheArmyEffect()
         {
-            if (DefaultSpellWillBeNegated())
+            if (DefaultWouldEffectBeNegated(Card))
                 return false;
 
             bool hasGoblindberghTarget = Bot.Hand.Any(card =>
@@ -686,7 +686,7 @@ namespace WindBot.Game.AI.Decks
             if (Card.Location != CardLocation.MonsterZone ||
                 ActivateDescription != Util.GetStringId(CardId.Felis, 1) ||
                 !ShouldMillCards() ||
-                DefaultCheckWhetherCardIsNegated(Card))
+                DefaultCheckWhetherCardIsNegated(Card, leavesFieldAsCost: true))
             {
                 return false;
             }

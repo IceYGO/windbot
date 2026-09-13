@@ -233,7 +233,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool TourGuideFromTheUnderworldSummon()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultWouldCardBeNegatedOnField(Card)) return false;
             if (!Bot.HasInDeck(CardId.TourGuideFromTheUnderworld) && !Bot.HasInDeck(CardId.Sangan))
                 return false;
             return true;
