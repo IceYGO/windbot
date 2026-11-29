@@ -1352,9 +1352,10 @@ namespace WindBot.Game
         {
             packet.ReadByte(); // player
             bool finishable = packet.ReadByte() != 0;
-            bool cancelable = packet.ReadByte() != 0 || finishable;
+            bool cancelable = packet.ReadByte() != 0;
             packet.ReadByte(); // min, display only
             packet.ReadByte(); // max, display only
+            // This protocol allows selecting exactly one card or ending the selection per response; min and max are only used for UI display.
 
             IList<ClientCard> cards = new List<ClientCard>();
             IList<int> candidateIndexes = new List<int>();
@@ -1382,9 +1383,10 @@ namespace WindBot.Game
                 candidateIndexes.Add(i);
             }
             int count2 = packet.ReadByte();
-            // The second group contains cards that an interactive client may click to undo
-            // an earlier selection. The bot only advances through the still-valid first group
-            // and does not backtrack here, so these cards are consumed but not exposed to the AI.
+            // The second group contains cards that are selected already and an interactive client may return one card among them
+            // to undo an earlier selection. We assume the bot only advances through the first group and does not backtrack here,
+            // so these cards are consumed but not exposed to the AI.
+            // TODO: handle the second group properly if needed.
             for (int i = 0; i < count2; ++i)
             {
                 int id = packet.ReadInt32();
@@ -1401,17 +1403,19 @@ namespace WindBot.Game
                 if (card.Id == 0 || card.Location == CardLocation.Deck)
                     card.SetId(id);
             }
-            // Protocol cancellation abandons the entire selection rather than undoing one card.
-            // WindBot never intentionally takes that path; this flag is only useful to the bot
-            // as the shared finish response after a card has already been selected.
-            if (count2 == 0) cancelable = false;
 
             // Unlike OnSelectCard, we don't reset _select_hint here.
             // Lua helpers such as SelectSubGroup use this hint message repeatedly for one selection.
 
+            // Both canceling and finishing use a -1 response in the protocol and are handled identically by SendCardSelectionResponse.
+            bool protocolEndSelect = cancelable || finishable;
+            // Canceling before any cards are selected (count2 == 0) usually means backing out of an unintended action,
+            // WindBot never intentionally takes that path, so ignore the protocol cancellation permission at this point
+            // unless the script already set finishable to true, which allows finishing with no cards selected.
+            bool AIEndSelect = finishable || (count2 > 0 && cancelable);
             int selectionMin = finishable ? 0 : 1;
-            IList<ClientCard> selected = _ai.OnSelectCard(cards, selectionMin, 1, _select_hint, cancelable);
-            SendCardSelectionResponse(cards, candidateIndexes, selected, selectionMin, 1, cancelable);
+            IList<ClientCard> selected = _ai.OnSelectCard(cards, selectionMin, 1, _select_hint, AIEndSelect);
+            SendCardSelectionResponse(cards, candidateIndexes, selected, selectionMin, 1, protocolEndSelect);
         }
 
         private void OnSelectCard(BinaryReader packet)

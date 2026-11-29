@@ -462,6 +462,19 @@ namespace WindBot.Game
             return selected;
         }
 
+        /// <summary>
+        /// Validates the card selection returned by the executor. Ensures the selection meets the required constraints.
+        /// </summary>
+        /// <param name="selected">List of selected cards.</param>
+        /// <param name="cards">List of activable cards.</param>
+        /// <param name="min">Minimum number of cards that must be selected.</param>
+        /// <param name="max">Maximum number of cards that can be selected.</param>
+        /// <param name="cancelable">
+        /// Indicates if the selection can be canceled.
+        /// When min is nonzero, true allows an empty selection to finish or cancel the selection process.
+        /// When min is zero, both true and false allow an empty selection, which usually means finishing the selection process.
+        /// </param>
+        /// <returns>Validated list of selected cards or null if invalid.</returns>
         private IList<ClientCard> ValidateCardSelection(IList<ClientCard> selected, IList<ClientCard> cards, int min, int max, bool cancelable)
         {
             if (selected == null)
