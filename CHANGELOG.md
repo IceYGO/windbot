@@ -1,6 +1,7 @@
 # Changelog
 
 ## Current (latest)
+ - Add RaiseMoon deck (v2): 41-card build, side deck removed, stale card logic removed
 
  - New deck: Ashtra, SirokamiDarkMagician
  - Improve BE2025 combos
