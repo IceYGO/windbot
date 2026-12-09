@@ -2,6 +2,7 @@
 
 ## Current (latest)
 
+ - Add Winter Raven engine to the Ashtra deck
  - New deck: Ashtra, SirokamiDarkMagician
  - Improve BE2025 combos
  - New deck: Elfnote
