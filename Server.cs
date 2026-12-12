@@ -5,6 +5,7 @@ using System.Net;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Web;
 using WindBot.Game.AI;
 
@@ -13,6 +14,8 @@ namespace WindBot
     internal static class Server
     {
         private const string JsonContentType = "application/json; charset=utf-8";
+        private const int RequestConcurrency = 8;
+        private static readonly TimeSpan _sendTimeout = TimeSpan.FromSeconds(30);
         private static readonly Lazy<byte[]> _defaultBotsJson = new Lazy<byte[]>(GetDefaultBotsJSON);
 
         [DataContract]
@@ -90,44 +93,60 @@ namespace WindBot
                 listener.Prefixes.Add(prefix);
                 listener.Start();
                 Logger.WriteLine("WindBot listening on " + prefix);
-                while (true)
-                {
-                    try
-                    {
-                        HttpListenerContext context = listener.GetContext();
-                        using (HttpListenerResponse response = context.Response)
-                        {
-                            ServerResponse result;
-                            try
-                            {
-                                result = Dispatch(context);
-                            }
-                            catch (Exception ex)
-                            {
-                                result = new ApiResponse(HttpStatusCode.InternalServerError, "Internal server error.");
-                                Logger.WriteErrorLine("HTTP request failed", ex);
-                            }
+                var workers = new Task[RequestConcurrency];
+                for (int i = 0; i < workers.Length; i++)
+                    workers[i] = ProcessRequestsAsync(listener);
+                Task.WhenAll(workers).GetAwaiter().GetResult();
+            }
+        }
 
-                            using (Stream body = result.Body)
-                            {
-                                response.StatusCode = (int)result.Status;
-                                response.ContentType = result.ContentType;
-                                if (result.ContentType == JsonContentType)
-                                    response.Headers["Cache-Control"] = "no-store";
-                                response.ContentLength64 = body.Length;
-                                if (context.Request.HttpMethod != "HEAD")
-                                    body.CopyTo(response.OutputStream);
-                            }
+        private static async Task ProcessRequestsAsync(HttpListener listener)
+        {
+            // Start all workers even if requests are already queued and complete synchronously.
+            await Task.Yield();
+            while (listener.IsListening)
+            {
+                HttpListenerContext context = null;
+                try
+                {
+                    context = await listener.GetContextAsync();
+                    using (HttpListenerResponse response = context.Response)
+                    {
+                        ServerResponse result;
+                        try
+                        {
+                            result = Dispatch(context);
+                        }
+                        catch (Exception ex)
+                        {
+                            result = new ApiResponse(HttpStatusCode.InternalServerError, "Internal server error.");
+                            Logger.WriteErrorLine("HTTP request failed", ex);
+                        }
+
+                        using (Stream body = result.Body)
+                        {
+                            response.StatusCode = (int)result.Status;
+                            response.ContentType = result.ContentType;
+                            if (result.ContentType == JsonContentType)
+                                response.Headers["Cache-Control"] = "no-store";
+                            response.ContentLength64 = body.Length;
+                            if (context.Request.HttpMethod == "HEAD")
+                                continue;
+
+                            // A cancellation token alone may not interrupt an outstanding HTTP write.
+                            using (var timeout = new CancellationTokenSource(_sendTimeout))
+                            using (timeout.Token.Register(response.Abort))
+                                await body.CopyToAsync(response.OutputStream, 81920, timeout.Token);
                         }
                     }
-                    catch (HttpListenerException ex)
-                    {
-                        Logger.WriteErrorLine("HTTP listener error", ex);
-                    }
-                    catch (IOException ex)
-                    {
-                        Logger.WriteErrorLine("HTTP response failed", ex);
-                    }
+                }
+                catch (Exception ex)
+                {
+                    if (!listener.IsListening)
+                        return;
+                    Logger.WriteErrorLine(context == null ? "HTTP listener error" : "HTTP response failed", ex);
+                    if (context == null)
+                        await Task.Delay(100);
                 }
             }
         }
