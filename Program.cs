@@ -1,8 +1,6 @@
 ﻿using System;
 using System.IO;
 using System.Threading;
-using System.Net;
-using System.Web;
 using System.Diagnostics;
 using WindBot.Game;
 using WindBot.Game.AI;
@@ -23,6 +21,11 @@ namespace WindBot
         {
             Logger.WriteLine("WindBot starting...");
 
+            for (int i = 0; i < args.Length; ++i)
+            {
+                if (string.Equals(args[i], "serve", StringComparison.OrdinalIgnoreCase))
+                    args[i] = "ServerMode=True";
+            }
             Config.Load(args);
 
             string databasePath = Config.GetString("DbPath", "cards.cdb");
@@ -33,9 +36,7 @@ namespace WindBot
 
             if (ServerMode)
             {
-                // Run in server mode, provide a http interface to create bot.
-                int serverPort = Config.GetInt("ServerPort", 2399);
-                RunAsServer(serverPort);
+                Server.Run();
             }
             else
             {
@@ -88,88 +89,7 @@ namespace WindBot
             Run(Info);
         }
 
-        private static void RunAsServer(int ServerPort)
-        {
-            using (HttpListener MainServer = new HttpListener())
-            {
-                MainServer.AuthenticationSchemes = AuthenticationSchemes.Anonymous;
-                MainServer.Prefixes.Add("http://+:" + ServerPort + "/");
-                MainServer.Start();
-                Logger.WriteLine("WindBot server start successed.");
-                Logger.WriteLine("HTTP GET http://127.0.0.1:" + ServerPort + "/?name=WindBot&host=127.0.0.1&port=7911 to call the bot.");
-                while (true)
-                {
-                    try
-                    {
-                    HttpListenerContext ctx = MainServer.GetContext();
-                    var queryParams = HttpUtility.ParseQueryString(ctx.Request.Url.Query);
-
-                    WindBotInfo Info = new WindBotInfo();
-                    Info.Name = queryParams.Get("name");
-                    Info.Deck = queryParams.Get("deck");
-                    Info.Host = queryParams.Get("host");
-                    string port = queryParams.Get("port");
-                    if (port != null)
-                        Info.Port = Int32.Parse(port);
-                    string deckfile = queryParams.Get("deckfile"); // Obsoleted
-                    string dialog = queryParams.Get("dialog");
-                    if (dialog != null)
-                        Info.Dialog = dialog;
-                    string version = queryParams.Get("version");
-                    if (version != null)
-                        Info.Version = Int16.Parse(version);
-                    string password = queryParams.Get("password");
-                    if (password != null)
-                        Info.HostInfo = password;
-                    string hand = queryParams.Get("hand");
-                    if (hand != null)
-                        Info.Hand = Int32.Parse(hand);
-                    string debug = queryParams.Get("debug");
-                    if (debug != null)
-                        Info.Debug= bool.Parse(debug);
-                    string chat = queryParams.Get("chat");
-                    if (chat != null)
-                        Info.Chat = bool.Parse(chat);
-
-                    if (Info.Name == null || Info.Host == null || port == null || deckfile != null)
-                    {
-                        ctx.Response.StatusCode = 400;
-                        ctx.Response.Close();
-                    }
-                    else if (Info.Deck != null && !DecksManager.HasDeck(Info.Deck))
-                    {
-                        ctx.Response.StatusCode = 404;
-                        ctx.Response.Close();
-                    }
-                    else
-                    {
-                        ctx.Response.StatusCode = 200;
-                        try
-                        {
-                            Thread workThread = new Thread(new ParameterizedThreadStart(Run));
-                            workThread.Start(Info);
-                        }
-                        catch (Exception ex)
-                        {
-                            if (Debugger.IsAttached)
-                                throw;
-                            Logger.WriteErrorLine("Start Thread Error", ex);
-                            ctx.Response.StatusCode = 500;
-                        }
-                        ctx.Response.Close();
-                    }
-                    }
-                    catch (Exception ex)
-                    {
-                        if (Debugger.IsAttached)
-                            throw;
-                        Logger.WriteErrorLine("Parse Http Request Error", ex);
-                    }
-                }
-            }
-        }
-
-        private static void Run(object o)
+        internal static void Run(object o)
         {
             // All errors should be caught instead of causing the program to crash.
             GameClient client = null;
