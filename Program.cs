@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Diagnostics;
@@ -54,22 +55,18 @@ namespace WindBot
         public static void InitDatas(string databasePath)
         {
             DecksManager.Init();
-            string absolutePath = Path.GetFullPath(databasePath);
-            if (!File.Exists(absolutePath))
-                // In case windbot is placed in a folder under ygopro folder
-                absolutePath = Path.GetFullPath("../" + databasePath);
-            if (!File.Exists(absolutePath))
-                // In case windbot is placed in a folder under ygopro2 folder
-                absolutePath = Path.GetFullPath("../cdb/" + databasePath);
-            if (!File.Exists(absolutePath))
+            foreach (string path in SplitPaths(databasePath))
             {
-                Logger.WriteErrorLine("Can't find cards database file.", null);
-                Logger.WriteErrorLine("Please place cards.cdb next to WindBot.exe or Bot.exe .", null);
-                Logger.WriteLine("Press any key to quit...");
-                Console.ReadKey();
-                System.Environment.Exit(1);
+                if (!File.Exists(path))
+                    continue;
+                NamedCardsManager.Init(Path.GetFullPath(path));
+                return;
             }
-            NamedCardsManager.Init(absolutePath);
+            Logger.WriteErrorLine("Can't find YGOPro cards database file.", null);
+            Logger.WriteErrorLine("Please place cards.cdb next to WindBot.exe or configure DbPath correctly.", null);
+            Logger.WriteLine("Press any key to quit...");
+            Console.ReadKey();
+            Environment.Exit(1);
         }
 
         private static void RunFromArgs()
@@ -132,21 +129,49 @@ namespace WindBot
             }
         }
 
+        private static IEnumerable<string> SplitPaths(string paths)
+        {
+            int i = 0;
+            while (i < paths.Length)
+            {
+                if (char.IsWhiteSpace(paths[i]) || paths[i] == ';')
+                {
+                    i++;
+                    continue;
+                }
+
+                string path;
+                if (paths[i] == '"' || paths[i] == '\'')
+                {
+                    int end = paths.IndexOf(paths[i], i + 1);
+                    if (end < 0)
+                        throw new FormatException("Missing closing quote in path list: " + paths);
+                    path = paths.Substring(i + 1, end - i - 1);
+                    i = end + 1;
+                    while (i < paths.Length && char.IsWhiteSpace(paths[i]))
+                        i++;
+                    if (i < paths.Length && paths[i] != ';')
+                        throw new FormatException("Expected ';' after quoted path: " + paths);
+                }
+                else
+                {
+                    int start = i;
+                    while (i < paths.Length && paths[i] != ';')
+                        i++;
+                    path = paths.Substring(start, i - start).TrimEnd();
+                }
+
+                if (path.Length > 0)
+                    yield return path;
+            }
+        }
+
         public static FileStream ReadFile(string directory, string filename, string extension)
         {
-            string tryfilename = filename + "." + extension;
-            string fullpath = Path.Combine(directory, tryfilename);
-            if (!File.Exists(fullpath))
-                fullpath = filename;
-            if (!File.Exists(fullpath))
-                fullpath = Path.Combine("../", filename);
-            if (!File.Exists(fullpath))
-                fullpath = Path.Combine("../deck/", filename);
-            if (!File.Exists(fullpath))
-                fullpath = Path.Combine("../", tryfilename);
-            if (!File.Exists(fullpath))
-                fullpath = Path.Combine("../deck/", tryfilename);
-            return new FileStream(fullpath, FileMode.Open, FileAccess.Read);
+            if (!filename.EndsWith("." + extension, StringComparison.OrdinalIgnoreCase))
+                filename += "." + extension;
+
+            return File.OpenRead(Path.Combine(directory, filename));
         }
     }
 }

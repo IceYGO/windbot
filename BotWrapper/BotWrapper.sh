@@ -1,5 +1,7 @@
 #!/bin/bash
 
+# TODO: change this script to python, handle random and deckfile
+
 cd windbot
 
 if [ "$#" -ne 3 ]; then

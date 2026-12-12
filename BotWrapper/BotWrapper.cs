@@ -40,7 +40,18 @@ namespace BotWrapper
                         MessageBox((IntPtr)0, "Can't find random bot with this flag!\n\nA totally random bot will appear instead.", "WindBot", MB_ICONERROR);
                     }
                 }
-                arg = arg.Replace("'", "\"");
+                // YGOPro passes a single option string. Resolve DeckFile before WindBot changes working directories.
+                const string option = @"(?<!\S)(\w+)=(['""]?)(.*?)\2(?=\s|$)";
+                arg = Regex.Replace(arg, option, m =>
+                {
+                    string key = m.Groups[1].Value;
+                    string value = m.Groups[3].Value;
+                    if (key.Equals("DeckFile", StringComparison.OrdinalIgnoreCase) && value.Length > 0)
+                        value = Path.GetFullPath(value);
+                    else if (m.Groups[2].Length == 0)
+                        return m.Value;
+                    return key + "=\"" + value + "\"";
+                });
                 if (int.Parse(args[1]) == 1)
                 {
                     arg += " Hand=1";
