@@ -176,6 +176,7 @@ namespace WindBot
                     }
                     switch (request.Url.AbsolutePath)
                     {
+                        case "/bots":
                         case "/bots.json":
                             string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "bots.json");
                             try
