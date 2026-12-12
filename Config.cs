@@ -7,10 +7,6 @@ namespace WindBot
 {
     public static class Config
     {
-        private static string CONFIG_FILE_OPTION = "Config";
-        private static char SEPARATOR_CHAR = '=';
-        private static char COMMENT_CHAR = '#';
-
         private static Dictionary<string, string> _fields;
         private static Dictionary<string, int> _integerCache;
         private static Dictionary<string, bool> _booleanCache;
@@ -20,19 +16,27 @@ namespace WindBot
             _integerCache = new Dictionary<string, int>();
             _booleanCache = new Dictionary<string, bool>();
 
+            // Priority 1: Command-line arguments
             _fields = LoadArgs(args);
 
-            string filename = GetString(CONFIG_FILE_OPTION);
-            if (filename != null)
+            // Priority 2: WindBot.user.conf, can be overridden by the command line
+            string filename = GetString("Config");
+            try
             {
-                Dictionary<string, string> fileFields = LoadFile(filename);
+                Dictionary<string, string> fileFields = LoadFile(filename ?? "WindBot.user.conf");
                 foreach (var pair in fileFields)
                 {
                     if (!_fields.ContainsKey(pair.Key))
                         _fields.Add(pair.Key, pair.Value);
                 }
             }
+            catch (FileNotFoundException)
+            {
+                if (filename != null)
+                    throw new Exception("Configuration file not found: " + filename);
+            }
 
+            // Priority 3: WindBot.exe.config (App.config)
             foreach (string key in ConfigurationManager.AppSettings)
             {
                 string normalizedKey = key.ToUpper();
@@ -48,7 +52,7 @@ namespace WindBot
             {
                 string option = args[i];
 
-                int position = option.IndexOf(SEPARATOR_CHAR);
+                int position = option.IndexOf('=');
 
                 if (position == -1)
                     throw new Exception("Invalid argument '" + option + "': no key/value separator");
@@ -75,11 +79,12 @@ namespace WindBot
                     string line = reader.ReadLine().Trim();
                     ++lineNumber;
 
-                    // Ignore empty lines and comments
-                    if (line.Length == 0 || line[0] == COMMENT_CHAR)
+                    // Ignore blank lines and comments starting with '#'
+                    if (line.Length == 0 || line[0] == '#')
                         continue;
 
-                    int position = line.IndexOf(SEPARATOR_CHAR);
+                    // Configuration entries use the key=value format
+                    int position = line.IndexOf('=');
 
                     if (position == -1)
                         throw new Exception("Invalid configuration file: no key/value separator line " + lineNumber);
