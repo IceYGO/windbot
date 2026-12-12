@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Runtime.Serialization;
@@ -11,28 +12,71 @@ namespace WindBot
 {
     internal static class Server
     {
+        private const string JsonContentType = "application/json; charset=utf-8";
+        private static readonly Lazy<byte[]> _defaultBotsJson = new Lazy<byte[]>(GetDefaultBotsJSON);
+
         [DataContract]
-        private sealed class ApiResponse
+        private sealed class BotList
+        {
+            [DataMember(Name = "windbots")]
+            public readonly List<BotEntry> Bots = new List<BotEntry>();
+        }
+
+        [DataContract]
+        private sealed class BotEntry
+        {
+            [DataMember(Name = "name", Order = 0)]
+            public string Name;
+            [DataMember(Name = "deck", Order = 1)]
+            public string Deck;
+            [DataMember(Name = "dialog", Order = 2)]
+            public string Dialog;
+        }
+
+        private abstract class ServerResponse
         {
             public readonly HttpStatusCode Status;
-            public readonly Stream Icon;
+            public readonly string ContentType;
+            public readonly Stream Body;
 
-            [DataMember(Name = "success", Order = 0)]
-            public readonly bool Success;
-
-            [DataMember(Name = "message", Order = 1)]
-            public readonly string Message;
-
-            public ApiResponse(HttpStatusCode status, string message)
+            protected ServerResponse(HttpStatusCode status, string contentType, Stream body)
             {
                 Status = status;
-                Success = (int)status >= 200 && (int)status < 300;
-                Message = message;
+                ContentType = contentType;
+                Body = body;
+            }
+        }
+
+        private sealed class StreamResponse : ServerResponse
+        {
+            public StreamResponse(Stream body, string contentType)
+                : base(HttpStatusCode.OK, contentType, body)
+            {
+            }
+        }
+
+        private sealed class ApiResponse : ServerResponse
+        {
+            [DataContract]
+            private sealed class ApiResult
+            {
+                [DataMember(Name = "success", Order = 0)]
+                public bool Success;
+
+                [DataMember(Name = "message", Order = 1)]
+                public string Message;
             }
 
-            public ApiResponse(Stream icon) : this(HttpStatusCode.OK, null)
+            public ApiResponse(HttpStatusCode status, string message)
+                : base(status, JsonContentType, new MemoryStream())
             {
-                Icon = icon;
+                var result = new ApiResult
+                {
+                    Success = (int)status >= 200 && (int)status < 300,
+                    Message = message
+                };
+                new DataContractJsonSerializer(typeof(ApiResult)).WriteObject(Body, result);
+                Body.Position = 0;
             }
         }
 
@@ -41,7 +85,6 @@ namespace WindBot
             string address = Config.GetString("ServerAddress", "127.0.0.1");
             int port = Config.GetInt("ServerPort", 2399);
             string prefix = "http://" + address + ":" + port + "/";
-            var serializer = new DataContractJsonSerializer(typeof(ApiResponse));
             using (HttpListener listener = new HttpListener())
             {
                 listener.Prefixes.Add(prefix);
@@ -54,7 +97,7 @@ namespace WindBot
                         HttpListenerContext context = listener.GetContext();
                         using (HttpListenerResponse response = context.Response)
                         {
-                            ApiResponse result;
+                            ServerResponse result;
                             try
                             {
                                 result = Dispatch(context);
@@ -65,27 +108,15 @@ namespace WindBot
                                 Logger.WriteErrorLine("HTTP request failed", ex);
                             }
 
-                            response.StatusCode = (int)result.Status;
-                            if (result.Icon != null)
+                            using (Stream body = result.Body)
                             {
-                                using (Stream icon = result.Icon)
-                                {
-                                    response.ContentType = "image/x-icon";
-                                    response.ContentLength64 = icon.Length;
-                                    if (context.Request.HttpMethod != "HEAD")
-                                        icon.CopyTo(response.OutputStream);
-                                }
-                                continue;
-                            }
-
-                            response.ContentType = "application/json; charset=utf-8";
-                            response.Headers["Cache-Control"] = "no-store";
-                            using (var body = new MemoryStream())
-                            {
-                                serializer.WriteObject(body, result);
+                                response.StatusCode = (int)result.Status;
+                                response.ContentType = result.ContentType;
+                                if (result.ContentType == JsonContentType)
+                                    response.Headers["Cache-Control"] = "no-store";
                                 response.ContentLength64 = body.Length;
                                 if (context.Request.HttpMethod != "HEAD")
-                                    response.OutputStream.Write(body.GetBuffer(), 0, (int)body.Length);
+                                    body.CopyTo(response.OutputStream);
                             }
                         }
                     }
@@ -101,7 +132,7 @@ namespace WindBot
             }
         }
 
-        private static ApiResponse Dispatch(HttpListenerContext context)
+        private static ServerResponse Dispatch(HttpListenerContext context)
         {
             HttpListenerRequest request = context.Request;
             switch (request.Url.AbsolutePath)
@@ -118,20 +149,54 @@ namespace WindBot
                         return new ApiResponse(HttpStatusCode.BadRequest, "WindBot server is running. Please provide query parameters.");
                     }
                     return RunBot(request);
-                case "/favicon.ico":
+                default:
                     if (request.HttpMethod != "GET" && request.HttpMethod != "HEAD")
                     {
                         context.Response.Headers["Allow"] = "GET, HEAD";
-                        return new ApiResponse(HttpStatusCode.MethodNotAllowed, "Use GET or HEAD for this endpoint.");
+                        return new ApiResponse(HttpStatusCode.MethodNotAllowed, "No API matches your request. Static files only support GET and HEAD.");
                     }
-                    Stream icon = typeof(Server).Assembly.GetManifestResourceStream("WindBot.ico");
-                    if (icon == null)
+                    switch (request.Url.AbsolutePath)
                     {
-                        return new ApiResponse(HttpStatusCode.InternalServerError, "Favicon could not be loaded.");
+                        case "/bots.json":
+                            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "bots.json");
+                            try
+                            {
+                                return new StreamResponse(new MemoryStream(File.ReadAllBytes(path), false), JsonContentType);
+                            }
+                            catch (FileNotFoundException)
+                            {
+                                return new StreamResponse(new MemoryStream(_defaultBotsJson.Value, false), JsonContentType);
+                            }
+                        case "/favicon.ico":
+                            Stream icon = typeof(Server).Assembly.GetManifestResourceStream("WindBot.ico");
+                            if (icon == null)
+                            {
+                                return new ApiResponse(HttpStatusCode.InternalServerError, "Favicon could not be loaded.");
+                            }
+                            return new StreamResponse(icon, "image/x-icon");
+                        default:
+                            return new ApiResponse(HttpStatusCode.BadRequest, "No API or static file matches your request.");
                     }
-                    return new ApiResponse(icon);
-                default:
-                    return new ApiResponse(HttpStatusCode.BadRequest, "Unknown endpoint.");
+            }
+        }
+
+        private static byte[] GetDefaultBotsJSON()
+        {
+            var defaults = new WindBotInfo();
+            var list = new BotList();
+            foreach (string deck in DecksManager.NormalDeckNames)
+            {
+                list.Bots.Add(new BotEntry
+                {
+                    Name = defaults.Name,
+                    Deck = deck,
+                    Dialog = defaults.Dialog
+                });
+            }
+            using (var body = new MemoryStream())
+            {
+                new DataContractJsonSerializer(typeof(BotList)).WriteObject(body, list);
+                return body.ToArray();
             }
         }
 

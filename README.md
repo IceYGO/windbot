@@ -59,7 +59,7 @@ http://127.0.0.1:2399/runbot?name=%E2%91%A8&deck=Blue-Eyes&host=127.0.0.1&port=7
 
 Query parameter names are lowercase. Supported parameters are `name`, `deck`, `host`, `port`, `dialog`, `version`, `password`, `hand`, `debug`, and `chat`. The `name`, `host`, and `port` parameters are required. `deckfile` is not supported.
 
-The API returns UTF-8 JSON with a boolean `success` and a human-readable `message`. For example, a successful request returns HTTP 200 with this body:
+The bot launch API returns UTF-8 JSON with a boolean `success` and a human-readable `message`. For example, a successful request returns HTTP 200 with this body:
 
 ```json
 {"success":true,"message":"Bot started."}
@@ -69,6 +69,12 @@ A missing name returns HTTP 400 with this body:
 
 ```json
 {"success":false,"message":"`name` parameter is missing."}
+```
+
+Use `GET /bots.json` to list available bots. If `bots.json` exists next to `WindBot.exe`, the server returns its contents unchanged. Otherwise, it lists registered decks with level `Normal`, using the default nickname and dialog. A response with one deck looks like this:
+
+```json
+{"windbots":[{"name":"WindBot","deck":"Blue-Eyes","dialog":"default"}]}
 ```
 
 The service has no authentication. Only expose it to trusted callers. On Windows, the service account may need a URL reservation matching the configured prefix.
