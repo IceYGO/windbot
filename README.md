@@ -31,23 +31,59 @@ Contributor guidance for creating and modifying deck AIs is available in `AGENTS
 - `Debug`: Set to `True` to print detailed card-movement logs. The default is `False`.
 - `Config`: Loads additional options from a configuration file. Command-line options take precedence.
 - `DbPath`: Specifies the path to `cards.cdb`. The default is `cards.cdb`. The program also looks for `cards.cdb` in the parent directory of the working directory, which is the typical location for YGOPro.
-- `ServerMode` and `ServerPort`: Enable the HTTP server mode and set its port. The default port is `2399`.
+- `ServerMode=True` enables the HTTP server. `serve` is a command-line shortcut for it.
+- `ServerAddress` sets the HTTP listen address. The default is `127.0.0.1` (IPv4 loopback).
+- `ServerPort` sets the HTTP port. The default is `2399`.
 
 ## Server mode
 
-Server mode exposes an HTTP endpoint that starts a bot for each valid request. Example:
+Server mode exposes an HTTP endpoint that starts a bot for each valid request.
+
+Start the HTTP server with the default settings:
 
 ```text
-http://127.0.0.1:2399/?name=%E2%91%A8&deck=Blue-Eyes&host=127.0.0.1&port=7911&dialog=cirno.zh-CN
+WindBot.exe serve
+```
+
+You can set `ServerAddress` and `ServerPort` on the command line, or in a configuration file. Command-line options take precedence.
+
+```text
+WindBot.exe serve ServerAddress=127.0.0.1 ServerPort=8080
+```
+
+Use `GET /runbot` to start a bot. HTTP 200 means the worker thread started. Connecting to the game server happens asynchronously. This example uses the default port:
+
+```text
+http://127.0.0.1:2399/runbot?name=%E2%91%A8&deck=Blue-Eyes&host=127.0.0.1&port=7911&dialog=cirno.zh-CN
 ```
 
 Query parameter names are lowercase. Supported parameters are `name`, `deck`, `host`, `port`, `dialog`, `version`, `password`, `hand`, `debug`, and `chat`. The `name`, `host`, and `port` parameters are required. `deckfile` is not supported.
 
-The HTTP listener binds to all interfaces. On Windows, run with sufficient privileges or reserve the URL for the selected port (using `2399` here):
+The bot launch API returns UTF-8 JSON with a boolean `success` and a human-readable `message`. For example, a successful request returns HTTP 200 with this body:
+
+```json
+{"success":true,"message":"Bot started."}
+```
+
+A missing name returns HTTP 400 with this body:
+
+```json
+{"success":false,"message":"`name` parameter is missing."}
+```
+
+Use `GET /bots.json` to list available bots. If `bots.json` exists next to `WindBot.exe`, the server returns its contents unchanged. Otherwise, it lists registered decks with level `Normal`, using the default nickname and dialog. A response with one deck looks like this:
+
+```json
+{"windbots":[{"name":"WindBot","deck":"Blue-Eyes","dialog":"default"}]}
+```
+
+The service has no authentication. Only expose it to trusted callers. On Windows, the service account may need a URL reservation matching the configured prefix.
 
 ```text
-netsh http add urlacl url=http://+:2399/ user=Everyone
+netsh http add urlacl url=http://127.0.0.1:2399/ user=Everyone
 ```
+
+In order to maintain compatibility, the original `GET /` endpoint remains available, equivalent to `GET /runbot`. Set `ServerAddress` to `+` to listen on all network interfaces, which is the previous behavior.
 
 ## Known issue
 
