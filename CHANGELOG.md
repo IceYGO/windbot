@@ -1,6 +1,7 @@
 # Changelog
 
 ## Current (latest)
+ - Add RaiseMoon deck (v2): 41-card build, side deck removed, stale card logic removed
 
  - Add Winter Raven engine to the Ashtra deck
  - New deck: Ashtra, SirokamiDarkMagician
