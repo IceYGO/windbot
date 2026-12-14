@@ -124,8 +124,6 @@ In order to maintain compatibility, the original `GET /` endpoint remains availa
 
 `BotWrapper/bot.conf` is in the format that YGOPro expects for its bot mode.
 
-BotWrapper resolves relative `DeckFile` paths against its original working directory (normally the YGOPro directory) and passes an absolute path to WindBot. For example, `DeckFile='deck/My Deck.ydk'` selects the file under YGOPro's `deck` directory even when WindBot runs in a subdirectory.
-
 ### Template generator
 
 The [WindBot template generator](https://mercury233.me/windbot/gen.html) creates a deck AI template from a YGOPro `.ydk` file.
