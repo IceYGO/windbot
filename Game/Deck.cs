@@ -43,7 +43,10 @@ namespace WindBot.Game
             StreamReader reader = null;
             try
             {
-                reader = new StreamReader(Program.ReadFile("Decks", name, "ydk"));
+                // Local DeckFile overrides may point outside Decks, including absolute paths from BotWrapper.
+                if (!name.EndsWith(".ydk", StringComparison.OrdinalIgnoreCase))
+                    name += ".ydk";
+                reader = new StreamReader(File.OpenRead(Path.IsPathRooted(name) ? name : Path.Combine("Decks", name)));
 
                 Deck deck = new Deck();
                 bool side = false;

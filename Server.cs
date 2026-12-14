@@ -275,10 +275,12 @@ namespace WindBot
                     return new ApiResponse(HttpStatusCode.BadRequest, "`chat` parameter must be true or false.");
                 info.Chat = chat;
             }
+
             if (query["dialog"] != null)
             {
-                // TODO: check if dialog file exists or is valid
                 info.Dialog = query["dialog"];
+                if (Dialogs.FindJSONFile(info.Dialog) == null)
+                    return new ApiResponse(HttpStatusCode.BadRequest, "`dialog` must name an existing JSON file in Dialogs.");
             }
 
             if (!DecksManager.HasDeck(info.Deck))

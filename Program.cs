@@ -143,13 +143,5 @@ namespace WindBot
                     yield return path;
             }
         }
-
-        public static FileStream ReadFile(string directory, string filename, string extension)
-        {
-            if (!filename.EndsWith("." + extension, StringComparison.OrdinalIgnoreCase))
-                filename += "." + extension;
-
-            return File.OpenRead(Path.Combine(directory, filename));
-        }
     }
 }
