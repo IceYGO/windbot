@@ -85,9 +85,7 @@ namespace WindBot
 
         public static void Run()
         {
-            string address = Config.GetString("ServerAddress", "127.0.0.1");
-            int port = Config.GetInt("ServerPort", 2399);
-            string prefix = "http://" + address + ":" + port + "/";
+            string prefix = "http://" + Config.ServerAddress + ":" + Config.ServerPort + "/";
             using (HttpListener listener = new HttpListener())
             {
                 listener.Prefixes.Add(prefix);
@@ -202,15 +200,14 @@ namespace WindBot
 
         private static byte[] GetDefaultBotsJSON()
         {
-            var defaults = new WindBotInfo();
             var list = new BotList();
             foreach (string deck in DecksManager.NormalDeckNames)
             {
                 list.Bots.Add(new BotEntry
                 {
-                    Name = defaults.Name,
+                    Name = Config.Name,
                     Deck = deck,
-                    Dialog = defaults.Dialog
+                    Dialog = Config.Dialog
                 });
             }
             using (var body = new MemoryStream())
@@ -223,26 +220,32 @@ namespace WindBot
         private static ApiResponse RunBot(HttpListenerRequest request)
         {
             var query = HttpUtility.ParseQueryString(request.Url.Query);
+
+            if (query["deckfile"] != null)
+                return new ApiResponse(HttpStatusCode.BadRequest, "`deckfile` parameter is not supported.");
+
             WindBotInfo info = new WindBotInfo
             {
                 Name = query["name"],
                 Host = query["host"],
-                Deck = query["deck"]
+                Deck = query["deck"],
+                HostInfo = query["password"],
+                DeckFile = null,
             };
 
             if (string.IsNullOrWhiteSpace(info.Name))
                 return new ApiResponse(HttpStatusCode.BadRequest, "`name` parameter is missing.");
             if (string.IsNullOrWhiteSpace(info.Host))
                 return new ApiResponse(HttpStatusCode.BadRequest, "`host` parameter is missing.");
+            if (string.IsNullOrWhiteSpace(info.Deck))
+                return new ApiResponse(HttpStatusCode.BadRequest, "`deck` parameter is missing.");
+            if (string.IsNullOrWhiteSpace(info.HostInfo)) // empty password is legal for normal bot, but not allowed in server mode
+                return new ApiResponse(HttpStatusCode.BadRequest, "`password` parameter is missing.");
+
             int port;
             if (!int.TryParse(query["port"], out port) || port < 1 || port > 65535)
-                return new ApiResponse(HttpStatusCode.BadRequest, "`port` parameter is missing or invalid. Port must be an integer from 1 to 65535.");
-            if (query["deckfile"] != null)
-                return new ApiResponse(HttpStatusCode.BadRequest, "`deckfile` parameter is not supported.");
-
+                return new ApiResponse(HttpStatusCode.BadRequest, "`port` parameter is missing or invalid.");
             info.Port = port;
-            info.Dialog = query["dialog"] ?? info.Dialog;
-            info.HostInfo = query["password"] ?? info.HostInfo;
 
             if (query["version"] != null)
             {
@@ -272,8 +275,13 @@ namespace WindBot
                     return new ApiResponse(HttpStatusCode.BadRequest, "`chat` parameter must be true or false.");
                 info.Chat = chat;
             }
+            if (query["dialog"] != null)
+            {
+                // TODO: check if dialog file exists or is valid
+                info.Dialog = query["dialog"];
+            }
 
-            if (info.Deck != null && !DecksManager.HasDeck(info.Deck))
+            if (!DecksManager.HasDeck(info.Deck))
                 return new ApiResponse(HttpStatusCode.NotFound, "Deck not found.");
 
             new Thread(Program.Run).Start(info);
