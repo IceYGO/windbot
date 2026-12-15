@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Configuration;
+using System.Collections.Specialized;
 using System.IO;
 
 namespace WindBot
@@ -29,8 +29,6 @@ namespace WindBot
             public const bool Chat = true;
         }
 
-        private static Dictionary<string, string> _fields;
-
         public static string ConfigFile { get; private set; }
         public static string DbPath { get; private set; }
         public static bool ServerMode { get; private set; }
@@ -50,62 +48,58 @@ namespace WindBot
         public static bool Debug { get; private set; }
         public static bool Chat { get; private set; }
 
-        public static void Init(string[] args)
+        public static void Init(string[] args = null, NameValueCollection appSettings = null, bool useExternalSettings = true)
         {
-            // Priority 1: Command-line arguments
-            _fields = LoadArgs(args);
+            Dictionary<string, string> fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            ConfigFile = null;
+            if (useExternalSettings)
+            {
+                // Priority 1: Command-line arguments
+                if (args != null)
+                    fields.LoadArgs(args);
 
-            // Priority 2: WindBot.user.conf, filename can be overridden by the command line
-            string filename = GetString("Config");
-            ConfigFile = filename ?? Defaults.ConfigFile;
-            try
-            {
-                Dictionary<string, string> fileFields = LoadFile(ConfigFile);
-                foreach (var pair in fileFields)
-                {
-                    if (!_fields.ContainsKey(pair.Key))
-                        _fields.Add(pair.Key, pair.Value);
-                }
-            }
-            catch (FileNotFoundException)
-            {
-                if (filename != null)
+                // Priority 2: WindBot.user.conf, filename can be overridden by the command line
+                string filename = fields.GetString("Config");
+                ConfigFile = filename ?? Defaults.ConfigFile;
+                if (File.Exists(ConfigFile))
+                    fields.LoadFile(ConfigFile);
+                else if (filename != null)
                     throw new Exception("Configuration file not found: " + filename);
-            }
 
-            // Priority 3: WindBot.exe.config (App.config)
-            foreach (string key in ConfigurationManager.AppSettings)
-            {
-                if (!_fields.ContainsKey(key))
-                    _fields.Add(key, ConfigurationManager.AppSettings[key]);
+                // Priority 3: Application settings supplied by the host (WindBot.exe.config)
+                if (appSettings != null)
+                {
+                    foreach (string key in appSettings)
+                    {
+                        if (!fields.ContainsKey(key))
+                            fields.Add(key, appSettings[key]);
+                    }
+                }
             }
 
             // Priority 4: Built-in defaults
-            DbPath = GetString(nameof(DbPath), Defaults.DbPath);
-            ServerMode = GetBool(nameof(ServerMode), Defaults.ServerMode);
-            ServerAddress = GetString(nameof(ServerAddress), Defaults.ServerAddress);
-            ServerPort = GetInt(nameof(ServerPort), Defaults.ServerPort);
-            UsePreErrataEffects = GetBool(nameof(UsePreErrataEffects), Defaults.UsePreErrataEffects);
+            DbPath = fields.GetString(nameof(DbPath), Defaults.DbPath);
+            ServerMode = fields.GetBool(nameof(ServerMode), Defaults.ServerMode);
+            ServerAddress = fields.GetString(nameof(ServerAddress), Defaults.ServerAddress);
+            ServerPort = fields.GetInt(nameof(ServerPort), Defaults.ServerPort);
+            UsePreErrataEffects = fields.GetBool(nameof(UsePreErrataEffects), Defaults.UsePreErrataEffects);
 
             // Per-bot settings are also loaded here, used as defaults for new WindBotInfo instances.
-            Name = GetString(nameof(Name), Defaults.Name);
-            Deck = GetString(nameof(Deck), Defaults.Deck);
-            DeckFile = GetString(nameof(DeckFile), Defaults.DeckFile);
-            Dialog = GetString(nameof(Dialog), Defaults.Dialog);
-            Host = GetString(nameof(Host), Defaults.Host);
-            Port = GetInt(nameof(Port), Defaults.Port);
-            HostInfo = GetString(nameof(HostInfo), Defaults.HostInfo);
-            Version = GetInt(nameof(Version), Defaults.Version);
-            Hand = GetInt(nameof(Hand), Defaults.Hand);
-            Debug = GetBool(nameof(Debug), Defaults.Debug);
-            Chat = GetBool(nameof(Chat), Defaults.Chat);
-
-            _fields = null;
+            Name = fields.GetString(nameof(Name), Defaults.Name);
+            Deck = fields.GetString(nameof(Deck), Defaults.Deck);
+            DeckFile = fields.GetString(nameof(DeckFile), Defaults.DeckFile);
+            Dialog = fields.GetString(nameof(Dialog), Defaults.Dialog);
+            Host = fields.GetString(nameof(Host), Defaults.Host);
+            Port = fields.GetInt(nameof(Port), Defaults.Port);
+            HostInfo = fields.GetString(nameof(HostInfo), Defaults.HostInfo);
+            Version = fields.GetInt(nameof(Version), Defaults.Version);
+            Hand = fields.GetInt(nameof(Hand), Defaults.Hand);
+            Debug = fields.GetBool(nameof(Debug), Defaults.Debug);
+            Chat = fields.GetBool(nameof(Chat), Defaults.Chat);
         }
 
-        private static Dictionary<string, string> LoadArgs(string[] args)
+        private static void LoadArgs(this Dictionary<string, string> fields, string[] args)
         {
-            Dictionary<string, string> fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < args.Length; ++i)
             {
                 string option = args[i];
@@ -123,14 +117,13 @@ namespace WindBot
 
                 fields.Add(key, value);
             }
-            return fields;
         }
 
-        private static Dictionary<string, string> LoadFile(string filename)
+        private static void LoadFile(this Dictionary<string, string> fields, string filename)
         {
-            Dictionary<string, string> fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             using (StreamReader reader = new StreamReader(filename))
             {
+                var fileKeys = new HashSet<string>(fields.Comparer);
                 int lineNumber = 0;
                 while (!reader.EndOfStream)
                 {
@@ -150,32 +143,32 @@ namespace WindBot
                     string key = line.Substring(0, position).Trim();
                     string value = line.Substring(position + 1).Trim();
 
-                    if (fields.ContainsKey(key))
+                    if (!fileKeys.Add(key))
                         throw new Exception("Invalid configuration file: duplicate key '" + key + "' line " + lineNumber);
 
-                    fields.Add(key, value);
+                    if (!fields.ContainsKey(key))
+                        fields.Add(key, value);
                 }
             }
-            return fields;
         }
 
-        private static string GetString(string key, string defaultValue = null)
+        private static string GetString(this Dictionary<string, string> fields, string key, string defaultValue = null)
         {
             string value;
-            return _fields.TryGetValue(key, out value) ? value : defaultValue;
+            return fields.TryGetValue(key, out value) ? value : defaultValue;
         }
 
-        private static int GetInt(string key, int defaultValue)
+        private static int GetInt(this Dictionary<string, string> fields, string key, int defaultValue)
         {
-            string value = GetString(key);
+            string value = fields.GetString(key);
             if (value == null)
                 return defaultValue;
             return value.StartsWith("0x") ? Convert.ToInt32(value, 16) : Convert.ToInt32(value);
         }
 
-        private static bool GetBool(string key, bool defaultValue)
+        private static bool GetBool(this Dictionary<string, string> fields, string key, bool defaultValue)
         {
-            string value = GetString(key);
+            string value = fields.GetString(key);
             return value == null ? defaultValue : Convert.ToBoolean(value);
         }
     }

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Configuration;
 using System.IO;
 using System.Threading;
 using System.Diagnostics;
@@ -26,7 +27,7 @@ namespace WindBot
                 if (string.Equals(args[i], "serve", StringComparison.OrdinalIgnoreCase))
                     args[i] = "ServerMode=True";
             }
-            Config.Init(args);
+            Config.Init(args, ConfigurationManager.AppSettings);
 
             InitDatas(Config.DbPath);
 
