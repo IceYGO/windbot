@@ -2,6 +2,14 @@
 
 ## Current (latest)
 
+ - Breaking: Database lookup now follows `DbPath` only. The shipped configuration includes `../cards.cdb`. YGOPro2 users should add `../cdb/cards.cdb`
+ - Breaking: ServerMode now requires both `deck` and a nonblank `password` on every `/runbot` request
+ - Breaking: WindBot resolves bare `DeckFile` names under `Decks/` and other relative paths from the working directory. `Dialog` accepts only file names under `Dialogs/`
+ - Breaking: BotWrapper on Linux and macOS now requires Python 3.6+ and Mono. Replace the old shell launcher with `BotWrapper.py` as `bot`
+ - Load typed settings at startup and share bot defaults across both modes
+ - Support multiple database paths in `DbPath`, fix SQLite path quoting and prevent empty database creation
+ - Improve BotWrapper handling of custom deck paths and allow explicit options to override random bot settings
+ - Improve deck error messages and let the duel server decide whether to accept oversized decks
  - Add Winter Raven engine to the Ashtra deck
  - New deck: Ashtra, SirokamiDarkMagician
  - Improve BE2025 combos
