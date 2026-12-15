@@ -76,9 +76,8 @@ namespace WindBot
             // Priority 3: WindBot.exe.config (App.config)
             foreach (string key in ConfigurationManager.AppSettings)
             {
-                string normalizedKey = key.ToUpper();
-                if (!_fields.ContainsKey(normalizedKey))
-                    _fields.Add(normalizedKey, ConfigurationManager.AppSettings[key]);
+                if (!_fields.ContainsKey(key))
+                    _fields.Add(key, ConfigurationManager.AppSettings[key]);
             }
 
             // Priority 4: Built-in defaults
@@ -106,7 +105,7 @@ namespace WindBot
 
         private static Dictionary<string, string> LoadArgs(string[] args)
         {
-            Dictionary<string, string> fields = new Dictionary<string, string>();
+            Dictionary<string, string> fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < args.Length; ++i)
             {
                 string option = args[i];
@@ -116,7 +115,7 @@ namespace WindBot
                 if (position == -1)
                     throw new Exception("Invalid argument '" + option + "': no key/value separator");
 
-                string key = option.Substring(0, position).Trim().ToUpper();
+                string key = option.Substring(0, position).Trim();
                 string value = option.Substring(position + 1).Trim();
 
                 if (fields.ContainsKey(key))
@@ -129,7 +128,7 @@ namespace WindBot
 
         private static Dictionary<string, string> LoadFile(string filename)
         {
-            Dictionary<string, string> fields = new Dictionary<string, string>();
+            Dictionary<string, string> fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             using (StreamReader reader = new StreamReader(filename))
             {
                 int lineNumber = 0;
@@ -148,7 +147,7 @@ namespace WindBot
                     if (position == -1)
                         throw new Exception("Invalid configuration file: no key/value separator line " + lineNumber);
 
-                    string key = line.Substring(0, position).Trim().ToUpper();
+                    string key = line.Substring(0, position).Trim();
                     string value = line.Substring(position + 1).Trim();
 
                     if (fields.ContainsKey(key))
@@ -163,7 +162,7 @@ namespace WindBot
         private static string GetString(string key, string defaultValue = null)
         {
             string value;
-            return _fields.TryGetValue(key.ToUpper(), out value) ? value : defaultValue;
+            return _fields.TryGetValue(key, out value) ? value : defaultValue;
         }
 
         private static int GetInt(string key, int defaultValue)
