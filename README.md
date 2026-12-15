@@ -124,7 +124,7 @@ In order to maintain compatibility, the original `GET /` endpoint remains availa
 
 `BotWrapper` is a lightweight launcher for YGOPro's built-in bot mode. It converts the arguments supplied by YGOPro into WindBot options, supports random bot selection, and starts `WindBot.exe`.
 
-`BotWrapper/bot.conf` is in the format that YGOPro expects for its bot mode.
+`BotWrapper/bot.conf` is in the format that YGOPro expects for its bot mode. See the [bot.conf format and quoting rules](BotWrapper/README.md#botconf-format) when adding or editing bots.
 
 ### Template generator
 
