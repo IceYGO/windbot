@@ -201,7 +201,7 @@ namespace WindBot.Game
 
             if (Deck == null)
             {
-                Logger.WriteErrorLine("Deck file not found or unreadable. File: " + Game.DeckFile ?? _ai.Executor.Deck, null);
+                Logger.WriteErrorLine("Deck file not found or unreadable. File: " + (Game.DeckFile ?? _ai.Executor.Deck), null);
                 _ai.OnDeckError(DeckError.File);
                 return;
             }
