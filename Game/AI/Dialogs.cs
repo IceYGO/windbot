@@ -1,5 +1,4 @@
-﻿using System;
-using System.IO;
+﻿using System.IO;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
@@ -60,32 +59,11 @@ namespace WindBot.Game.AI
         private string[] _surrender;
         private string[] _custom;
 
-        internal static string FindJSONFile(string name)
-        {
-            if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(new[] { '/', '\\', ':' }) >= 0)
-                return null;
-
-            if (!name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-                name += ".json";
-
-            // Only open paths returned by the directory, never a path supplied by an HTTP caller.
-            StringComparison comparison = Path.DirectorySeparatorChar == '\\' ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-            foreach (FileInfo file in new DirectoryInfo("Dialogs").EnumerateFiles())
-            {
-                if (string.Equals(file.Name, name, comparison) && (file.Attributes & FileAttributes.ReparsePoint) == 0)
-                    return file.FullName;
-            }
-            return null;
-        }
-
         public Dialogs(GameClient game)
         {
             _game = game;
             DataContractJsonSerializer serializer = new DataContractJsonSerializer(typeof(DialogsData));
-            string path = FindJSONFile(game.Dialog);
-            if (path == null)
-                throw new FileNotFoundException("Invalid or missing dialog file.", game.Dialog);
-            using (FileStream fs = File.OpenRead(path))
+            using (FileStream fs = Program.ReadFile("Dialogs", game.Dialog, "json"))
             {
                 DialogsData data = (DialogsData)serializer.ReadObject(fs);
                 _welcome = data.welcome;

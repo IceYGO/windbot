@@ -20,7 +20,7 @@ Contributor guidance for creating and modifying deck AIs is available in `AGENTS
 
 - `Name`: The bot's nickname.
 - `Deck`: The built-in deck AI to use. Leave this empty to select a random deck with the `Normal` level. Deck names are defined by the executors in `Game/AI/Decks`.
-- `DeckFile`: Overrides the `.ydk` deck file used by the selected `Deck`. The selected AI may not use unsupported cards correctly.
+- `DeckFile`: Overrides the deck file used by the bot. A plain file name selects a `.ydk` file in `Decks`. Relative paths containing `/` or `\` are resolved from the working directory, and absolute paths are used directly.
 - `Dialog`: A JSON file name in the `Dialogs` directory, such as `cirno.zh-CN`.
 - `Host`: The host name or IP address of the YGOPro server.
 - `Port`: The server port.
@@ -31,7 +31,7 @@ Contributor guidance for creating and modifying deck AIs is available in `AGENTS
 - `Debug`: Set to `True` to print detailed card-movement logs.
 - `UsePreErrataEffects`: Set to `True` if the server uses pre-errata card effects.
 - `Config`: Selects the user configuration file. This option is only read from the command line.
-- `DbPath`: Lists candidate YGOPro database files.
+- `DbPath`: Lists candidate YGOPro database files. See the `Database paths` section below.
 - `ServerMode`: Set to `True` to run WindBot in server mode, providing an HTTP interface to run the bots. `serve` is a command-line shortcut for `ServerMode=True`.
 - `ServerAddress`: The HTTP listen address in server mode. The default is `127.0.0.1` (IPv4 loopback).
 - `ServerPort`: The HTTP listen port in server mode. The default is `2399`.
@@ -49,8 +49,8 @@ WindBot uses the first available value for each option in the following order.
 
 Separate database files in `DbPath` with semicolons. WindBot resolves relative paths from the working directory and uses the first existing file.
 
-- **YGOPro** — The default `DbPath` value in `WindBot.exe.config` is `cards.cdb;../cards.cdb`. WindBot searches the working directory first, then the parent YGOPro directory.
-- **YGOPro2** — To also search the parent directory's `cdb` folder, set `DbPath=cards.cdb;../cards.cdb;../cdb/cards.cdb` in `WindBot.user.conf`.
+- **YGOPro** — The default `DbPath` value in `WindBot.exe.config` is `cards.cdb;../cards.cdb`. WindBot searches the working directory first, then the parent directory, which is typically the YGOPro installation directory.
+- **YGOPro2** — To search the parent YGOPro2 directory's `cdb` folder, set `DbPath=cards.cdb;../cdb/cards.cdb` in `WindBot.user.conf`.
 
 ## Server mode
 
@@ -104,8 +104,10 @@ netsh http add urlacl url=http://127.0.0.1:2399/ user=Everyone
 
 In order to maintain compatibility, the original `GET /` endpoint remains available, equivalent to `GET /runbot`. Set `ServerAddress` to `+` to listen on all network interfaces, which is the previous behavior.
 
-## Known issue
+## Known issues
 
+- WindBot does not read the effect text of its own cards. Most executors only summon or activate cards they are explicitly programmed to use. `DoEverythingExecutor` and `LuckyExecutor` try to use every card, but they cannot reliably decide when or how to play each one.
+- WindBot only recognizes opposing cards it is explicitly programmed to handle. For other cards, it can only base its decisions on basic stats such as ATK.
 - When a chain contains multiple activations that rely on preselected `AI.SelectCard` choices, a later activation may consume the wrong selection.
 
 ## TODO list

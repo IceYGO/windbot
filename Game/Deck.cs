@@ -38,15 +38,12 @@ namespace WindBot.Game
                 Cards.Add(card);
         }
 
-        public static Deck Load(string name)
+        public static Deck Load(string name, bool allowPath = false)
         {
             StreamReader reader = null;
             try
             {
-                // Local DeckFile overrides may point outside Decks, including absolute paths from BotWrapper.
-                if (!name.EndsWith(".ydk", StringComparison.OrdinalIgnoreCase))
-                    name += ".ydk";
-                reader = new StreamReader(File.OpenRead(Path.IsPathRooted(name) ? name : Path.Combine("Decks", name)));
+                reader = new StreamReader(Program.ReadFile("Decks", name, "ydk", allowPath));
 
                 Deck deck = new Deck();
                 bool side = false;

@@ -107,6 +107,39 @@ namespace WindBot
             }
         }
 
+        public static FileStream ReadFile(string directory, string filename, string extension, bool allowPath = false)
+        {
+            string path = ResolveFilePath(directory, filename, extension, allowPath);
+            if (path == null)
+                throw new FileNotFoundException("Invalid or missing file in " + directory + ".", filename);
+            return File.OpenRead(path);
+        }
+
+        internal static string ResolveFilePath(string directory, string filename, string extension, bool allowPath = false)
+        {
+            if (string.IsNullOrWhiteSpace(filename))
+                return null;
+
+            bool hasSeparator = filename.IndexOfAny(new[] { '/', '\\' }) >= 0;
+            if (!allowPath && (hasSeparator || filename.Contains(":")))
+                return null;
+
+            if (!filename.EndsWith("." + extension, StringComparison.OrdinalIgnoreCase))
+                filename += "." + extension;
+
+            if (allowPath)
+            {
+                if (Path.IsPathRooted(filename))
+                    return filename;
+                if (hasSeparator)
+                    return filename.Replace('\\', Path.DirectorySeparatorChar);
+                return Path.Combine(directory, filename);
+            }
+
+            string path = Path.Combine(directory, filename);
+            return File.Exists(path) ? path : null;
+        }
+
         private static IEnumerable<string> SplitPaths(string paths)
         {
             int i = 0;

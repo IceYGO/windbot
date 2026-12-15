@@ -279,7 +279,7 @@ namespace WindBot
             if (query["dialog"] != null)
             {
                 info.Dialog = query["dialog"];
-                if (Dialogs.FindJSONFile(info.Dialog) == null)
+                if (Program.ResolveFilePath("Dialogs", info.Dialog, "json") == null)
                     return new ApiResponse(HttpStatusCode.BadRequest, "`dialog` must name an existing JSON file in Dialogs.");
             }
 
