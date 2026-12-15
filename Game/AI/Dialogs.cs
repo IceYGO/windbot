@@ -89,9 +89,13 @@ namespace WindBot.Game.AI
             InternalSendMessageForced(new[] { "Sorry, an error occurs." });
         }
 
-        public void SendDeckSorry(string card)
+        public void SendDeckSorry(DeckError error, string card = null)
         {
-            if (card == "DECK")
+            if (error == DeckError.File)
+                InternalSendMessageForced(new[] { "Deck file not found or unreadable. Please check the file path and permissions." });
+            else if (error == DeckError.Oversized)
+                InternalSendMessageForced(new[] { "Warning: Deck size exceeds the standard limits (60 Main, 15 Extra, 15 Side)." });
+            else if (error == DeckError.Illegal)
                 InternalSendMessageForced(new[] { "Deck illegal. Please check the database of your YGOPro and WindBot." });
             else
                 InternalSendMessageForced(_deckerror, card);

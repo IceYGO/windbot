@@ -198,6 +198,20 @@ namespace WindBot.Game
             _isTag = (mode == 2);
             _ai.Duel.IsNewRule = (duel_rule >= 4);
             _ai.Duel.IsNewRule2020 = (duel_rule >= 5);
+
+            if (Deck == null)
+            {
+                Logger.WriteErrorLine("Deck file not found or unreadable. File: " + Game.DeckFile ?? _ai.Executor.Deck, null);
+                _ai.OnDeckError(DeckError.File);
+                return;
+            }
+            if (Deck.Cards.Count > 60 || Deck.ExtraCards.Count > 15 || Deck.SideCards.Count > 15)
+            {
+                Logger.WriteErrorLine("Deck is oversized. Main deck count: " + Deck.Cards.Count + ", Extra deck count: " + Deck.ExtraCards.Count + ", Side deck count: " + Deck.SideCards.Count, null);
+                _ai.OnDeckError(DeckError.Oversized);
+                // Continue execution and let the server handle the oversized deck issue.
+            }
+
             BinaryWriter deck = GamePacketFactory.Create(CtosMessage.UpdateDeck);
             deck.Write(Deck.Cards.Count + Deck.ExtraCards.Count);
             deck.Write(Deck.SideCards.Count);
@@ -356,22 +370,19 @@ namespace WindBot.Game
             packet.ReadByte();
             packet.ReadByte();
             packet.ReadByte();
-            int pcode = packet.ReadInt32();
+            uint pcode = packet.ReadUInt32();
             Logger.DebugWriteLine("Error message received: " + msg + ", code: " + pcode);
             if (msg == 2) //ERRMSG_DECKERROR
             {
-                int code = pcode & 0xFFFFFFF;
-                int flag = pcode >> 28;
-                if (flag <= 5) //DECKERROR_CARDCOUNT
+                int code = (int)(pcode & 0xFFFFFFF);
+                uint flag = pcode >> 28;
+                if ((flag >= 1 && flag <= 5) || flag == 9) // DECKERROR_LFLIST through CARDCOUNT, or NOTAVAIL
                 {
                     NamedCard card = NamedCard.Get(code);
-                    if (card != null)
-                        _ai.OnDeckError(card.Name);
-                    else
-                        _ai.OnDeckError("Unknown Card");
+                    _ai.OnDeckError(DeckError.Card, card?.Name ?? "Unknown Card");
                 }
                 else
-                    _ai.OnDeckError("DECK");
+                    _ai.OnDeckError(DeckError.Illegal);
             }
             //Connection.Close();
         }

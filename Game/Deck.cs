@@ -40,50 +40,33 @@ namespace WindBot.Game
 
         public static Deck Load(string name, bool allowPath = false)
         {
-            StreamReader reader = null;
             try
             {
-                reader = new StreamReader(Program.ReadFile("Decks", name, "ydk", allowPath));
-
-                Deck deck = new Deck();
-                bool side = false;
-
-                while (!reader.EndOfStream)
+                using (var reader = new StreamReader(Program.ReadFile("Decks", name, "ydk", allowPath)))
                 {
-                    string line = reader.ReadLine();
-                    if (line == null)
-                        continue;
-
-                    line = line.Trim();
-                    if (line.StartsWith("#"))
-                        continue;
-                    if (line.Equals("!side"))
+                    Deck deck = new Deck();
+                    bool side = false;
+                    string line;
+                    while ((line = reader.ReadLine()) != null)
                     {
-                        side = true;
-                        continue;
+                        line = line.Trim();
+                        if (line.StartsWith("#"))
+                            continue;
+                        if (line.Equals("!side"))
+                        {
+                            side = true;
+                            continue;
+                        }
+
+                        int id;
+                        if (int.TryParse(line, out id))
+                            deck.AddNewCard(id, side);
                     }
-
-                    int id;
-                    if (!int.TryParse(line, out id))
-                        continue;
-
-                    deck.AddNewCard(id, side);
+                    return deck;
                 }
-
-                reader.Close();
-
-                if (deck.Cards.Count > 60)
-                    return null;
-                if (deck.ExtraCards.Count > 15)
-                    return null;
-                if (deck.SideCards.Count > 15)
-                    return null;
-
-                return deck;
             }
             catch (Exception)
             {
-                reader?.Close();
                 return null;
             }
         }

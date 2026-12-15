@@ -6,6 +6,14 @@ using YGOSharp.OCGWrapper.Enums;
 
 namespace WindBot.Game
 {
+    public enum DeckError
+    {
+        File, // Deck file not found or unreadable
+        Oversized, // Deck exceeds the standard size limits, do not block execution
+        Card, // Specific card error
+        Illegal, // Other server-side deck error
+    }
+
     public class GameAI
     {
         public GameClient Game { get; private set; }
@@ -52,9 +60,12 @@ namespace WindBot.Game
             _dialogs.SendSorry();
         }
 
-        public void OnDeckError(string card)
+        public void OnDeckError(DeckError error, string card = null)
         {
-            _dialogs.SendDeckSorry(card);
+            _dialogs.SendDeckSorry(error, card);
+            if (error == DeckError.Oversized)
+                return;
+
             Thread.Sleep(1000);
             _dialogs.SendSurrender();
             Game.Connection.Close();
