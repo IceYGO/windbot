@@ -48,6 +48,13 @@ namespace WindBot
         public static bool Debug { get; private set; }
         public static bool Chat { get; private set; }
 
+        static Config()
+        {
+            // Initialization of the configuration with default settings.
+            // The program entry point intentionally calls Config.Init a second time to apply external settings.
+            Init(useExternalSettings: false);
+        }
+
         public static void Init(string[] args = null, NameValueCollection appSettings = null, bool useExternalSettings = true)
         {
             Dictionary<string, string> fields = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
