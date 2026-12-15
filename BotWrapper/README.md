@@ -8,4 +8,11 @@ On Linux and macOS, copy `BotWrapper.py` to the YGOPro directory as `bot` and ru
 
 `BotWrapper/bot.conf` is in the format that YGOPro expects for its bot mode.
 
-BotWrapper resolves relative `DeckFile` paths against its original working directory (normally the YGOPro directory) and passes an absolute path to WindBot. For example, `DeckFile='deck/My Deck.ydk'` selects the file under YGOPro's `deck` directory even when WindBot runs in a subdirectory.
+YGOPro passes bot options, a decimal bitmask and a port to BotWrapper. Bit 0 (`0x1`) forces `Hand=1`. BotWrapper ignores unknown bits and preserves any configured `Hand` value when bit 0 is clear.
+
+### DeckFile paths
+
+BotWrapper resolves all relative `DeckFile` paths, including plain file names, against its original working directory (normally the YGOPro directory). It passes an absolute path to WindBot.
+
+- Through BotWrapper, `DeckFile=Example.ydk` selects `Example.ydk` in the YGOPro directory. Use `DeckFile=deck/Example.ydk` for a deck in YGOPro's `deck` directory.
+- This behavior differs from WindBot, where `DeckFile=Example.ydk` selects `Decks/Example.ydk` under WindBot's working directory.
