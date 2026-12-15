@@ -48,10 +48,10 @@ def build_arguments(args):
     if not args:
         return []
     if len(args) != 3:
-        raise ValueError("Expected bot options, a hand flag (0 or 1) and a port (1-65535).")
-    command, hand, port = args
-    if hand not in ("0", "1"):
-        raise ValueError("Expected a hand flag of 0 or 1.")
+        raise ValueError("Expected bot options, a decimal bitmask and a port (1-65535).")
+    command, bot_flags, port = args
+    if not re.fullmatch(r"\s*\+?[0-9]+\s*", bot_flags) or int(bot_flags) > 0xFFFFFFFF:
+        raise ValueError("Expected an unsigned 32-bit decimal bitmask.")
     if not re.fullmatch(r"\s*\+?[0-9]+\s*", port) or not 1 <= int(port) <= 65535:
         raise ValueError("Expected a port between 1 and 65535.")
 
@@ -65,7 +65,7 @@ def build_arguments(args):
 
     if options.get("deckfile"):
         options["deckfile"] = os.path.abspath(options["deckfile"])
-    if hand == "1":
+    if int(bot_flags) & 0x1:
         options["hand"] = "1"
     options["port"] = str(int(port))
     return [f"{key}={value}" for key, value in options.items()]

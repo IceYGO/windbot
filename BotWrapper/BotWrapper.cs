@@ -40,9 +40,10 @@ namespace BotWrapper
 
         static string BuildArguments(string[] args)
         {
+            uint botFlags;
             ushort port;
-            if (args.Length != 3 || (args[1] != "0" && args[1] != "1") || !ushort.TryParse(args[2], out port) || port == 0)
-                throw new ArgumentException("Expected bot options, a hand flag (0 or 1) and a port (1-65535).");
+            if (args.Length != 3 || !uint.TryParse(args[1], out botFlags) || !ushort.TryParse(args[2], out port) || port == 0)
+                throw new ArgumentException("Expected bot options, a decimal bitmask and a port (1-65535).");
 
             var options = ParseOptions(args[0]);
             string flag;
@@ -63,7 +64,7 @@ namespace BotWrapper
             string deckFile;
             if (options.TryGetValue("DeckFile", out deckFile) && deckFile.Length > 0)
                 options["DeckFile"] = Path.GetFullPath(deckFile);
-            if (args[1] == "1")
+            if ((botFlags & 0x1) != 0)
                 options["Hand"] = "1";
             options["Port"] = port.ToString();
 
