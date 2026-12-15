@@ -34,7 +34,8 @@ namespace WindBot
         public static bool ServerMode { get; private set; }
         public static string ServerAddress { get; private set; }
         public static int ServerPort { get; private set; }
-        public static bool UsePreErrataEffects { get; private set; }
+
+        public static bool UsePreErrataEffects { get; internal set; }
 
         public static string Name { get; private set; }
         public static string Deck { get; private set; }
@@ -45,8 +46,9 @@ namespace WindBot
         public static string HostInfo { get; private set; }
         public static int Version { get; private set; }
         public static int Hand { get; private set; }
-        public static bool Debug { get; private set; }
-        public static bool Chat { get; private set; }
+
+        public static bool Debug { get; internal set; }
+        public static bool Chat { get; internal set; }
 
         static Config()
         {
