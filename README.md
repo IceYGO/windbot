@@ -5,7 +5,7 @@ WindBot is a C# duel bot for [YGOPro](https://github.com/Fluorohydride/ygopro). 
 ## Usage
 
 1. Build `WindBot.sln` with Visual Studio/MSBuild or Mono.
-2. Place `cards.cdb` next to the compiled `WindBot.exe`.
+2. Place `cards.cdb` in the working directory or set `DbPath`.
 3. Start a YGOPro host.
 4. Run WindBot with options in `Key=Value` format, for example:
    ```text
@@ -16,24 +16,41 @@ WindBot is a C# duel bot for [YGOPro](https://github.com/Fluorohydride/ygopro). 
 
 Contributor guidance for creating and modifying deck AIs is available in `AGENTS.md`.
 
-## Command-line options
+## Options
 
 - `Name`: The bot's nickname.
 - `Deck`: The built-in deck AI to use. Leave this empty to select a random deck with the `Normal` level. Deck names are defined by the executors in `Game/AI/Decks`.
-- `DeckFile`: The `.ydk` deck file to use. It is selected automatically by `Deck`, but can be overridden. Cards not supported by the selected deck AI may not be used correctly.
-- `Dialog`: The dialog set to use. Available dialog files are in `Dialogs`.
+- `DeckFile`: Overrides the deck file used by the bot. A plain file name selects a `.ydk` file in `Decks`. Relative paths containing `/` or `\` are resolved from the working directory, and absolute paths are used directly.
+- `Dialog`: A JSON file name in the `Dialogs` directory, such as `cirno.zh-CN`.
 - `Host`: The host name or IP address of the YGOPro server.
 - `Port`: The server port.
 - `HostInfo`: The room password.
-- `Version`: The YGOPro protocol version.
-- `Hand`: For testing your deck, forces the bot's rock-paper-scissors choice: `1` for Scissors, `2` for Rock, or `3` for Paper. The default behavior is random for most deck AIs.
-- `Chat`: Set to `False` to disable bot chat. The default is `True`.
-- `Debug`: Set to `True` to print detailed card-movement logs. The default is `False`.
-- `Config`: Loads additional options from a configuration file. Command-line options take precedence.
-- `DbPath`: Specifies the path to `cards.cdb`. The default is `cards.cdb`. The program also looks for `cards.cdb` in the parent directory of the working directory, which is the typical location for YGOPro.
-- `ServerMode=True` enables the HTTP server. `serve` is a command-line shortcut for it.
-- `ServerAddress` sets the HTTP listen address. The default is `127.0.0.1` (IPv4 loopback).
-- `ServerPort` sets the HTTP port. The default is `2399`.
+- `Version`: The protocol version WindBot reports when joining a YGOPro room. WindBot only supports the latest YGOPro protocol, and changing this value does not change how it parses packets.
+- `Hand`: For testing your deck, forces the bot's rock-paper-scissors choice: `1` for Scissors, `2` for Rock, or `3` for Paper. The default is `0`, meaning random for most deck AIs.
+- `Chat`: Set to `False` to disable bot chat.
+- `Debug`: Set to `True` to print detailed card-movement logs.
+- `UsePreErrataEffects`: Set to `True` if the server uses pre-errata card effects.
+- `Config`: Selects the user configuration file. This option is only read from the command line.
+- `DbPath`: Lists candidate YGOPro database files. See the `Database paths` section below.
+- `ServerMode`: Set to `True` to run WindBot in server mode, providing an HTTP interface to run the bots. `serve` is a command-line shortcut for `ServerMode=True`.
+- `ServerAddress`: The HTTP listen address in server mode. The default is `127.0.0.1` (IPv4 loopback).
+- `ServerPort`: The HTTP listen port in server mode. The default is `2399`.
+
+## Configuration
+
+WindBot uses the first available value for each option in the following order.
+
+1. **HTTP request (server mode only).** Pass each option as a query parameter in the `/runbot` request. Some options cannot be set this way.
+2. **Command line.** Pass each option as a separate argument, as in `Name=WindBot Deck=Blue-Eyes`.
+3. **User configuration.** WindBot reads `WindBot.user.conf` from the working directory unless you specify another file on the command line with `Config=path/to/file.conf`. Write one `Key=Value` pair per line. WindBot ignores blank lines and lines starting with `#`.
+4. **Application configuration.** WindBot reads the XML `appSettings` section of `WindBot.exe.config`. Package maintainers can customize this file to match their distribution. Keep personal settings in the user configuration file because updates may overwrite `WindBot.exe.config`.
+
+## Database paths
+
+Separate database files in `DbPath` with semicolons. WindBot resolves relative paths from the working directory and uses the first existing file.
+
+- **YGOPro** — The default `DbPath` value in `WindBot.exe.config` is `cards.cdb;../cards.cdb`. WindBot searches the working directory first, then the parent directory, which is typically the YGOPro installation directory.
+- **YGOPro2** — To search the parent YGOPro2 directory's `cdb` folder, set `DbPath=cards.cdb;../cdb/cards.cdb` in `WindBot.user.conf`.
 
 ## Server mode
 
@@ -51,13 +68,15 @@ You can set `ServerAddress` and `ServerPort` on the command line, or in a config
 WindBot.exe serve ServerAddress=127.0.0.1 ServerPort=8080
 ```
 
-Use `GET /runbot` to start a bot. HTTP 200 means the worker thread started. Connecting to the game server happens asynchronously. This example uses the default port:
+**Use `GET /runbot` to start a bot.** HTTP 200 means the worker thread started. Connecting to the game server happens asynchronously. This example uses the default port:
 
 ```text
-http://127.0.0.1:2399/runbot?name=%E2%91%A8&deck=Blue-Eyes&host=127.0.0.1&port=7911&dialog=cirno.zh-CN
+http://127.0.0.1:2399/runbot?name=%E2%91%A8&deck=Blue-Eyes&host=127.0.0.1&port=7911&password=example&dialog=cirno.zh-CN
 ```
 
-Query parameter names are lowercase. Supported parameters are `name`, `deck`, `host`, `port`, `dialog`, `version`, `password`, `hand`, `debug`, and `chat`. The `name`, `host`, and `port` parameters are required. `deckfile` is not supported.
+Query parameter names are lowercase. Each request must supply `name`, `deck`, `host`, `port`, and `password`.
+
+Optional parameters include `dialog`, `version`, `hand`, `debug`, and `chat`. `deckfile` is not supported.
 
 The bot launch API returns UTF-8 JSON with a boolean `success` and a human-readable `message`. For example, a successful request returns HTTP 200 with this body:
 
@@ -71,7 +90,7 @@ A missing name returns HTTP 400 with this body:
 {"success":false,"message":"`name` parameter is missing."}
 ```
 
-Use `GET /bots.json` to list available bots. If `bots.json` exists next to `WindBot.exe`, the server returns its contents unchanged. Otherwise, it lists registered decks with level `Normal`, using the default nickname and dialog. A response with one deck looks like this:
+**Use `GET /bots.json` to list available bots.** If `bots.json` exists next to `WindBot.exe`, the server returns its contents unchanged. Otherwise, it lists registered decks with level `Normal`, using the default nickname and dialog. A response with one deck looks like this:
 
 ```json
 {"windbots":[{"name":"WindBot","deck":"Blue-Eyes","dialog":"default"}]}
@@ -85,8 +104,10 @@ netsh http add urlacl url=http://127.0.0.1:2399/ user=Everyone
 
 In order to maintain compatibility, the original `GET /` endpoint remains available, equivalent to `GET /runbot`. Set `ServerAddress` to `+` to listen on all network interfaces, which is the previous behavior.
 
-## Known issue
+## Known issues
 
+- WindBot does not read the effect text of its own cards. Most executors only summon or activate cards they are explicitly programmed to use. `DoEverythingExecutor` and `LuckyExecutor` try to use every card, but they cannot reliably decide when or how to play each one.
+- WindBot only recognizes opposing cards it is explicitly programmed to handle. For other cards, it can only base its decisions on basic stats such as ATK.
 - When a chain contains multiple activations that rely on preselected `AI.SelectCard` choices, a later activation may consume the wrong selection.
 
 ## TODO list
@@ -103,7 +124,7 @@ In order to maintain compatibility, the original `GET /` endpoint remains availa
 
 `BotWrapper` is a lightweight launcher for YGOPro's built-in bot mode. It converts the arguments supplied by YGOPro into WindBot options, supports random bot selection, and starts `WindBot.exe`.
 
-`BotWrapper/bot.conf` is in the format that YGOPro expects for its bot mode.
+`BotWrapper/bot.conf` is in the format that YGOPro expects for its bot mode. See the [bot.conf format and quoting rules](BotWrapper/README.md#botconf-format) when adding or editing bots.
 
 ### Template generator
 

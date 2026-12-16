@@ -751,7 +751,8 @@ namespace Mono.Data.Sqlite
     /// <returns>An array of key-value pairs representing each parameter of the connection string</returns>
     internal static SortedList<string, string> ParseConnectionString(string connectionString)
     {
-      string s = connectionString.Replace (',', ';'); // Mono compatibility
+      // Mono also accepts comma separators. Preserve commas inside quoted file names.
+      string s = string.Join(";", SqliteConvert.Split(connectionString, ','));
       int n;
       SortedList<string, string> ls = new SortedList<string, string>(StringComparer.OrdinalIgnoreCase);
 
