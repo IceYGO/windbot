@@ -2,6 +2,7 @@
 
 ## Current (latest)
 
+ - Breaking: WindBot now loads `WindBot.user.conf` automatically at startup
  - Breaking: Database lookup now follows `DbPath` only. The shipped configuration includes `../cards.cdb`. YGOPro2 users should add `../cdb/cards.cdb`
  - Breaking: ServerMode now requires both `deck` and a nonblank `password` on every `/runbot` request
  - Breaking: WindBot resolves bare `DeckFile` names under `Decks/` and other relative paths from the working directory. `Dialog` accepts only file names under `Dialogs/`
