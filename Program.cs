@@ -29,7 +29,31 @@ namespace WindBot
             }
             Config.Init(args, ConfigurationManager.AppSettings);
 
-            InitDatas(Config.DbPath);
+            bool initDataSuccess = InitDatas(Config.DbPath);
+            if (!initDataSuccess)
+            {
+                Logger.WriteErrorLine("Failed to initialize data.", null);
+                Logger.WriteErrorLine("Can't find YGOPro cards database file.", null);
+                Logger.WriteErrorLine("Please place cards.cdb next to WindBot.exe or configure DbPath correctly.", null);
+                Logger.WriteLine("Exiting in 15 seconds. Press any key to quit now...");
+                Environment.ExitCode = 1;
+                try
+                {
+                    Stopwatch timer = Stopwatch.StartNew();
+                    while (timer.ElapsedMilliseconds < 15000)
+                    {
+                        if (Console.KeyAvailable)
+                        {
+                            Console.ReadKey();
+                            break;
+                        }
+                        Thread.Sleep(100);
+                    }
+                }
+                catch (InvalidOperationException) { }
+                catch (IOException) { }
+                return;
+            }
 
             if (Config.ServerMode)
             {
@@ -48,7 +72,7 @@ namespace WindBot
             }
         }
 
-        public static void InitDatas(string databasePath)
+        public static bool InitDatas(string databasePath)
         {
             DecksManager.Init();
             foreach (string path in SplitPaths(databasePath))
@@ -56,13 +80,9 @@ namespace WindBot
                 if (!File.Exists(path))
                     continue;
                 NamedCardsManager.Init(Path.GetFullPath(path));
-                return;
+                return true;
             }
-            Logger.WriteErrorLine("Can't find YGOPro cards database file.", null);
-            Logger.WriteErrorLine("Please place cards.cdb next to WindBot.exe or configure DbPath correctly.", null);
-            Logger.WriteLine("Press any key to quit...");
-            Console.ReadKey();
-            Environment.Exit(1);
+            return false;
         }
 
         internal static void Run(object o)
