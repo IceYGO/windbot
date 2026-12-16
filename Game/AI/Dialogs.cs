@@ -63,7 +63,7 @@ namespace WindBot.Game.AI
         {
             _game = game;
             DataContractJsonSerializer serializer = new DataContractJsonSerializer(typeof(DialogsData));
-            using (FileStream fs = Program.ReadFile("Dialogs", game.Dialog, "json"))
+            using (Stream fs = Program.ReadFile("Dialogs", game.Dialog, "json"))
             {
                 DialogsData data = (DialogsData)serializer.ReadObject(fs);
                 _welcome = data.welcome;

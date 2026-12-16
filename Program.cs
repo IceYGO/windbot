@@ -108,7 +108,7 @@ namespace WindBot
             }
         }
 
-        public static FileStream ReadFile(string directory, string filename, string extension, bool allowPath = false)
+        public static Stream ReadFile(string directory, string filename, string extension, bool allowPath = false)
         {
             string path = ResolveFilePath(directory, filename, extension, allowPath);
             if (path == null)
