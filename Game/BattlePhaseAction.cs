@@ -19,6 +19,12 @@
             Index = 0;
         }
 
+        public BattlePhaseAction(BattleAction action, int index)
+        {
+            Action = action;
+            Index = index;
+        }
+
         public BattlePhaseAction(BattleAction action, int[] indexes)
         {
             Action = action;

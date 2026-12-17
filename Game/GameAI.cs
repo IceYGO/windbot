@@ -298,7 +298,7 @@ namespace WindBot.Game
                     if (ShouldExecute(exec, card, ExecutorType.Activate, battle.ActivableDescs[i]))
                     {
                         _dialogs.SendChaining(card.Name);
-                        return new BattlePhaseAction(BattlePhaseAction.BattleAction.Activate, card.ActionIndex);
+                        return new BattlePhaseAction(BattlePhaseAction.BattleAction.Activate, battle.ActivableIndexes[i]);
                     }
                 }
             }
@@ -631,7 +631,7 @@ namespace WindBot.Game
                     if (ShouldExecute(exec, card, ExecutorType.Activate, main.ActivableDescs[i]))
                     {
                         _dialogs.SendActivate(card.Name);
-                        return new MainPhaseAction(MainPhaseAction.MainAction.Activate, card.ActionActivateIndex[main.ActivableDescs[i]]);
+                        return new MainPhaseAction(MainPhaseAction.MainAction.Activate, main.ActivableIndexes[i]);
                     }
                 }
                 foreach (ClientCard card in main.MonsterSetableCards)

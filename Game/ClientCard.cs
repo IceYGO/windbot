@@ -51,7 +51,6 @@ namespace WindBot.Game
         public bool IsSpecialSummoned { get; set; }
 
         public int[] ActionIndex { get; set; }
-        public IDictionary<int, int> ActionActivateIndex { get; private set; }
 
         public ClientCard(int id, CardLocation loc, int sequence)
             : this(id, loc, -1 , 0)
@@ -69,7 +68,6 @@ namespace WindBot.Game
             OwnTargets = new List<ClientCard>();
             TargetCards = new List<ClientCard>();
             ActionIndex = new int[16];
-            ActionActivateIndex = new Dictionary<int, int>();
             Location = loc;
             LastLocation = 0;
         }
