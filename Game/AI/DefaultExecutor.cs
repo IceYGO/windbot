@@ -903,7 +903,7 @@ namespace WindBot.Game.AI
             if (Util.IsAllEnemyBetter(true))
             {
                 ClientCard monster = Enemy.GetMonsters()
-                    .Where(card => !IsCardAlreadyHandledInCurrentChain(card))
+                    .Where(card => !Duel.SummoningCards.Contains(card) && !IsCardAlreadyHandledInCurrentChain(card) && !card.IsShouldNotBeSpellTrapTarget())
                     .GetHighestAttackMonster(true);
                 if (monster != null && monster.HasType(CardType.Effect) && !monster.HasType(CardType.Link) && (monster.HasType(CardType.Xyz) || monster.Level > 4))
                 {
@@ -1194,7 +1194,7 @@ namespace WindBot.Game.AI
         /// </summary>
         protected bool DefaultTorrentialTribute()
         {
-            if (Util.HasChainedTrap(0) || !Util.IsAllEnemyBetter(true))
+            if (Util.HasChainedTrap(0) || Duel.LastChainPlayer == 0 || !Util.IsAllEnemyBetter(true))
                 return false;
 
             return Enemy.GetMonsters()
@@ -1226,11 +1226,13 @@ namespace WindBot.Game.AI
         }
 
         /// <summary>
-        /// Activate when one enemy monsters have better ATK or DEF.
+        /// Clear the field for card advantage, or to overcome a stronger monster when we do not outnumber the opponent.
         /// </summary>
         protected bool DefaultDarkHole()
         {
-            return Util.IsOneEnemyBetter();
+            int own = Bot.GetMonsterCount();
+            int enemy = Enemy.GetMonsterCount();
+            return enemy - own >= 2 || (enemy >= own && Util.IsOneEnemyBetter());
         }
 
         /// <summary>

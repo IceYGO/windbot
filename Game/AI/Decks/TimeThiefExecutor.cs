@@ -78,7 +78,7 @@ namespace WindBot.Game.AI.Decks
             // executors
             //Spell activate
             AddExecutor(ExecutorType.Activate, Spells.PotofExtravagance, PotofExtravaganceActivate);
-            AddExecutor(ExecutorType.Activate, Spells.Raigeki, DefaultDarkHole);
+            AddExecutor(ExecutorType.Activate, Spells.Raigeki, DefaultRaigeki);
             AddExecutor(ExecutorType.Activate, Spells.FoolishBurial, FoolishBurialTarget);
             AddExecutor(ExecutorType.Activate, Spells.TimeThiefStartup, TimeThiefStartupEffect);
             AddExecutor(ExecutorType.Activate, Spells.TimeThiefHack, TimeThiefHackEffect);

@@ -35,6 +35,7 @@
         DomainoftheTrueMonarchs = 84171830,
         ZombieWorld = 4064256,
         ImperialOrder = 61740673,
+        RoyalOppression = 93016201,
         MacroCosmos = 30241314,
         MindDrain = 68937720,
         SoulDrain = 73599290,
