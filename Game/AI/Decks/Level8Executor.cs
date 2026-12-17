@@ -77,7 +77,7 @@ namespace WindBot.Game.AI.Decks
             // 
             AddExecutor(ExecutorType.Activate, CardId.ReinforcementofTheArmy, ReinforcementofTheArmyEffect);
             AddExecutor(ExecutorType.Activate, CardId.FoolishBurial, FoolishBurialEffect);
-            AddExecutor(ExecutorType.Activate, CardId.MonsterReborn, DefaultCallOfTheHaunted);
+            AddExecutor(ExecutorType.Activate, CardId.MonsterReborn, DefaultMonsterReborn);
 
             // scrap combo
             AddExecutor(ExecutorType.Summon, CardId.ScrapRecycler, ScrapRecyclerSummonFirst);

@@ -63,6 +63,7 @@ namespace WindBot.Game.AI.Decks
         public HeroBeat1103Executor(GameAI ai, Duel duel)
             : base(ai, duel)
         {
+            AddExecutor(ExecutorType.Activate, CardId.TrapDustshoot);
             AddExecutor(ExecutorType.Activate, CardId.GorzTheEmissaryOfDarkness);
             AddExecutor(ExecutorType.Activate, CardId.Honest, () => DefaultHonestEffect() ||
                 Card.Location == CardLocation.Hand && Bot.BattlingMonster != null && Bot.BattlingMonster.IsAttack() &&
@@ -92,17 +93,30 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.ElementalHERONovaMaster);
             AddExecutor(ExecutorType.Activate, CardId.ElementalHEROTheShining, ElementalHEROTheShiningActivate);
             AddExecutor(ExecutorType.Activate, CardId.ElementalHEROGaia);
+            AddExecutor(ExecutorType.Activate, CardId.TrishulaDragonOfTheIceBarrier, () => !DefaultCheckWhetherCardIsNegated(Card));
+            AddExecutor(ExecutorType.Activate, CardId.BrionacDragonOfTheIceBarrier, DefaultBrionacEffect);
             AddExecutor(ExecutorType.Activate, CardId.Number39Utopia, Number39UtopiaActivate);
             AddExecutor(ExecutorType.Activate, CardId.EvigishkiMerrowgeist);
 
             AddExecutor(ExecutorType.SpSummon, CardId.ChimeratechFortressDragon);
+            AddExecutor(ExecutorType.SpSummon, CardId.TrishulaDragonOfTheIceBarrier, () =>
+            {
+                if (Enemy.GetFieldCount() == 0 && (Enemy.Graveyard.Count == 0 || Enemy.Hand.Count == 0))
+                    return false;
+                List<ClientCard> materials = DefaultGetPreferredSynchroMaterials(nonTunerCount: 2);
+                if (materials == null)
+                    return false;
+                AI.SelectMaterials(materials);
+                return true;
+            });
+            AddExecutor(ExecutorType.SpSummon, CardId.BrionacDragonOfTheIceBarrier, DefaultBrionacSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.GemKnightPearl, GemKnightPearlSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.EvigishkiMerrowgeist, EvigishkiMerrowgeistSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.Number39Utopia, Number39UtopiaSummon);
 
             AddExecutor(ExecutorType.Activate, CardId.MysticalSpaceTyphoon, DefaultMysticalSpaceTyphoon);
             AddExecutor(ExecutorType.Activate, CardId.BookOfMoon, BookOfMoonActivate);
-            AddExecutor(ExecutorType.Activate, CardId.ForbiddenLance, ForbiddenLanceActivate);
+            AddExecutor(ExecutorType.Activate, CardId.ForbiddenLance, DefaultForbiddenLance);
             AddExecutor(ExecutorType.Activate, CardId.PotOfDuality, PotOfDualityActivate);
 
             AddExecutor(ExecutorType.Activate, CardId.HeroBlast, HeroBlastActivate);
@@ -113,7 +127,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.GeminiSpark, GeminiSparkActivate);
             AddExecutor(ExecutorType.Activate, CardId.SuperPolymerization, SuperPolymerizationActivate);
 
-            AddExecutor(ExecutorType.Activate, CardId.SolemnJudgment, DefaultSolemnJudgment);
+            AddExecutor(ExecutorType.Activate, CardId.SolemnJudgment, DefaultConservativeSolemnJudgment);
             AddExecutor(ExecutorType.Activate, CardId.SolemnWarning, DefaultSolemnWarning);
 
             AddExecutor(ExecutorType.SpellSet, DefaultSpellSet);
@@ -161,6 +175,13 @@ namespace WindBot.Game.AI.Decks
                 Bot.HasInHand(CardId.Honest))
             {
                 attacker.RealPower += defender.Attack;
+            }
+            else if (DefaultCanWinBattleWithForbiddenLance(attacker.Attack, defender) &&
+                Bot.Hand.Concat(Bot.GetSpells()).Any(c => c.IsCode(CardId.ForbiddenLance) &&
+                    (c.Location == CardLocation.Hand ? !DefaultSpellMustSetFirst() && Bot.GetSpellCountWithoutField() < 5 : c.IsFacedown()) &&
+                    !DefaultSpellWillBeNegated(c)))
+            {
+                defender.RealPower -= 800;
             }
             return base.OnPreBattleBetween(attacker, defender);
         }
@@ -698,52 +719,6 @@ namespace WindBot.Game.AI.Decks
             });
             AI.SelectCard(priority);
             return true;
-        }
-
-        private bool ForbiddenLanceActivate()
-        {
-            ClientCard lastChainCard = Util.GetLastChainCard();
-            if (lastChainCard != null && lastChainCard.Controller == 1 &&
-                (lastChainCard.IsSpell() || lastChainCard.IsTrap()))
-            {
-                ClientCard protectedMonster = Duel.ChainTargets.FirstOrDefault(card =>
-                    card.Controller == 0 &&
-                    card.Location == CardLocation.MonsterZone &&
-                    card.IsFaceup());
-                if (protectedMonster == null &&
-                    lastChainCard.IsCode(
-                        CardId.DarkHole,
-                        CardId.BottomlessTrapHole,
-                        CardId.MirrorForce,
-                        CardId.TorrentialTribute))
-                {
-                    protectedMonster = Bot.GetMonsters()
-                        .Where(card => card.IsFaceup())
-                        .OrderByDescending(card => card.Attack)
-                        .FirstOrDefault();
-                }
-                if (protectedMonster != null)
-                {
-                    AI.SelectCard(protectedMonster);
-                    return true;
-                }
-            }
-
-            if (Duel.Phase == DuelPhase.BattleStep || Duel.Phase == DuelPhase.Damage)
-            {
-                if (Bot.BattlingMonster != null &&
-                    Enemy.BattlingMonster != null &&
-                    Enemy.BattlingMonster.IsAttack() &&
-                    Enemy.BattlingMonster.Attack >= Bot.BattlingMonster.GetDefensePower() &&
-                    Enemy.BattlingMonster.Attack - 800 < Bot.BattlingMonster.GetDefensePower() &&
-                    !Enemy.BattlingMonster.IsShouldNotBeTarget() &&
-                    !Enemy.BattlingMonster.IsShouldNotBeSpellTrapTarget())
-                {
-                    AI.SelectCard(Enemy.BattlingMonster);
-                    return true;
-                }
-            }
-            return false;
         }
 
         private bool HeroBlastActivate()

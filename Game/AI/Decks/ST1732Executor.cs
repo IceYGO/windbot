@@ -226,12 +226,7 @@ namespace WindBot.Game.AI.Decks
                     CardId.Backlinker,
                     CardId.Kleinant
                 };
-            if (!Bot.HasInGraveyard(targets))
-            {
-                return false;
-            }
-            AI.SelectCard(targets);
-            return true;
+            return DefaultMonsterReborn(targets);
         }
 
         private bool MoonMirrorShieldEffect()

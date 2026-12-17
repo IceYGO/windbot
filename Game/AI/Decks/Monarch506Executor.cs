@@ -307,11 +307,10 @@ namespace WindBot.Game.AI.Decks
                 hint == HintMsg.ToDeck)
             {
                 List<ClientCard> targets = cards
-                    .Where(card => card.IsMonster())
                     .OrderByDescending(card => card.IsCode(CardId.GorzTheEmissaryOfDarkness))
                     .ThenByDescending(card => card.IsMonsterDangerous())
-                    .ThenByDescending(card => card.Level)
-                    .ThenByDescending(card => card.Attack)
+                    .ThenByDescending(card => card.Data?.Level ?? 0)
+                    .ThenByDescending(card => card.Data?.Attack ?? 0)
                     .ToList();
                 return Util.CheckSelectCount(targets, cards, min, max);
             }

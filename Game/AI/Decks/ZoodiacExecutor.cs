@@ -571,7 +571,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool MonsterRebornEffect()
         {
-            AI.SelectCard(
+            return DefaultMonsterReborn(new[] {
                 CardId.Ratpier,
                 CardId.Whiptail,
                 CardId.InvokedMechaba,
@@ -580,8 +580,7 @@ namespace WindBot.Game.AI.Decks
                 CardId.Tigermortar,
                 CardId.Chakanine,
                 CardId.Broadbull
-                );
-            return true;
+            });
         }
 
         private bool MonsterRepos()
