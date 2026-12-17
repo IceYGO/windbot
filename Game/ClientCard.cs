@@ -8,6 +8,7 @@ namespace WindBot.Game
 {
     public class ClientCard
     {
+        internal Duel Duel { get; set; }
         public int Id { get; private set; }
         public NamedCard Data { get; private set; }
         public string Name { get; private set; }
