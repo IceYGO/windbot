@@ -118,6 +118,22 @@ In order to maintain compatibility, the original `GET /` endpoint remains availa
 - Keep the known-card enums up to date.
 - Add more executors for commonly used cards.
 
+## Included source code
+
+### Mono.Data.Sqlite
+
+WindBot uses Mono.Data.Sqlite to read the card database of YGOPro. The provider source was extracted from the [official Mono repository](https://github.com/mono/mono/tree/main/mcs/class/Mono.Data.Sqlite) with a few local changes. See the [Mono.Data.Sqlite README](ThirdParty/Mono.Data.Sqlite/README.md) for details.
+
+### YGOSharp
+
+[YGOSharp](https://github.com/IceYGO/ygosharp) is a C# server that hosts YGOPro duels using the `ocgcore` library. Upstream development has effectively stopped since March 2020.
+
+WindBot acts as a YGOPro client and reuses selected parts of YGOSharp to communicate with duel servers and read card data. These sources have been substantially modified for WindBot.
+
+- [YGOSharp.Network](YGOSharp.Network/) handles TCP connections, packet framing and protocol message types.
+- [YGOSharp.OCGWrapper](YGOSharp.OCGWrapper/) loads card data from `cards.cdb` and provides card models.
+- [YGOSharp.OCGWrapper.Enums](YGOSharp.OCGWrapper.Enums/) defines constants for duel messages, card properties and game state.
+
 ## Related projects
 
 ### BotWrapper
@@ -133,3 +149,9 @@ The [WindBot template generator](https://mercury233.me/windbot/gen.html) creates
 ### WindBot Arena
 
 [WindBot Arena](https://github.com/mercury233/windbot-arena) is a self-hosted automated duel experimentation console for running regression tests, deck challenges, smoke tests, and win-rate rankings with WindBot.
+
+## License
+
+WindBot is distributed under the [MIT License](LICENSE). The included YGOSharp code is also [MIT-licensed](https://github.com/IceYGO/ygosharp/blob/master/LICENSE).
+
+Mono.Data.Sqlite includes public domain and MIT-licensed code. See its [license notices](ThirdParty/Mono.Data.Sqlite/README.md#license-notices) for details. The [bundled SQLite DLLs](ThirdParty/sqlite/README.md) are in the [public domain](https://www.sqlite.org/copyright.html).
