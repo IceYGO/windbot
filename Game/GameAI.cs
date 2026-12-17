@@ -135,8 +135,7 @@ namespace WindBot.Game
         /// </summary>
         public void OnNewPhase()
         {
-            _pendingAttacker = null;
-            _pendingAttackTarget = null;
+            ClearPendingAttack();
             _attackersWithInvalidPreselectedTarget.Clear();
             ClearSelections();
             _selectingPendulumSummon = false;
@@ -166,9 +165,14 @@ namespace WindBot.Game
         /// </summary>
         public void OnAttack()
         {
+            ClearPendingAttack();
+            _attackersWithInvalidPreselectedTarget.Clear();
+        }
+
+        private void ClearPendingAttack()
+        {
             _pendingAttacker = null;
             _pendingAttackTarget = null;
-            _attackersWithInvalidPreselectedTarget.Clear();
         }
 
         /// <summary>
@@ -279,8 +283,7 @@ namespace WindBot.Game
         /// <returns>A new BattlePhaseAction containing the action to do.</returns>
         public BattlePhaseAction OnSelectBattleCmd(BattlePhase battle)
         {
-            _pendingAttacker = null;
-            _pendingAttackTarget = null;
+            ClearPendingAttack();
 
             foreach (CardExecutor exec in Executor.Executors)
             {
@@ -357,8 +360,7 @@ namespace WindBot.Game
 
             Logger.DebugWriteLine("No monster to attack, but can't leave battle phase.", true);
             BattlePhaseAction fallbackAction = Attack(battle.AttackableCards[0], (defenders.Count == 0) ? null : defenders[0]);
-            _pendingAttacker = null; // don't fall into the preselected attack target logic which can cancel the attack and cause an infinite loop
-            _pendingAttackTarget = null;
+            ClearPendingAttack(); // A forced attack must not loop through cancellation.
             return fallbackAction;
         }
 
@@ -388,23 +390,30 @@ namespace WindBot.Game
             // Some scripts also use this HintMsg so check _pendingAttacker.
             if (hint == HintMsg.AttackTarget && _pendingAttacker != null)
             {
+                ClientCard attacker = _pendingAttacker;
+                if ((_pendingAttackTarget == null || !cards.Contains(_pendingAttackTarget)) && cards.Count > 0)
+                {
+                    // TODO: Avoid this by redefining the attack logic.
+                    // The actual target list can be narrower than the visible field, especially after a replay.
+                    ClearPendingAttack();
+                    attacker.CanDirectAttack = false;
+                    List<ClientCard> defenders = cards.ToList();
+                    defenders.Sort(CardContainer.CompareDefensePower);
+                    defenders.Reverse();
+                    Executor.OnSelectAttackTarget(attacker, defenders);
+                }
                 if (_pendingAttackTarget != null && cards.Contains(_pendingAttackTarget))
                 {
                     var target = new List<ClientCard> { _pendingAttackTarget };
+                    ClearPendingAttack();
                     return target;
                 }
-                else
+                ClearPendingAttack();
+                if (cancelable)
                 {
-                    // TODO: Avoid this by redefining the attack logic.
-                    Logger.DebugWriteLine("The preselected attack target is not in the list of legal targets.", true);
-                    if (cancelable)
-                    {
-                        _attackersWithInvalidPreselectedTarget.Add(_pendingAttacker);
-                        _pendingAttacker = null;
-                        _pendingAttackTarget = null;
-                        return new List<ClientCard>();
-                    }
-                    // else: use default selection below, which will attack the monster we don't want.
+                    if (Duel.Fields[0].BattlingMonster != attacker)
+                        _attackersWithInvalidPreselectedTarget.Add(attacker);
+                    return new List<ClientCard>();
                 }
             }
 
@@ -1194,7 +1203,24 @@ namespace WindBot.Game
         /// <returns>True for yes, false for no.</returns>
         public bool OnSelectBattleReplay()
         {
-            return Executor.OnSelectBattleReplay();
+            ClearPendingAttack();
+            ClientField bot = Duel.Fields[0];
+            ClientField enemy = Duel.Fields[1];
+            ClientCard attacker = bot.BattlingMonster;
+            enemy.BattlingMonster = null;
+            enemy.UnderAttack = false;
+            if (attacker == null || attacker.Controller != 0 || !bot.MonsterZone.Contains(attacker) || attacker.IsFacedown())
+                return false;
+
+            // TODO: Prompt 30 omits direct attack eligibility, and the previous flag may be stale after the field changes.
+            // Assume direct attacks are unavailable while defenders remain. This can miss a legal direct attack, but avoids committing to an unfavorable battle before prompt 31.
+            attacker.CanDirectAttack = enemy.GetMonsterCount() == 0;
+            attacker.IsLastAttacker = !bot.GetMonsters().Any(c => c != attacker && !c.Attacked &&
+                (c.IsAttack() || c.IsMonsterAttackWhileInDefPos()));
+            bool replay = Executor.OnSelectBattleReplay();
+            if (!replay)
+                ClearPendingAttack();
+            return replay;
         }
 
         /// <summary>
@@ -1202,8 +1228,11 @@ namespace WindBot.Game
         /// </summary>
         public bool OnSelectBattleDirectAttack()
         {
+            ClientCard attacker = _pendingAttacker ?? Duel.Fields[0].BattlingMonster;
+            if (attacker != null)
+                attacker.CanDirectAttack = true;
             bool preselectedAnswer = _pendingAttackTarget == null;
-            return Executor.OnSelectBattleDirectAttack(_pendingAttacker, preselectedAnswer);
+            return Executor.OnSelectBattleDirectAttack(attacker, preselectedAnswer);
         }
 
         /// <summary>
