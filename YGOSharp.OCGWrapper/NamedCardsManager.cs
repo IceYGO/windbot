@@ -22,10 +22,8 @@ namespace YGOSharp.OCGWrapper
 
                 _cards = new Dictionary<int, NamedCard>();
 
-                using (SqliteConnection connection = CardsManager.CreateConnection(databaseFullPath))
+                using (SqliteConnection connection = CardsManager.OpenConnection(databaseFullPath))
                 {
-                    connection.Open();
-
                     using (IDbCommand command = new SqliteCommand(
                         "SELECT datas.id, ot, alias, setcode, type, level, race, attribute, atk, def, texts.name, texts.desc"
                         + " FROM datas INNER JOIN texts ON datas.id = texts.id",
