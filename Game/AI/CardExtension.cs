@@ -59,6 +59,14 @@ namespace WindBot.Game.AI
         /// </summary>
         public static bool IsShouldNotBeTarget(this ClientCard card)
         {
+            if (card.Location == CardLocation.MonsterZone && card.HasXyzMaterial() && card.Duel != null &&
+                card.Duel.Fields.Any(field => field.HasInSpellZone(96457619, true, true)))
+                return true;
+            if (card.EquipCards.Any(e => e.Controller == 1 && e.IsCode(81471108) && e.IsFaceup() && !e.IsDisabled()))
+                return true;
+            if (card.IsCode(21887175) && card.Location == CardLocation.MonsterZone && card.LastLocation == CardLocation.Extra &&
+                card.IsSpecialSummoned && card.IsFaceup() && !card.IsDisabled())
+                return true;
             return card.IsFaceup() && !card.IsDisabled() && !card.HasType(CardType.Normal)
                 && (Enum.IsDefined(typeof(ShouldNotBeTarget), card.Id) || card.Overlays.Any(code => code == 91025875));
         }

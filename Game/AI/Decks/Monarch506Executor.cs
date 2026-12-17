@@ -237,11 +237,19 @@ namespace WindBot.Game.AI.Decks
                     !floodgate.IsShouldNotBeTarget() &&
                     !floodgate.IsShouldNotBeMonsterTarget() &&
                     !targets.Contains(floodgate))
-                    targets.Add(floodgate);
+                {
+                    // 风帝能在本回合战破前场时，优先把持续压制展开的后场送回牌组。
+                    if (targets.Count > 0 && problematic.Location == CardLocation.MonsterZone &&
+                        Duel.Phase == DuelPhase.Main1 && Duel.Turn > 1 && currentChainCard.IsAttack() &&
+                        currentChainCard.Attack > problematic.GetDefensePower() && !problematic.IsMonsterInvincible() && !problematic.IsMonsterDangerous())
+                        targets.Insert(0, floodgate);
+                    else
+                        targets.Add(floodgate);
+                }
                 targets.AddRange(cards
                     .Where(card =>
                         card.Controller == 1 &&
-                        card.IsSpell() &&
+                        card.Location == CardLocation.SpellZone &&
                         card.IsFacedown() &&
                         !card.IsShouldNotBeTarget() &&
                         !card.IsShouldNotBeMonsterTarget() &&
@@ -299,11 +307,10 @@ namespace WindBot.Game.AI.Decks
                 hint == HintMsg.ToDeck)
             {
                 List<ClientCard> targets = cards
-                    .Where(card => card.IsMonster())
                     .OrderByDescending(card => card.IsCode(CardId.GorzTheEmissaryOfDarkness))
                     .ThenByDescending(card => card.IsMonsterDangerous())
-                    .ThenByDescending(card => card.Level)
-                    .ThenByDescending(card => card.Attack)
+                    .ThenByDescending(card => card.Data?.Level ?? 0)
+                    .ThenByDescending(card => card.Data?.Attack ?? 0)
                     .ToList();
                 return Util.CheckSelectCount(targets, cards, min, max);
             }

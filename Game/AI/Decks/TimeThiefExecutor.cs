@@ -78,7 +78,7 @@ namespace WindBot.Game.AI.Decks
             // executors
             //Spell activate
             AddExecutor(ExecutorType.Activate, Spells.PotofExtravagance, PotofExtravaganceActivate);
-            AddExecutor(ExecutorType.Activate, Spells.Raigeki, DefaultDarkHole);
+            AddExecutor(ExecutorType.Activate, Spells.Raigeki, DefaultRaigeki);
             AddExecutor(ExecutorType.Activate, Spells.FoolishBurial, FoolishBurialTarget);
             AddExecutor(ExecutorType.Activate, Spells.TimeThiefStartup, TimeThiefStartupEffect);
             AddExecutor(ExecutorType.Activate, Spells.TimeThiefHack, TimeThiefHackEffect);
@@ -167,44 +167,28 @@ namespace WindBot.Game.AI.Decks
                     return SelectXyzDetachMaterial(cards, min, max);
                 }
 
-                if (hint == HintMsg.Target)
+                if (hint == HintMsg.SpSummon && currentChainCard.IsCode(XYZs.TimeThiefPerpetua))
                 {
-                    if (currentChainCard.IsCode(
-                        Spells.TimeThiefStartup,
-                        Traps.TimeThiefFlyBack,
-                        Monsters.TimeThiefBezelShip))
+                    int[] reviveOrder =
                     {
-                        return SelectXyzToReceiveMaterial(cards, min, max);
-                    }
+                        XYZs.TimeThiefRedoer,
+                        Monsters.TimeThiefRegulator,
+                        Monsters.TimeThiefWinder,
+                        Monsters.TimeThiefBezelShip,
+                        Monsters.TimeThiefCronocorder
+                    };
+                    ClientCard target = reviveOrder.Select(id => cards.FirstOrDefault(card => card.IsCode(id)))
+                        .FirstOrDefault(card => card != null);
+                    return SelectOneCard(target, cards, min, max);
+                }
 
-                    if (currentChainCard.IsCode(XYZs.TimeThiefPerpetua))
-                    {
-                        if (cards.Any(card => card.Location == CardLocation.Grave))
-                        {
-                            int[] reviveOrder =
-                            {
-                                XYZs.TimeThiefRedoer,
-                                Monsters.TimeThiefRegulator,
-                                Monsters.TimeThiefWinder,
-                                Monsters.TimeThiefBezelShip,
-                                Monsters.TimeThiefCronocorder
-                            };
-                            List<ClientCard> selected = new List<ClientCard>();
-                            foreach (int id in reviveOrder)
-                            {
-                                ClientCard target = cards.FirstOrDefault(card => card.IsCode(id));
-                                if (target != null)
-                                {
-                                    selected.Add(target);
-                                    break;
-                                }
-                            }
-                            return Util.CheckSelectCount(selected, cards, min, max);
-                        }
-
-                        return SelectXyzToReceiveMaterial(cards, min, max);
-                    }
-
+                if (hint == HintMsg.Target && currentChainCard.IsCode(
+                    Spells.TimeThiefStartup,
+                    Traps.TimeThiefFlyBack,
+                    Monsters.TimeThiefBezelShip,
+                    XYZs.TimeThiefPerpetua))
+                {
+                    return SelectXyzToReceiveMaterial(cards, min, max);
                 }
 
                 if (hint == HintMsg.Faceup && currentChainCard.IsCode(Spells.TimeThiefHack))
@@ -331,9 +315,10 @@ namespace WindBot.Game.AI.Decks
                     if (hint == HintMsg.RemoveXyz)
                     {
                         List<ClientCard> selected = new List<ClientCard>();
-                        ClientCard trap = cards.FirstOrDefault(card => card.IsTrap());
-                        ClientCard spell = cards.FirstOrDefault(card => card.IsSpell());
-                        ClientCard monster = cards.FirstOrDefault(card => card.IsMonster());
+                        // 取除素材的候选是临时对象，没有同步场上的 Type。按已公开卡号查询原本种类。
+                        ClientCard trap = cards.FirstOrDefault(card => card.Data?.HasType(CardType.Trap) == true);
+                        ClientCard spell = cards.FirstOrDefault(card => card.Data?.HasType(CardType.Spell) == true);
+                        ClientCard monster = cards.FirstOrDefault(card => card.Data?.HasType(CardType.Monster) == true);
                         bool needsProtection = ShouldUseRedoerMonsterMaterial(solvingChain.RelatedCard);
                         if (trap != null)
                             selected.Add(trap);
@@ -341,6 +326,8 @@ namespace WindBot.Game.AI.Decks
                             selected.Add(spell);
                         if (monster != null && needsProtection)
                             selected.Add(monster);
+                        if (min == 0 && selected.Count == 0)
+                            return selected;
                         return Util.CheckSelectCount(selected, cards, min, max);
                     }
 
@@ -439,11 +426,9 @@ namespace WindBot.Game.AI.Decks
                 .Distinct()
                 .ToList();
             selected.AddRange(cards.Where(card =>
-                !selected.Contains(card) && card.Owner == 0 && card.IsMonster()));
+                !selected.Contains(card) && card.Data?.HasType(CardType.Monster) == true));
             selected.AddRange(cards.Where(card =>
-                !selected.Contains(card) && card.IsMonster()));
-            selected.AddRange(cards.Where(card =>
-                !selected.Contains(card) && card.IsSpell()));
+                !selected.Contains(card) && card.Data?.HasType(CardType.Spell) == true));
             selected.AddRange(cards.Where(card => !selected.Contains(card)));
             return Util.CheckSelectCount(selected, cards, min, max);
         }

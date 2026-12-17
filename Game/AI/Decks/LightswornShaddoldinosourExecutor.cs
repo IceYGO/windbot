@@ -628,24 +628,19 @@ namespace WindBot.Game.AI.Decks
 
         private bool Reborneff()
         {
-            if(Bot.HasInGraveyard(CardId.UltimateConductorTytanno)&&Ultimate_ss>0)
+            List<int> targets = new List<int>();
+            if (Ultimate_ss > 0)
+                targets.Add(CardId.UltimateConductorTytanno);
+            if (Util.IsOneEnemyBetter(true))
             {
-                AI.SelectCard(CardId.UltimateConductorTytanno);
-                return true;
-            }
-            if (!Util.IsOneEnemyBetter(true)) return false;
-            IList<int> targets = new[] {                    
+                targets.AddRange(new[] {
                     CardId.ElShaddollConstruct,
                     CardId.DogorantheMadFlameKaiju,
                     CardId.GamecieltheSeaTurtleKaiju,
-                    CardId.SouleatingOviraptor,
-                };
-            if (!Bot.HasInGraveyard(targets))
-            {
-                return false;
+                    CardId.SouleatingOviraptor
+                });
             }
-            AI.SelectCard(targets);
-            return true;
+            return DefaultMonsterReborn(targets);
         }
 
 

@@ -77,7 +77,7 @@ namespace WindBot.Game.AI.Decks
             // 
             AddExecutor(ExecutorType.Activate, CardId.ReinforcementofTheArmy, ReinforcementofTheArmyEffect);
             AddExecutor(ExecutorType.Activate, CardId.FoolishBurial, FoolishBurialEffect);
-            AddExecutor(ExecutorType.Activate, CardId.MonsterReborn, DefaultCallOfTheHaunted);
+            AddExecutor(ExecutorType.Activate, CardId.MonsterReborn, DefaultMonsterReborn);
 
             // scrap combo
             AddExecutor(ExecutorType.Summon, CardId.ScrapRecycler, ScrapRecyclerSummonFirst);
@@ -185,14 +185,17 @@ namespace WindBot.Game.AI.Decks
         private bool ScrapWyvernUsed = false;
         private bool MaskedChameleonUsed = false;
 
-        private int[] HandCosts = new[]
+        private IList<ClientCard> HandCosts
         {
-            CardId.PerformageTrickClown,
-            CardId.JetSynchron,
-            CardId.MechaPhantomBeastOLion,
-            CardId.ScrapGolem,
-            CardId.WorldCarrotweightChampion
-        };
+            get
+            {
+                int[] preferred = { CardId.PerformageTrickClown, CardId.JetSynchron, CardId.MechaPhantomBeastOLion,
+                    CardId.ScrapGolem, CardId.WorldCarrotweightChampion };
+                return Bot.Hand.OrderBy(c => c.IsCode(preferred) ? Array.IndexOf(preferred, c.Id) : preferred.Length)
+                    .ThenByDescending(c => Bot.Hand.Any(other => other != c && other.IsCode(c.Id)))
+                    .ThenByDescending(c => c.IsCode(CardId.PhotonThrasher) && Bot.GetMonsterCount() > 0).ToList();
+            }
+        }
 
         private int[] L4NonTuners = new[]
         {
@@ -220,9 +223,21 @@ namespace WindBot.Game.AI.Decks
             base.OnNewTurn();
         }
 
-        public override void OnChainEnd()
+        public override IList<ClientCard> OnSelectCard(IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
         {
-            base.OnChainEnd();
+            // 同调或连接召唤常触发多个效果，避免让赤蔷薇龙、戏法小丑提前消耗另一段连锁的预选。
+            ChainInfo solving = Duel.GetCurrentSolvingChainInfo();
+            if (min == 1 && max == 1 && cards.Count > 0 && solving != null && solving.ActivatePlayer == 0)
+            {
+                if (hint == HintMsg.ToGrave && solving.IsActivateCode(CardId.WhiteRoseDragon))
+                    return cards.OrderByDescending(c => c.IsCode(CardId.WorldCarrotweightChampion)).Take(1).ToList();
+                if (hint == HintMsg.SpSummon && solving.IsActivateCode(CardId.CrystronNeedlefiber) &&
+                    cards.All(c => c.Location == CardLocation.Hand || c.Location == CardLocation.Deck))
+                    return cards.OrderByDescending(c => c.IsCode(CardId.RedRoseDragon))
+                        .ThenByDescending(c => c.IsCode(CardId.MechaPhantomBeastOLion))
+                        .ThenByDescending(c => c.Location == CardLocation.Deck).Take(1).ToList();
+            }
+            return base.OnSelectCard(cards, min, max, hint, cancelable);
         }
 
         public override CardPosition OnSelectPosition(int cardId, IList<CardPosition> positions)
@@ -362,6 +377,8 @@ namespace WindBot.Game.AI.Decks
 
         private bool ScrapRecyclerEffect()
         {
+            if (!Bot.HasInDeck(CardId.JetSynchron, CardId.MechaPhantomBeastOLion))
+                return false;
             if ((Bot.HasInMonstersZone(CardId.ScrapGolem) && !JetSynchronUsed) || BeastOLionUsed)
             {
                 AI.SelectCard(new[] { CardId.JetSynchron, CardId.MechaPhantomBeastOLion });
@@ -384,6 +401,12 @@ namespace WindBot.Game.AI.Decks
             return !BeastOLionUsed;
         }
 
+        private void SelectLinkMaterials(params int[] preferred)
+        {
+            // 额外怪兽区被占用时，后续素材候选可能只剩占区的同调怪兽。
+            AI.SelectMaterials(preferred.Concat(Bot.GetFaceupMonsters().OrderBy(c => c.Attack).Select(c => c.Id)).Distinct().ToList());
+        }
+
         private bool ScrapWyvernSummon()
         {
             if (ScrapWyvernUsed || MaskedChameleonUsed || Bot.HasInMonstersZone(CardId.ScrapWyvern))
@@ -395,7 +418,7 @@ namespace WindBot.Game.AI.Decks
             }) || !Bot.HasInMonstersZoneOrInGraveyard(CardId.ScrapRecycler))
                 return false;
 
-            AI.SelectMaterials(new[] {
+            SelectLinkMaterials(
                 CardId.MechaPhantomBeastOLionToken,
                 CardId.PhotonThrasher,
                 CardId.Goblindbergh,
@@ -405,14 +428,13 @@ namespace WindBot.Game.AI.Decks
                 CardId.WhiteRoseDragon,
                 CardId.ScrapBeast,
                 CardId.ScrapGolem,
-                CardId.ScrapRecycler
-            });
+                CardId.ScrapRecycler);
             return true;
         }
 
         private bool ScrapWyvernEffect()
         {
-            if(ActivateDescription != -1)
+            if (ActivateDescription == Util.GetStringId(CardId.ScrapWyvern, 0))
             {
                 int[] targets = new[]
                 {
@@ -431,7 +453,8 @@ namespace WindBot.Game.AI.Decks
                 AI.SelectCard(new[]
                 {
                     CardId.ScrapGolem,
-                    CardId.ScrapBeast
+                    CardId.ScrapBeast,
+                    CardId.ScrapRecycler
                 });
                 ClientCard target = Util.GetBestEnemyCard();
                 if (target != null)
@@ -468,6 +491,7 @@ namespace WindBot.Game.AI.Decks
                 && Bot.MonsterZone.GetMatchingCardsCount(card => card.IsFaceup() && card.Level >= 2 && card.Level <= 5) < 2)
                 return false;
             AI.SelectCard(HandCosts);
+            JetSynchronUsed = true;
             return true;
         }
 
@@ -480,7 +504,7 @@ namespace WindBot.Game.AI.Decks
                 return false;
             if (nonTunerCount == 1)
             {
-                AI.SelectMaterials(new[] {
+                SelectLinkMaterials(
                     CardId.JetSynchron,
                     CardId.MechaPhantomBeastOLion,
                     CardId.AngelTrumpeter,
@@ -494,12 +518,11 @@ namespace WindBot.Game.AI.Decks
                     CardId.WhiteRoseDragon,
                     CardId.PhotonThrasher,
                     CardId.Goblindbergh,
-                    CardId.WorldCarrotweightChampion
-                });
+                    CardId.WorldCarrotweightChampion);
             }
             else
             {
-                AI.SelectMaterials(new[] {
+                SelectLinkMaterials(
                     CardId.MechaPhantomBeastOLionToken,
                     CardId.ScrapRecycler,
                     CardId.WhiteRoseDragon,
@@ -513,8 +536,7 @@ namespace WindBot.Game.AI.Decks
                     CardId.AngelTrumpeter,
                     CardId.RaidenHandofTheLightsworn,
                     CardId.ScrapBeast,
-                    CardId.MaskedChameleon
-                });
+                    CardId.MaskedChameleon);
             }
             return true;
         }
@@ -522,24 +544,18 @@ namespace WindBot.Game.AI.Decks
         private bool CrystronNeedlefiberEffect()
         {
             if (Duel.Player == 0)
+                return true;
+            if (Bot.HasInExtra(CardId.ShootingRiserDragon) && Bot.MonsterZone.IsExistingMatchingCard(card => card.Level >= 3 && card.Level <= 5 && card.IsFaceup() && !card.IsTuner()))
             {
-                AI.SelectCard(CardId.RedRoseDragon);
+                AI.SelectCard(CardId.ShootingRiserDragon);
                 return true;
             }
-            else
+            if (Util.IsOneEnemyBetterThanValue(1500, true) || DefaultOnBecomeTarget())
             {
-                if (Bot.HasInExtra(CardId.ShootingRiserDragon) && Bot.MonsterZone.IsExistingMatchingCard(card => card.Level >= 3 && card.Level <= 5 && card.IsFaceup() && !card.IsTuner()))
-                {
-                    AI.SelectCard(CardId.ShootingRiserDragon);
-                    return true;
-                }
-                if (Util.IsOneEnemyBetterThanValue(1500, true) || DefaultOnBecomeTarget())
-                {
-                    AI.SelectCard(CardId.CoralDragon);
-                    return true;
-                }
-                return false;
+                AI.SelectCard(CardId.CoralDragon, CardId.ShootingRiserDragon);
+                return true;
             }
+            return false;
         }
 
         private bool MekkKnightCrusadiaAstramSummon()
@@ -579,7 +595,8 @@ namespace WindBot.Game.AI.Decks
 
         private bool GoblindberghEffect()
         {
-            AI.SelectCard(L4Tuners);
+            AI.SelectCard(L4Tuners.Concat(new[] { CardId.ScrapRecycler, CardId.RedRoseDragon, CardId.MechaPhantomBeastOLion, CardId.JetSynchron })
+                .Concat(L4NonTuners).ToList());
             return true;
         }
 
@@ -616,16 +633,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool WhiteRoseDragonEffect()
         {
-            if (Card.Location == CardLocation.Grave)
-            {
-                if (Bot.HasInDeck(CardId.WorldCarrotweightChampion))
-                {
-                    AI.SelectCard(CardId.WorldCarrotweightChampion);
-                    return true;
-                }
-                return false;
-            }
-            return true;
+            return Card.Location != CardLocation.Grave || Bot.HasInDeck(CardId.WorldCarrotweightChampion);
         }
 
         private bool L4TunerSummonFirst()
@@ -700,26 +708,14 @@ namespace WindBot.Game.AI.Decks
 
         private bool ScrapDragonEffect()
         {
-            ClientCard invincible = Util.GetProblematicEnemyCard(3000);
-            if (invincible == null && !Util.IsOneEnemyBetterThanValue(2800 - 1, false))
-                return false;
-
-            List<ClientCard> monsters = Enemy.GetMonsters();
-            monsters.Sort(CardContainer.CompareCardAttack);
-
-            ClientCard destroyCard = invincible;
-            if (destroyCard == null)
-            {
-                for (int i = monsters.Count - 1; i >= 0; --i)
-                {
-                    if (monsters[i].IsAttack())
-                    {
-                        destroyCard = monsters[i];
-                        break;
-                    }
-                }
-            }
-
+            List<ClientCard> monsters = Enemy.GetFaceupMonsters()
+                .Where(c => !c.IsShouldNotBeTarget() && !c.IsShouldNotBeMonsterTarget()).ToList();
+            ClientCard destroyCard = monsters.GetFloodgate()
+                ?? Enemy.GetSpells().Where(c => !c.IsShouldNotBeTarget() && !c.IsShouldNotBeMonsterTarget()).GetFloodgate()
+                ?? monsters.GetDangerousMonster()
+                ?? monsters.GetInvincibleMonster()
+                ?? monsters.FirstOrDefault(c => c.IsAttack() && c.Attack >= 3000)
+                ?? monsters.Where(c => c.IsAttack() && c.Attack >= 2800).OrderByDescending(c => c.Attack).FirstOrDefault();
             if (destroyCard == null)
                 return false;
 
@@ -737,7 +733,8 @@ namespace WindBot.Game.AI.Decks
                 CardId.AngelTrumpeter,
                 CardId.RaidenHandofTheLightsworn,
                 CardId.ScrapBeast,
-                CardId.MaskedChameleon
+                CardId.MaskedChameleon,
+                CardId.ScrapDragon
             });
             AI.SelectNextCard(destroyCard);
 

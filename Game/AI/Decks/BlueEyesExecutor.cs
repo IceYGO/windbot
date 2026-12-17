@@ -339,19 +339,20 @@ namespace WindBot.Game.AI.Decks
                     CardId.WhiteDragon,
                     CardId.DragonSpiritOfWhite
                 };
-            if (!Bot.HasInGraveyard(targets))
-            {
-                return false;
-            }
             ClientCard floodgate = Enemy.SpellZone.GetFloodgate();
-            if (floodgate != null && Bot.HasInGraveyard(CardId.DragonSpiritOfWhite))
+            bool preferSpirit = floodgate != null && Bot.HasInGraveyard(CardId.DragonSpiritOfWhite);
+            if (Card.IsCode(CardId.MonsterReborn))
             {
+                if (preferSpirit)
+                    targets = targets.OrderByDescending(id => id == CardId.DragonSpiritOfWhite).ToList();
+                return DefaultMonsterReborn(targets);
+            }
+            if (!Bot.HasInGraveyard(targets))
+                return false;
+            if (preferSpirit)
                 AI.SelectCard(CardId.DragonSpiritOfWhite);
-            }
             else
-            {
                 AI.SelectCard(targets);
-            }
             return true;
         }
 
