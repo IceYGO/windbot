@@ -105,7 +105,12 @@ namespace WindBot.Game.AI
 
         public ClientCard GetOneEnemyBetterThanValue(int value, bool onlyATK = false, bool canBeTarget = false)
         {
-            return Enemy.MonsterZone.GetMonsters()
+            return GetOneEnemyBetterThanValue(Enemy.MonsterZone, value, onlyATK, canBeTarget);
+        }
+
+        private static ClientCard GetOneEnemyBetterThanValue(IEnumerable<ClientCard> monsters, int value, bool onlyATK, bool canBeTarget)
+        {
+            return monsters.GetMonsters()
                 .FirstOrDefault(card => card.GetDefensePower() >= value && (!onlyATK || card.IsAttack()) && (!canBeTarget || !card.IsShouldNotBeTarget()));
         }
 
@@ -117,44 +122,46 @@ namespace WindBot.Game.AI
 
         public ClientCard GetProblematicEnemyCard(int attack = 0, bool canBeTarget = false)
         {
-            ClientCard card = Enemy.MonsterZone.GetFloodgate(canBeTarget);
+            return GetProblematicEnemyCard(Enemy.MonsterZone, Enemy.SpellZone, attack, canBeTarget);
+        }
+
+        internal ClientCard GetProblematicEnemyCard(IEnumerable<ClientCard> monsters, IEnumerable<ClientCard> spells, int attack = 0, bool canBeTarget = false)
+        {
+            ClientCard card = monsters.GetFloodgate(canBeTarget);
             if (card != null)
                 return card;
 
-            card = Enemy.SpellZone.GetFloodgate(canBeTarget);
+            card = spells.GetFloodgate(canBeTarget);
             if (card != null)
                 return card;
 
-            card = Enemy.MonsterZone.GetDangerousMonster(canBeTarget);
+            card = monsters.GetDangerousMonster(canBeTarget);
             if (card != null)
                 return card;
 
-            card = Enemy.MonsterZone.GetInvincibleMonster(canBeTarget);
+            card = monsters.GetInvincibleMonster(canBeTarget);
             if (card != null)
                 return card;
 
             if (attack == 0)
                 attack = GetBestAttack(Bot);
-            return GetOneEnemyBetterThanValue(attack, true, canBeTarget);
+            return GetOneEnemyBetterThanValue(monsters, attack, true, canBeTarget);
         }
 
         public ClientCard GetProblematicEnemyMonster(int attack = 0, bool canBeTarget = false)
         {
-            ClientCard card = Enemy.MonsterZone.GetFloodgate(canBeTarget);
-            if (card != null)
-                return card;
+            return GetProblematicEnemyMonster(Enemy.MonsterZone, attack, canBeTarget);
+        }
 
-            card = Enemy.MonsterZone.GetDangerousMonster(canBeTarget);
-            if (card != null)
-                return card;
-
-            card = Enemy.MonsterZone.GetInvincibleMonster(canBeTarget);
+        internal ClientCard GetProblematicEnemyMonster(IEnumerable<ClientCard> monsters, int attack = 0, bool canBeTarget = false)
+        {
+            ClientCard card = monsters.GetFloodgate(canBeTarget) ?? monsters.GetDangerousMonster(canBeTarget) ?? monsters.GetInvincibleMonster(canBeTarget);
             if (card != null)
                 return card;
 
             if (attack == 0)
                 attack = GetBestAttack(Bot);
-            return GetOneEnemyBetterThanValue(attack, true, canBeTarget);
+            return GetOneEnemyBetterThanValue(monsters, attack, true, canBeTarget);
         }
 
         public ClientCard GetProblematicEnemySpell()
@@ -169,7 +176,7 @@ namespace WindBot.Game.AI
             if (card != null)
                 return card;
 
-            card = GetBestEnemySpell(onlyFaceup);
+            card = GetBestEnemySpell(onlyFaceup, canBeTarget);
             if (card != null)
                 return card;
 
@@ -178,19 +185,16 @@ namespace WindBot.Game.AI
 
         public ClientCard GetBestEnemyMonster(bool onlyFaceup = false, bool canBeTarget = false)
         {
-            ClientCard card = GetProblematicEnemyMonster(0, canBeTarget);
-            if (card != null)
+            return GetBestEnemyMonster(Enemy.GetMonsters(), onlyFaceup, canBeTarget);
+        }
+
+        internal ClientCard GetBestEnemyMonster(IEnumerable<ClientCard> monsters, bool onlyFaceup = false, bool canBeTarget = false)
+        {
+            ClientCard card = GetProblematicEnemyMonster(monsters, 0, canBeTarget) ?? monsters.GetHighestAttackMonster(canBeTarget);
+            if (card != null || onlyFaceup)
                 return card;
 
-            card = Enemy.MonsterZone.GetHighestAttackMonster(canBeTarget);
-            if (card != null)
-                return card;
-
-            if (!onlyFaceup)
-                return Enemy.GetMonsters().FirstOrDefault(monster =>
-                    !canBeTarget || !monster.IsShouldNotBeTarget());
-
-            return null;
+            return monsters.FirstOrDefault(monster => !canBeTarget || !monster.IsShouldNotBeTarget());
         }
 
         public ClientCard GetWorstEnemyMonster(bool onlyATK = false)
@@ -201,22 +205,15 @@ namespace WindBot.Game.AI
                 .FirstOrDefault();
         }
 
-        public ClientCard GetBestEnemySpell(bool onlyFaceup = false)
+        public ClientCard GetBestEnemySpell(bool onlyFaceup = false, bool canBeTarget = false)
         {
-            ClientCard card = GetProblematicEnemySpell();
-            if (card != null)
-                return card;
-
             var spells = Enemy.GetSpells();
+            if (canBeTarget)
+                spells.RemoveAll(spell => spell.IsShouldNotBeTarget());
 
-            card = spells.FirstOrDefault(ecard => ecard.IsFaceup() && (ecard.HasType(CardType.Continuous) || ecard.HasType(CardType.Field)));
-            if (card != null)
-                return card;
-
-            if (spells.Count > 0 && !onlyFaceup)
-                return spells[0];
-
-            return null;
+            ClientCard card = spells.GetFloodgate() ?? spells.FirstOrDefault(ecard => ecard.IsFaceup() &&
+                (ecard.HasType(CardType.Continuous) || ecard.HasType(CardType.Field)));
+            return card ?? (onlyFaceup ? null : spells.FirstOrDefault());
         }
 
         public ClientCard GetPZone(int player, int id)
