@@ -1867,31 +1867,10 @@ namespace WindBot.Game.AI.Decks
                     }
                 }
             }
-            if (Bot.HasInExtra(CardId.KnightmareUnicorn))
-            {
-                List<ClientCard> pre_cards = GetZoneCards(CardLocation.Onfield,Enemy);
-                if (Bot.Hand.Count > 0 && pre_cards.Count(card => card != null && !card.IsShouldNotBeTarget()) > 0)
-                {
-                    pre_m = Bot.GetMonsters().Where(card => card != null && card != Card &&  card.IsFaceup() && !no_link_ids.Contains(card.Id) && card.Id != Card.Id).ToList();
-                    if (pre_m.Count > 0)
-                    {
-                        pre_m.Sort(CardContainer.CompareCardAttack);
-                        pre_m = pre_m.Where(card => card.Id != CardId.SprightElf || !summon_SprightElf).ToList();
-                        pre_m.Insert(0, Card);
-                        List<ClientCard> selectedMaterials = Util.GetLinkMaterials(pre_m, 3, 2, 3)
-                            .FirstOrDefault(list => list.Contains(Card)
-                                && list.Select(card => card.Id).Distinct().Count() == list.Count);
-                        if (selectedMaterials != null)
-                        {
-                            AI.SelectCard(CardId.KnightmareUnicorn);
-                            AI.SelectMaterials(selectedMaterials);
-                            return true;
-                        }
-                    }
-                }
-            }
-            return false;
+            return DefaultKnightmareUnicornWithIP(DefaultKnightmareUnicornTarget(filter: c => c != tgcard),
+                c => !no_link_ids.Contains(c.Id) && !(c.IsCode(CardId.SprightElf) && summon_SprightElf));
         }
+
         private bool IPSummon()
         {
             if (Duel.Turn > 1 && Duel.Phase < DuelPhase.Main2) return false;
@@ -1914,20 +1893,14 @@ namespace WindBot.Game.AI.Decks
         }
         private bool KnightmareUnicornEffect()
         {
-            List<ClientCard> cards = GetZoneCards(CardLocation.Onfield,Enemy);
-            cards = cards.Where(card => card != null && !card.IsShouldNotBeTarget() && (tgcard == null || card != tgcard)).ToList();
-            if (cards.Count <= 0) return false;
+            ClientCard target = DefaultKnightmareTargets(Card.Id).Where(c => c != tgcard).OrderByDescending(c => c.Attack).FirstOrDefault();
             List<int> ids = new List<int>();
             if (!activate_KelbektheAncientVanguard_2) ids.Add(CardId.KelbektheAncientVanguard);
             if (!activate_AgidotheAncientSentinel_2) ids.Add(CardId.AgidotheAncientSentinel);
-            ids.AddRange(new List<int>() { CardId.MudoratheSwordOracle, CardId.KeldotheSacredProtector, CardId.ShaddollBeast, CardId.ShaddollDragon, CardId.TearlamentsSulliek, CardId.Eva, CardId.TearlamentsReinoheart });
-            cards.Sort(CardContainer.CompareCardAttack);
-            cards.Reverse();
-            AI.SelectCard(ids);
-            AI.SelectNextCard(cards);
-            return true;
-
+            ids.AddRange(new[] { CardId.MudoratheSwordOracle, CardId.KeldotheSacredProtector, CardId.ShaddollBeast, CardId.ShaddollDragon, CardId.TearlamentsSulliek, CardId.Eva, CardId.TearlamentsReinoheart });
+            return DefaultKnightmareEffect(target, () => AI.SelectCard(ids));
         }
+
         private bool MekkKnightCrusadiaAvramaxSummon()
         {
             if (!IsAvailableLinkZone() || (Duel.Turn > 1 && Duel.Phase < DuelPhase.Main2)) return false;
@@ -1968,40 +1941,18 @@ namespace WindBot.Game.AI.Decks
         }
         private bool KnightmareUnicornSummon()
         {
-            if (Bot.Hand.Count <= 0) return false;
-            if (!IsAvailableLinkZone()) return false;
-            List<ClientCard> ecards = GetZoneCards(CardLocation.Onfield, Enemy);
-            if (ecards.Count(card => card != null && !card.IsShouldNotBeTarget()) <= 0) return false;
-            List<ClientCard> tmepMaterials = new List<ClientCard>();
-            foreach (var card in Bot.GetMonsters())
-            {
-                if (card == null || card.IsFacedown() || (card.Id == CardId.SprightElf && summon_SprightElf)
-                    || (no_link_ids.Contains(card.Id)) || card.Id == CardId.TearlamentsKitkallos) continue;
-                if (card.LinkCount < 3 && tmepMaterials.Count(_card => _card != null && _card.Id == card.Id) <= 0)
-                    tmepMaterials.Add(card);
-            }
-            tmepMaterials.Sort(CardContainer.CompareCardAttack);
-            List<ClientCard> materials = new List<ClientCard>();
-            List<ClientCard> link_materials = tmepMaterials.Where(card => card != null && card.LinkCount == 2).ToList();
-            List<ClientCard> normal_materials = tmepMaterials.Where(card => card != null && card.LinkCount != 2).ToList();
-            if (link_materials.Count() >= 1)
-            {
-                materials.Add(link_materials.FirstOrDefault());
-                materials.AddRange(normal_materials);
-            }
-            else
-            {
-                materials.AddRange(normal_materials);
-                materials.AddRange(link_materials);
-            }
-            List<ClientCard> selectedMaterials = Util.GetLinkMaterials(materials, 3, 2, 3)
-                .FirstOrDefault(list => list.Count(card => card.LinkCount >= 2) <= 1
-                    || list.Any(card => card.LinkCount < 2));
-            if (selectedMaterials == null) return false;
-            AI.SelectMaterials(selectedMaterials);
+            if (!IsAvailableLinkZone() || !DefaultCanUseKnightmare(DefaultKnightmareUnicornTarget(filter: c => c != tgcard)))
+                return false;
+            var materials = DefaultKnightmareMaterials(3, c => c.LinkCount < 3 && !no_link_ids.Contains(c.Id) &&
+                !c.IsCode(CardId.TearlamentsKitkallos) && !(c.IsCode(CardId.SprightElf) && summon_SprightElf))
+                .Where(g => g.Count(c => c.LinkCount == 2) <= 1).OrderBy(g => g.Count).ThenBy(g => g.Sum(c => c.Attack)).FirstOrDefault();
+            if (materials == null)
+                return false;
+            AI.SelectMaterials(materials);
             SetSpSummon();
             return true;
         }
+
         private bool BaronnedeFleurEffect()
         {
             if (ActivateDescription == Util.GetStringId(CardId.BaronnedeFleur, 0))

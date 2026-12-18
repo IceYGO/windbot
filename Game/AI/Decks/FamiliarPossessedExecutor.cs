@@ -91,8 +91,14 @@ namespace WindBot.Game.AI.Decks
             //sp
             AddExecutor(ExecutorType.Activate, CardId.Linkuriboh, Linkuriboheff);
             AddExecutor(ExecutorType.SpSummon, CardId.Linkuriboh, Linkuribohsp);
-            AddExecutor(ExecutorType.SpSummon, CardId.KnightmareCerberus, Knightmaresp);
-            AddExecutor(ExecutorType.SpSummon, CardId.KnightmarePhoenix, Knightmaresp);
+            AddExecutor(ExecutorType.SpSummon, CardId.KnightmarePhoenix, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.Activate, CardId.KnightmarePhoenix, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.SpSummon, CardId.KnightmareCerberus, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.Activate, CardId.KnightmareCerberus, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.SpSummon, CardId.KnightmareUnicorn, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.Activate, CardId.KnightmareUnicorn, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.SpSummon, CardId.KnightmareGryphon, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.Activate, CardId.KnightmareGryphon, KnightmareEffAndSS);
             AddExecutor(ExecutorType.SpSummon, CardId.AussaP, AussaPsp);
             AddExecutor(ExecutorType.Activate, CardId.AussaP, AussaPeff);
             AddExecutor(ExecutorType.SpSummon, CardId.EriaP, EriaPsp);
@@ -104,16 +110,12 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpSummon, CardId.LynaP, LynaPsp);
             AddExecutor(ExecutorType.Activate, CardId.LynaP, LynaPeff);
 
-            AddExecutor(ExecutorType.SpSummon, CardId.Linkuriboh, Linkuribohsp);
             AddExecutor(ExecutorType.SpSummon, CardId.LinkSpider);
-            AddExecutor(ExecutorType.SpSummon, CardId.BorreloadDragon, BorreloadDragonsp);
-            AddExecutor(ExecutorType.Activate, CardId.BorreloadDragon, BorreloadDragoneff);
-            AddExecutor(ExecutorType.SpSummon, CardId.BirrelswordDragon, BirrelswordDragonsp);
+            AddExecutor(ExecutorType.Activate, CardId.BorreloadDragon, DefaultBorreloadDragonEffect);
             AddExecutor(ExecutorType.Activate, CardId.BirrelswordDragon, BirrelswordDragoneff);
             // normal summon
             AddExecutor(ExecutorType.Summon, CardId.InspectBoarder, InspectBoardersummon);
             AddExecutor(ExecutorType.Summon, CardId.GrenMajuDaEizo, GrenMajuDaEizosummon);
-            AddExecutor(ExecutorType.SpSummon, CardId.BorreloadDragon, BorreloadDragonspsecond);
 
             AddExecutor(ExecutorType.Summon, CardId.Aussa, FamiliarPossessedsummon);
             AddExecutor(ExecutorType.Summon, CardId.Eria, FamiliarPossessedsummon);
@@ -126,6 +128,10 @@ namespace WindBot.Game.AI.Decks
             //spell
             AddExecutor(ExecutorType.Activate, CardId.Crackdown, Crackdowneff);
             AddExecutor(ExecutorType.Activate, CardId.Scapegoat, DefaultScapegoat);
+            AddExecutor(ExecutorType.SpSummon, CardId.BorreloadDragon, BorreloadDragonSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.BirrelswordDragon, BorrelSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.BorreloadDragon, BorrelSummon);
+
             AddExecutor(ExecutorType.Repos, DefaultMonsterRepos);
             //set
             AddExecutor(ExecutorType.SpellSet, SpellSet);
@@ -270,89 +276,15 @@ namespace WindBot.Game.AI.Decks
             return true;
         }
 
-        private bool BorreloadDragonsp()
+        private bool BorreloadDragonSummon()
         {
-            if (!(Bot.HasInMonstersZone(new[] { CardId.KnightmareCerberus, CardId.KnightmarePhoenix, CardId.LynaP, CardId.HiitaP, CardId.WynnP, CardId.EriaP, CardId.AussaP }))) return false;
-            IList<ClientCard> material_list = new List<ClientCard>();
-            foreach (ClientCard monster in Bot.GetMonsters())
-            {
-                if (monster.IsCode(CardId.LynaP, CardId.HiitaP, CardId.WynnP, CardId.EriaP, CardId.AussaP, CardId.KnightmareCerberus, CardId.KnightmarePhoenix, CardId.LinkSpider, CardId.Linkuriboh))
-                    material_list.Add(monster);
-                if (material_list.Count == 3) break;
-            }
-            if (material_list.Count >= 3)
-            {
-                AI.SelectMaterials(material_list);
-                return true;
-            }
-            return false;
-        }
-        private bool BorreloadDragonspsecond()
-        {
-            if (!(Bot.HasInMonstersZone(new[] { CardId.KnightmareCerberus, CardId.KnightmarePhoenix, CardId.LynaP, CardId.HiitaP, CardId.WynnP, CardId.EriaP, CardId.AussaP }))) return false;
-            IList<ClientCard> material_list = new List<ClientCard>();
-            foreach (ClientCard monster in Bot.GetMonsters())
-            {
-                if (monster.IsCode(CardId.LynaP, CardId.HiitaP, CardId.WynnP, CardId.EriaP, CardId.AussaP, CardId.KnightmareCerberus, CardId.KnightmarePhoenix, CardId.LinkSpider, CardId.Linkuriboh))
-                    material_list.Add(monster);
-                if (material_list.Count == 3) break;
-            }
-            if (material_list.Count >= 3)
-            {
-                AI.SelectMaterials(material_list);
-                return true;
-            }
-            return false;
-        }
-        public bool BorreloadDragoneff()
-        {
-            if (ActivateDescription == -1 && (Duel.Phase == DuelPhase.BattleStart || Duel.Phase == DuelPhase.End))
-            {
-                ClientCard enemy_monster = Enemy.BattlingMonster;
-                if (enemy_monster != null && enemy_monster.HasPosition(CardPosition.Attack))
-                {
-                    return (Card.Attack - enemy_monster.Attack < Enemy.LifePoints);
-                }
-                return true;
-            };
-            ClientCard BestEnemy = Util.GetBestEnemyMonster(true);
-            ClientCard WorstBot = Bot.GetMonsters().GetLowestAttackMonster();
-            if (BestEnemy == null || BestEnemy.HasPosition(CardPosition.FaceDown)) return false;
-            if (WorstBot == null || WorstBot.HasPosition(CardPosition.FaceDown)) return false;
-            if (BestEnemy.Attack >= WorstBot.RealPower)
-            {
-                AI.SelectCard(BestEnemy);
-                return true;
-            }
-            return false;
+            return Util.GetProblematicEnemyMonster(3000) != null && BorrelSummon();
         }
 
-        private bool BirrelswordDragonsp()
+        private bool BorrelSummon()
         {
-            IList<ClientCard> material_list = new List<ClientCard>();
-            foreach (ClientCard m in Bot.GetMonsters())
-            {
-                if (m.IsCode(CardId.KnightmareCerberus, CardId.KnightmarePhoenix, CardId.LynaP, CardId.HiitaP, CardId.WynnP, CardId.EriaP, CardId.AussaP))
-                {
-                    material_list.Add(m);
-                    break;
-                }
-            }
-            foreach (ClientCard m in Bot.GetMonsters())
-            {
-                if (m.IsCode(CardId.Linkuriboh) || m.Level == 1)
-                {
-                    material_list.Add(m);
-                    if (material_list.Count == 3)
-                        break;
-                }
-            }
-            if (material_list.Count == 3)
-            {
-                AI.SelectMaterials(material_list);
-                return true;
-            }
-            return false;
+            return DefaultBorrelFallbackSummon(c => c.IsCode(CardId.LynaP, CardId.HiitaP, CardId.WynnP, CardId.EriaP, CardId.AussaP,
+                CardId.KnightmareCerberus, CardId.KnightmarePhoenix, CardId.LinkSpider, CardId.Linkuriboh));
         }
 
         private bool BirrelswordDragoneff()
@@ -562,23 +494,15 @@ namespace WindBot.Game.AI.Decks
             return false;
         }
 
-        private bool Knightmaresp()
+        private bool KnightmareEffAndSS()
         {
-            int[] firstMats = new[] {
-              CardId.KnightmareCerberus,
-              CardId.KnightmarePhoenix
-            };
-            if (Bot.MonsterZone.GetMatchingCardsCount(card => card.IsCode(firstMats)) >= 1) return false;
-            foreach (ClientCard c in Bot.GetMonsters())
-            {
-                if (c.Level == 1)
-                {
-                    AI.SelectMaterials(c);
-                    return true;
-                }
-            }
-            return false;
+            if (Type == ExecutorType.SpSummon && Card.IsCode(CardId.KnightmareGryphon) && !Util.IsTurn1OrMain2())
+                return false;
+            return DefaultKnightmare(c => c.Attack < 2500 && !c.IsCode(CardId.InspectBoarder, CardId.GrenMajuDaEizo) &&
+                (c.Level == 1 || c.HasType(CardType.Link) || c.Owner == 1 || c.Attacked),
+                CardId.MetalSnake, CardId.PotofExtravagance, CardId.PotOfDesires, CardId.Scapegoat);
         }
+
         private bool Linkuriboheff()
         {
             if (Duel.LastChainPlayer == 0 && Util.GetLastChainCard().IsCode(CardId.Linkuriboh)) return false;
@@ -607,6 +531,16 @@ namespace WindBot.Game.AI.Decks
                 return Bot.GetSpellCountWithoutField() < 4;
             return false;
         }
+        public override bool OnPreBattleBetween(ClientCard attacker, ClientCard defender)
+        {
+            if (DefaultCanTakeWithBorreload(attacker, defender))
+            {
+                attacker.RealPower = defender.RealPower + 1;
+                return true;
+            }
+            return base.OnPreBattleBetween(attacker, defender);
+        }
+
         public override ClientCard OnSelectAttacker(IList<ClientCard> attackers, IList<ClientCard> defenders)
         {
             for (int i = 0; i < attackers.Count; ++i)

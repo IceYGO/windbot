@@ -133,6 +133,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.DragonMasterMagia, MagiaEff);
             AddExecutor(ExecutorType.Activate, CardId.MajestyOfTheWhiteDragons, MajestyEff);
             AddExecutor(ExecutorType.Activate, CardId.EffectVeiler, DefaultEffectVeiler);
+            AddExecutor(ExecutorType.Activate, _CardId.LockBird, LockBirdActivate);
             AddExecutor(ExecutorType.Activate, _CardId.AshBlossom, AshBlossomActivate);
             AddExecutor(ExecutorType.Activate, _CardId.CalledByTheGrave, CalledbytheGraveActivate);
             AddExecutor(ExecutorType.Activate, _CardId.CrossoutDesignator, CrossoutDesignatorActivate);
@@ -258,6 +259,11 @@ namespace WindBot.Game.AI.Decks
             }
             return false;
         }
+        public bool LockBirdActivate()
+        {
+            return Duel.Player == 1 && !CheckWhetherNegated();
+        }
+
         public bool AshBlossomActivate()
         {
             if (CheckWhetherNegated(true) || !CheckLastChainShouldNegated()) return false;

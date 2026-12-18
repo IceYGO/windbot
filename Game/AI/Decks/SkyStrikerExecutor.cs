@@ -118,12 +118,12 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpSummon, CardId.BorrelswordDragon, BorrelswordDragonSummon);
             AddExecutor(ExecutorType.Activate, CardId.BorrelswordDragon, BorrelswordDragonEffect);
 
-            AddExecutor(ExecutorType.SpSummon, CardId.KnightmarePhoenix, KnightmarePhoenixSummon);
-            AddExecutor(ExecutorType.Activate, CardId.KnightmarePhoenix, KnightmarePhoenixEffect);
-            AddExecutor(ExecutorType.SpSummon, CardId.KnightmareCerberus, KnightmareCerberusSummon);
-            AddExecutor(ExecutorType.Activate, CardId.KnightmareCerberus, KnightmareCerberusEffect);
+            AddExecutor(ExecutorType.SpSummon, CardId.KnightmarePhoenix, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.Activate, CardId.KnightmarePhoenix, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.SpSummon, CardId.KnightmareCerberus, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.Activate, CardId.KnightmareCerberus, KnightmareEffAndSS);
             AddExecutor(ExecutorType.SpSummon, CardId.KnightmareUnicorn, KnightmareUnicornSummon);
-            AddExecutor(ExecutorType.Activate, CardId.KnightmareUnicorn, KnightmareUnicornEffect);
+            AddExecutor(ExecutorType.Activate, CardId.KnightmareUnicorn, KnightmareEffAndSS);
             AddExecutor(ExecutorType.SpSummon, CardId.TopologicBomberDragon, TopologicBomberDragonSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.KnightmarePhoenix, KnightmarePhoenixUnlockSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.KnightmareCerberus, KnightmareCerberusUnlockSummon);
@@ -692,7 +692,7 @@ namespace WindBot.Game.AI.Decks
             if (hasDifferentNameMaterial)
             {
                 bool canUsePhoenix = Bot.HasInExtra(CardId.KnightmarePhoenix) &&
-                    Util.GetProblematicEnemySpell() != null;
+                    GetProblematicKnightmarePhoenixTarget() != null;
                 ClientCard cerberusTarget = GetProblematicKnightmareCerberusTarget();
                 bool canUseCerberus = Bot.HasInExtra(CardId.KnightmareCerberus) &&
                     cerberusTarget != null && cerberusTarget != target;
@@ -1384,47 +1384,27 @@ namespace WindBot.Game.AI.Decks
             return true;
         }
 
-        private bool KnightmarePhoenixSummon()
+        private bool KnightmareEffAndSS()
         {
-            if (IsTopologicComboLinkSummonReady())
-                return false;
-            if (Util.GetProblematicEnemySpell() == null)
-                return false;
-            return SelectKnightmareLinkMaterials(false);
-        }
-
-        private bool KnightmarePhoenixEffect()
-        {
-            if (DefaultCheckWhetherCardIsNegated(Card))
-                return false;
-            ClientCard target = Util.GetProblematicEnemySpell();
-            if (target == null || IsCurrentChainHandled(target) || Bot.Hand.Count == 0)
+            ClientCard target;
+            if (Card.IsCode(CardId.KnightmareUnicorn))
+            {
+                if (TopologicComboStarted && HasTopologicComboPayoff() && Bot.Hand.Count < 2 ||
+                    BorrelswordComboStarted && Enemy.GetMonsterCount() == 1)
+                    return false;
+                target = DefaultKnightmareUnicornTarget(filter: c => !IsCurrentChainHandled(c));
+            }
+            else
+            {
+                target = Card.IsCode(CardId.KnightmarePhoenix)
+                    ? GetProblematicKnightmarePhoenixTarget()
+                    : GetProblematicKnightmareCerberusTarget();
+                if (Type == ExecutorType.SpSummon)
+                    return DefaultCanUseKnightmare(target) && !IsTopologicComboLinkSummonReady() && SelectKnightmareLinkMaterials(false);
+            }
+            if (!DefaultKnightmareEffect(target, SelectDiscard))
                 return false;
             MarkCurrentChainHandled(target);
-            SelectDiscard();
-            AI.SelectNextCard(target);
-            return true;
-        }
-
-        private bool KnightmareCerberusSummon()
-        {
-            if (IsTopologicComboLinkSummonReady())
-                return false;
-            if (GetProblematicKnightmareCerberusTarget() == null)
-                return false;
-            return SelectKnightmareLinkMaterials(false);
-        }
-
-        private bool KnightmareCerberusEffect()
-        {
-            if (DefaultCheckWhetherCardIsNegated(Card))
-                return false;
-            ClientCard target = GetProblematicKnightmareCerberusTarget();
-            if (target == null || Bot.Hand.Count == 0)
-                return false;
-            MarkCurrentChainHandled(target);
-            SelectDiscard();
-            AI.SelectNextCard(target);
             return true;
         }
 
@@ -1432,7 +1412,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (!ShouldUnlockMainMonsterZones())
                 return false;
-            if (Util.GetProblematicEnemySpell() == null &&
+            if (GetProblematicKnightmarePhoenixTarget() == null &&
                 GetProblematicKnightmareCerberusTarget() != null)
                 return false;
             return SelectKnightmareLinkMaterials(true);
@@ -1483,16 +1463,16 @@ namespace WindBot.Game.AI.Decks
             return true;
         }
 
+        private ClientCard GetProblematicKnightmarePhoenixTarget()
+        {
+            return DefaultKnightmareTargets(CardId.KnightmarePhoenix)
+                .FirstOrDefault(c => c.IsFaceup() && c.IsFloodgate() && !IsCurrentChainHandled(c));
+        }
+
         private ClientCard GetProblematicKnightmareCerberusTarget()
         {
-            List<ClientCard> targets = Enemy.GetMonstersInMainZone()
-                .Where(card => card.IsSpecialSummoned && !card.IsShouldNotBeTarget() &&
-                    !card.IsShouldNotBeMonsterTarget() && !IsCurrentChainHandled(card))
-                .ToList();
-            ClientCard problematic = Util.GetProblematicEnemyMonster(0, true);
-            if (problematic != null && targets.Contains(problematic))
-                return problematic;
-            return null;
+            return Util.GetProblematicEnemyMonster(DefaultKnightmareTargets(CardId.KnightmareCerberus)
+                .Where(c => !IsCurrentChainHandled(c)), 0, true);
         }
 
         private bool IsTopologicComboLinkSummonReady()
@@ -1526,29 +1506,12 @@ namespace WindBot.Game.AI.Decks
                 }
             }
 
-            if (Util.GetProblematicEnemyCard(0, true) == null)
+            if (!DefaultCanUseKnightmare(DefaultKnightmareUnicornTarget(true, c => !IsCurrentChainHandled(c))))
                 return false;
             List<ClientCard> materials = GetLinkMaterials(3, 2, 3, false, true);
             if (materials == null)
                 return false;
             AI.SelectMaterials(materials);
-            return true;
-        }
-
-        private bool KnightmareUnicornEffect()
-        {
-            if (DefaultCheckWhetherCardIsNegated(Card))
-                return false;
-            if (TopologicComboStarted && HasTopologicComboPayoff() && Bot.Hand.Count < 2)
-                return false;
-
-            ClientCard target = Util.GetProblematicEnemyCard(0, true) ?? Util.GetBestEnemyCard(false, true);
-            if (target == null || IsCurrentChainHandled(target) ||
-                BorrelswordComboStarted && Enemy.GetMonsterCount() == 1)
-                return false;
-            MarkCurrentChainHandled(target);
-            SelectDiscard();
-            AI.SelectNextCard(target);
             return true;
         }
 

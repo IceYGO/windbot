@@ -1289,7 +1289,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool Phoneix_ss()
         {
-            ClientCard m = Util.GetProblematicEnemySpell();
+            ClientCard m = DefaultKnightmareTargets(Card.Id).GetFloodgate();
             if (m == null)
             {
                 if (Enemy.GetMonsterCount() == 0 && Enemy.LifePoints <= 1900 && Duel.Phase == DuelPhase.Main1) 
@@ -1339,81 +1339,35 @@ namespace WindBot.Game.AI.Decks
 
         public bool Phoneix_eff()
         {
-            AI.SelectCard(Useless_List());
-            ClientCard target = Util.GetProblematicEnemySpell();
-            if (target != null)
-            {
-                AI.SelectNextCard(target);
-            } else
-            {
-                List<ClientCard> spells = Util.ShuffleList(Enemy.GetSpells());
-                foreach (ClientCard card in spells)
-                {
-                    if ((card != stage_locked || card.HasPosition(CardPosition.FaceUp)) && !(card.IsShouldNotBeTarget() || card.IsShouldNotBeMonsterTarget())) AI.SelectNextCard(card);
-                }
-            }
-            return true;
+            List<ClientCard> targets = DefaultKnightmareTargets(Card.Id)
+                .Where(c => c != stage_locked || c.IsFaceup()).ToList();
+            ClientCard target = targets.GetFloodgate() ?? Util.ShuffleList(targets).FirstOrDefault();
+            return DefaultKnightmareEffect(target, () => AI.SelectCard(Useless_List()));
         }
 
-        public bool Unicorn_ss() {
-            ClientCard m = Util.GetProblematicEnemyCard();
-            if (m == null)
+        public bool Unicorn_ss()
+        {
+            ClientCard target = DefaultKnightmareUnicornTarget(problematicOnly: true);
+            if (target == null)
             {
-                if (Enemy.GetMonsterCount() == 0 && Enemy.LifePoints <= 2200 && Duel.Phase == DuelPhase.Main1)
-                {
-                    List<ClientCard> _sort_list = Bot.GetFaceupMonsters()
-                        .Where(card => getLinkMarker(card.Id) <= 2).ToList();
-                    _sort_list.Sort(CardContainer.CompareCardAttack);
-                    List<ClientCard> materials = Util.GetLinkMaterials(_sort_list, 3, 2, 3)
-                        .FirstOrDefault(list => list.Select(card => card.Id).Distinct().Count() == list.Count);
-                    if (materials != null && GetTotalATK(materials) <= 2200)
-                    {
-                        AI.SelectMaterials(materials);
-                        return true;
-                    }
-                }
-                return false;
+                if (Enemy.GetMonsterCount() != 0 || Enemy.LifePoints > 2200 || Duel.Phase != DuelPhase.Main1)
+                    return false;
             }
-            if (Bot.Hand.Count == 0) return false;
-            List<ClientCard> sort_list = Bot.GetFaceupMonsters()
-                .Where(card => getLinkMarker(card.Id) <= 2).ToList();
-            sort_list.Sort(CardContainer.CompareCardAttack);
-            List<ClientCard> selectedMaterials = Util.GetLinkMaterials(sort_list, 3, 2, 3,
-                card => !card.IsCode(CardId.Eater) || m.IsMonsterHasPreventActivationEffectInBattle())
-                .FirstOrDefault(list => list.Select(card => card.Id).Distinct().Count() == list.Count);
-            if (selectedMaterials == null) return false;
-            AI.SelectMaterials(selectedMaterials);
+            else if (!DefaultCanUseKnightmare(target))
+                return false;
+
+            var materials = DefaultKnightmareMaterials(3, c => getLinkMarker(c.Id) <= 2 &&
+                (target == null || !c.IsCode(CardId.Eater) || target.IsMonsterHasPreventActivationEffectInBattle()))
+                .OrderBy(g => g.Sum(c => c.Attack)).FirstOrDefault();
+            if (materials == null || target == null && GetTotalATK(materials) > 2200)
+                return false;
+            AI.SelectMaterials(materials);
             return true;
         }
 
         public bool Unicorn_eff()
         {
-            ClientCard m = Util.GetProblematicEnemyCard();
-            if (m == null) return false;
-            // avoid cards that cannot target.
-            AI.SelectCard(Useless_List());
-            IList<ClientCard> enemy_list = new List<ClientCard>();
-            if (!m.IsShouldNotBeMonsterTarget() && !m.IsShouldNotBeTarget()) enemy_list.Add(m);
-            foreach(ClientCard enemy in Enemy.GetMonstersInExtraZone())
-            {
-                if (enemy != null && !enemy_list.Contains(enemy) && !enemy.IsShouldNotBeMonsterTarget() && !enemy.IsShouldNotBeTarget()) enemy_list.Add(enemy);
-            }
-            foreach (ClientCard enemy in Enemy.GetMonstersInMainZone())
-            {
-                if (enemy != null && !enemy_list.Contains(enemy) && !enemy.IsShouldNotBeMonsterTarget() && !enemy.IsShouldNotBeTarget()) enemy_list.Add(enemy);
-            }
-            foreach (ClientCard enemy in Enemy.GetSpells())
-            {
-                if (enemy != null && !enemy_list.Contains(enemy) && !enemy.IsShouldNotBeMonsterTarget() && !enemy.IsShouldNotBeTarget()) enemy_list.Add(enemy);
-            }
-            if (enemy_list.Count > 0)
-            {
-                AI.SelectNextCard(enemy_list);
-                return true;
-            } else
-            {
-                return false;
-            }
+            return DefaultKnightmareEffect(DefaultKnightmareUnicornTarget(problematicOnly: true), () => AI.SelectCard(Useless_List()));
         }
 
         public bool Snake_ss()

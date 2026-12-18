@@ -669,19 +669,13 @@ namespace WindBot.Game.AI.Decks
 
         private bool KnightmarePhoenixEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
-            int costcount = Bot.Hand.GetMatchingCardsCount(card => card.IsCode(HandCosts));
-            ClientCard target = Enemy.SpellZone.GetFloodgate();
-            ClientCard anytarget = Enemy.SpellZone.GetFirstMatchingCard(card => !card.OwnTargets.Any(cont => cont.IsCode(CardId.TrickstarLightStage)));
-            if ((costcount > 1 && anytarget != null) || (Bot.GetHandCount() > 1 && target != null))
-            {
-                AI.SelectCard(HandCosts);
-                if (target == null)
-                    target = anytarget;
-                AI.SelectNextCard(target);
-                return true;
-            }
-            return false;
+            if (Bot.Hand.Count < 2)
+                return false;
+            List<ClientCard> targets = DefaultKnightmareTargets(Card.Id);
+            ClientCard target = targets.GetFloodgate();
+            if (target == null && Bot.Hand.Count(c => c.IsCode(HandCosts)) > 1)
+                target = targets.FirstOrDefault(c => !c.OwnTargets.Any(t => t.IsCode(CardId.TrickstarLightStage)));
+            return DefaultKnightmareEffect(target, () => AI.SelectCard(HandCosts));
         }
 
         private bool KnightmareMermaidSummon()

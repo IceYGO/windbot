@@ -1,5 +1,6 @@
 ﻿using YGOSharp.OCGWrapper.Enums;
 using System.Collections.Generic;
+using System.Linq;
 using WindBot;
 using WindBot.Game;
 using WindBot.Game.AI;
@@ -123,6 +124,21 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpSummon, CardId.EvilswarmExcitonKnight, DefaultEvilswarmExcitonKnightSummon);
             AddExecutor(ExecutorType.Activate, CardId.EvilswarmExcitonKnight, DefaultEvilswarmExcitonKnightEffect);
 
+            AddExecutor(ExecutorType.SpSummon, CardId.LightningChidori, LightningChidoriSummon);
+            AddExecutor(ExecutorType.Activate, CardId.LightningChidori, LightningChidoriEffect);
+            AddExecutor(ExecutorType.SpSummon, CardId.Number103Ragnazero, Number103RagnazeroSummon);
+            AddExecutor(ExecutorType.Activate, CardId.Number103Ragnazero, Number103RagnazeroEffect);
+            AddExecutor(ExecutorType.SpSummon, CardId.CastelTheSkyblasterMusketeer, DefaultCastelTheSkyblasterMusketeerSummon);
+            AddExecutor(ExecutorType.Activate, CardId.CastelTheSkyblasterMusketeer, DefaultCastelTheSkyblasterMusketeerEffect);
+            AddExecutor(ExecutorType.SpSummon, CardId.BrotherhoodOfTheFireFistTigerKing, TigerKingSummon);
+            AddExecutor(ExecutorType.Activate, CardId.BrotherhoodOfTheFireFistTigerKing, TigerKingEffect);
+            AddExecutor(ExecutorType.SpSummon, CardId.DiamondDireWolf, DiamondDireWolfSummon);
+            AddExecutor(ExecutorType.Activate, CardId.DiamondDireWolf, DiamondDireWolfEffect);
+            AddExecutor(ExecutorType.SpSummon, CardId.AbyssDweller, AbyssDwellerSummon);
+            AddExecutor(ExecutorType.Activate, CardId.AbyssDweller, AbyssDwellerEffect);
+            AddExecutor(ExecutorType.SpSummon, CardId.Number106GiantHand, Number106GiantHandSummon);
+            AddExecutor(ExecutorType.Activate, CardId.Number106GiantHand, Number106GiantHandEffect);
+
             AddExecutor(ExecutorType.SpSummon, CardId.DarkRebellionXyzDragon, DarkRebellionXyzDragonSummon);
             AddExecutor(ExecutorType.Activate, CardId.DarkRebellionXyzDragon, DarkRebellionXyzDragonEffect);
 
@@ -172,6 +188,105 @@ namespace WindBot.Game.AI.Decks
         {
             IList<ClientCard> result = Util.SelectPreferredCards(CardId.YosenjuTsujik, cards, min, max);
             return Util.CheckSelectCount(result, cards, min, max);
+        }
+
+        private bool LightningChidoriSummon()
+        {
+            return Enemy.GetSpells().Concat(Enemy.GetMonsters()).Any(c => c.IsFacedown());
+        }
+
+        private bool LightningChidoriEffect()
+        {
+            return Util.GetBestEnemyCard(true, true) != null;
+        }
+
+        private bool Number103RagnazeroSummon()
+        {
+            return Enemy.GetMonsters().Any(RagnazeroTarget);
+        }
+
+        private bool Number103RagnazeroEffect()
+        {
+            return Enemy.GetMonsters().Any(RagnazeroTarget);
+        }
+
+        private bool TigerKingSummon()
+        {
+            return TigerKingTargets() >= 2;
+        }
+
+        private bool TigerKingEffect()
+        {
+            return TigerKingTargets() > 0;
+        }
+
+        private bool DiamondDireWolfSummon()
+        {
+            return Util.GetProblematicEnemyCard(0, true) != null;
+        }
+
+        private bool DiamondDireWolfEffect()
+        {
+            return Util.GetBestEnemyCard(false, true) != null;
+        }
+
+        private bool AbyssDwellerSummon()
+        {
+            return Util.IsTurn1OrMain2() && Enemy.GetGraveyardMonsters().Count >= 2;
+        }
+
+        private bool AbyssDwellerEffect()
+        {
+            return Duel.Player == 1 && Duel.Phase <= DuelPhase.Main1;
+        }
+
+        private bool Number106GiantHandSummon()
+        {
+            return Util.IsTurn1OrMain2() && !Bot.HasInMonstersZone(CardId.AbyssDweller);
+        }
+
+        private bool Number106GiantHandEffect()
+        {
+            ClientCard source = Duel.GetCurrentChainCard();
+            return source != null && source.Controller == 1 && source.Location == CardLocation.MonsterZone &&
+                source.IsFaceup() && !source.IsDisabled() && !source.IsShouldNotBeTarget() && !source.IsShouldNotBeMonsterTarget();
+        }
+
+        private static bool RagnazeroTarget(ClientCard card)
+        {
+            return card.IsFaceup() && card.IsAttack() && card.Attack != card.BaseAttack &&
+                !card.IsShouldNotBeTarget() && !card.IsShouldNotBeMonsterTarget();
+        }
+
+        private int TigerKingTargets()
+        {
+            return Enemy.GetFaceupMonsters().Count(c => c.HasType(CardType.Effect) && !c.HasRace(CardRace.BeastWarrior) && !c.IsDisabled());
+        }
+
+        // 电光千鸟登场时必发。其他超量效果也只在实际取对象时选卡，避免先被取除素材的请求消费。
+        public override IList<ClientCard> OnSelectCard(IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
+        {
+            ClientCard source = Duel.GetCurrentChainCard();
+            if (source == null || source.Controller != 0 || min != 1 || max != 1)
+                return base.OnSelectCard(cards, min, max, hint, cancelable);
+
+            ClientCard target = null;
+            if (source.IsCode(CardId.LightningChidori) && hint == HintMsg.ToDeck)
+                target = cards.Where(c => c.Controller == 1).OrderByDescending(c => c.IsFloodgate())
+                    .ThenByDescending(c => c.Location == CardLocation.MonsterZone && c.IsFaceup()).ThenByDescending(c => c.Attack).FirstOrDefault();
+            if (source.IsCode(CardId.Number103Ragnazero) && hint == HintMsg.Destroy)
+                target = cards.Where(c => c.Controller == 1 && RagnazeroTarget(c)).OrderByDescending(c => c.Attack).FirstOrDefault();
+            if (source.IsCode(CardId.DiamondDireWolf) && hint == HintMsg.Destroy)
+                target = cards.Where(c => c.Controller == 1).OrderByDescending(c => c.IsFloodgate())
+                    .ThenByDescending(c => c.Attack).FirstOrDefault() ?? cards.FirstOrDefault(c => c == source);
+            if (source.IsCode(CardId.Number106GiantHand) && hint == HintMsg.Faceup)
+            {
+                ClientCard previous = Duel.CurrentChain.Count >= 2 ? Duel.CurrentChain[Duel.CurrentChain.Count - 2] : null;
+                target = cards.FirstOrDefault(c => c == previous);
+            }
+            if (target != null)
+                return new List<ClientCard> { target };
+            return base.OnSelectCard(cards, min, max, hint, cancelable);
         }
 
         private bool PotOfDualityEffect()
