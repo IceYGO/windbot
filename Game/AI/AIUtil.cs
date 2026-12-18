@@ -395,11 +395,14 @@ namespace WindBot.Game.AI
         public IList<ClientCard> CheckSelectCount(IList<ClientCard> _selected, IList<ClientCard> cards, int min, int max)
         {
             if (max == 0)
+            {
+                Bot.Log?.Event("error", "CheckSelectCount called with max = 0.");
                 Logger.WriteErrorLine("CheckSelectCount called with max = 0.");
+            }
             if (_selected.Count == 0 && min == 0)
-                Logger.DebugWriteLine("CheckSelectCount called without preferred cards when min is 0.", true);
+                Bot.Log?.Event("warning", "CheckSelectCount called without preferred cards when min is 0.");
             if (_selected.Any(card => !cards.Contains(card)))
-                Logger.DebugWriteLine("Selected cards contain cards outside the available candidates.", true);
+                Bot.Log?.Event("warning", "Selected cards contain cards outside the available candidates.");
 
             var selected = _selected.Where(cards.Contains).Distinct().ToList();
             if (selected.Count < min)
@@ -413,6 +416,7 @@ namespace WindBot.Game.AI
                 }
                 if (selected.Count < min)
                 {
+                    Bot.Log?.Event("error", "Not enough cards to CheckSelectCount");
 #if DEBUG
                     throw new Exception("Not enough cards to CheckSelectCount");
 #else

@@ -261,13 +261,6 @@ namespace WindBot
                     return new ApiResponse(HttpStatusCode.BadRequest, "`hand` parameter must be an integer from 0 to 3.");
                 info.Hand = hand;
             }
-            if (query["debug"] != null)
-            {
-                bool debug;
-                if (!bool.TryParse(query["debug"], out debug))
-                    return new ApiResponse(HttpStatusCode.BadRequest, "`debug` parameter must be true or false.");
-                info.Debug = debug;
-            }
             if (query["chat"] != null)
             {
                 bool chat;

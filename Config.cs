@@ -48,6 +48,8 @@ namespace WindBot
         public static int Hand { get; private set; }
 
         public static bool Debug { get; internal set; }
+        public static bool DebugPrintToConsole { get; private set; }
+        public static string DebugLogDirectory { get; private set; }
         public static bool Chat { get; internal set; }
 
         static Config()
@@ -104,6 +106,8 @@ namespace WindBot
             Version = fields.GetInt(nameof(Version), Defaults.Version);
             Hand = fields.GetInt(nameof(Hand), Defaults.Hand);
             Debug = fields.GetBool(nameof(Debug), Defaults.Debug);
+            DebugPrintToConsole = fields.GetBool(nameof(DebugPrintToConsole), true);
+            DebugLogDirectory = fields.GetString(nameof(DebugLogDirectory), "Logs");
             Chat = fields.GetBool(nameof(Chat), Defaults.Chat);
         }
 

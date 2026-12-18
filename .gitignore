@@ -11,6 +11,7 @@
 WindBot.exe
 cards.cdb
 .log.*
+/Logs/
 mono_crash.*.json
 
 # Build results

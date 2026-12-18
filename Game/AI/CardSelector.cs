@@ -1,10 +1,26 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using YGOSharp.OCGWrapper.Enums;
 
 namespace WindBot.Game.AI
 {
     public class CardSelector
     {
+        internal int SelectionId;
+        private int SourceRequest;
+        private DuelLogger Log;
+        private bool Material;
+
+        internal void Track(DuelLogger log, int position, bool material, int replaced = 0)
+        {
+            if (log == null) return;
+            Log = log;
+            SourceRequest = log.RequestId;
+            Material = material;
+            SelectionId = log.Register(new { position, material, replaced, kind = _type.ToString(),
+                card = _card, cards = _cards, id = _id, ids = _ids, location = _location });
+        }
+
         private enum SelectType
         {
             Card,
@@ -84,6 +100,11 @@ namespace WindBot.Game.AI
                     break;
             }
 
+            int matched = result.Count;
+            Log?.Event("preselection", new { selectionId = SelectionId, stage = "match", result, min, max, retained = Material,
+                relatedRequestId = SourceRequest, basis = "selectionId" });
+            if (matched == 0 && min > 0)
+                Log?.Event("warning", new { code = "PRESELECT_MISS", selectionId = SelectionId }, "Preselection missed");
             if (result.Count < min)
             {
                 foreach (ClientCard card in cards)
@@ -95,6 +116,8 @@ namespace WindBot.Game.AI
                 }
             }
 
+            Log?.Event("selection", new { selectionId = SelectionId, filled = result.Skip(matched), truncated = result.Skip(max),
+                code = matched < result.Count ? "AUTO_FILL" : null });
             while (result.Count > max)
                 result.RemoveAt(result.Count - 1);
 

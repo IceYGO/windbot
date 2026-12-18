@@ -111,6 +111,8 @@ namespace WindBot
                     {
                         if (Debugger.IsAttached)
                             throw;
+                        client?.Log?.Event("error", new { code = "Tick", detail = ex.ToString() });
+                        client?.Log?.AbortRequest();
                         Logger.WriteErrorLine("Tick Error", ex);
                     }
                 }
@@ -120,10 +122,12 @@ namespace WindBot
             {
                 if (Debugger.IsAttached)
                     throw;
+                client?.Log?.Event("error", new { code = "Run", detail = ex.ToString() });
                 Logger.WriteErrorLine("Run Error", ex);
             }
             finally
             {
+                client?.Behavior?.FinishDuel("disconnect");
                 Logger.ClearContext();
             }
         }

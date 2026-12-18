@@ -141,7 +141,9 @@ server 模式会为每个 HTTP 请求创建独立线程和独立的 `GameClient`
 - 文档、对话或单纯 `.ydk` 修改通常无需编译。修改 C# 时按影响范围决定是否构建。
 - 协议、状态同步、选择队列和公共 AI 修改应至少做 Debug Any CPU 构建。
 - 运行 `WindBot.exe` 需要可访问的 `cards.cdb`；项目输出还依赖随仓库提供的 SQLite 组件以及复制到输出目录的 `Decks`/`Dialogs` 资源。
-- 调试行为问题时可使用 `Debug=True` 查看移动日志，并记录触发消息、当前阶段、连锁、候选列表及最终命中的执行器。
+- `Debug=True` 时，`Game/DuelLogger.cs` 为每个客户端每局保存一份压缩 JSONL 决斗日志，默认位于可执行文件旁的 `Logs/`。`DebugPrintToConsole=False` 只关闭实时摘要，批量对战时注意磁盘占用。
+- 决斗日志复盘使用 `python LogViewer/logviewer.py FILE --format llm`，按事件号用 `--format trace --event N` 核对候选、执行器和响应，必要时用 `--cdb PATH` 补充缺失卡名。格式与用法见 [LogViewer 中文说明](LogViewer/README.zh-cn.md)。
+- 游戏王随机性大，单局对战的抽卡顺序、先手后手都会显著影响结果。因此少于 100 场对局的统计数据不应直接作为策略调整的依据，只能分析其中的趋势和潜在问题。单方面用相同起手和先后手重测因对方随机起手的手坑干扰往往也无法得到有效结论。
 
 ## 代码与协作约定
 

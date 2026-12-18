@@ -70,6 +70,7 @@
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.Transactions" />
     <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
@@ -97,6 +98,7 @@
     <Compile Include="Game\ClientField.cs" />
     <Compile Include="Game\Deck.cs" />
     <Compile Include="Game\Duel.cs" />
+    <Compile Include="Game\DuelLogger.cs" />
     <Compile Include="Game\GameAI.cs" />
     <Compile Include="Game\GameBehavior.cs" />
     <Compile Include="Game\GameClient.cs" />

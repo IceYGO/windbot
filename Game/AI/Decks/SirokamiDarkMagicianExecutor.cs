@@ -313,25 +313,6 @@ namespace WindBot.Game.AI.Decks
             AI.SelectPlace(Zones.MainMonsterZones);
         }
 
-        /// <summary>把关键决策写进 Atem-trace.log，方便复盘（出错时把这个文件发我）。</summary>
-        private void Trace(string message)
-        {
-#if !DEBUG
-            if (!AI.Game.Debug)
-                return;
-#endif
-            try
-            {
-                System.IO.File.AppendAllText(
-                    "Atem-trace.log",
-                    DateTime.Now.ToString("HH:mm:ss") + "  " + message + Environment.NewLine);
-            }
-            catch
-            {
-                // 写日志失败不影响对局
-            }
-        }
-
         // =====================================================================
         //  对局线路
         // =====================================================================
@@ -585,7 +566,7 @@ namespace WindBot.Game.AI.Decks
                     && (Enemy.GetMonsterCount() >= 2
                         || Enemy.GetMonsters().Any(card => card != null && card.IsFaceup() && IsDarkMagician(card))))
                 {
-                    Trace("Circle: banish enemy eternal soul -> their board wipes");
+                    AI.Game.Log?.Trace("Circle: banish enemy eternal soul -> their board wipes");
                     AI.SelectCard(theirSoul);
                     return true;
                 }
@@ -596,7 +577,7 @@ namespace WindBot.Game.AI.Decks
                     ?? PickEnemyCard();
                 if (target == null)
                     return false;
-                Trace("Circle: banish " + target.Id);
+                AI.Game.Log?.Trace("Circle: banish " + target.Id);
                 AI.SelectCard(target);
                 return true;
             }
@@ -637,7 +618,7 @@ namespace WindBot.Game.AI.Decks
             // 幕帘还在手 → 让幕帘先走，别用场地把「场上有永远之魂」这个前置条件占掉
             if (Bot.HasInHand(CardId.DarkMagicCurtain))
             {
-                Trace("Salvation held: curtain first");
+                AI.Game.Log?.Trace("Salvation held: curtain first");
                 return false;
             }
 
@@ -647,7 +628,7 @@ namespace WindBot.Game.AI.Decks
             bool soulOnField = Bot.SpellZone.Any(card => card != null && card.IsCode(CardId.EternalSoul));
             if (!soulOnField && !Bot.HasInHand(CardId.EternalSoul))
             {
-                Trace("Salvation: grab eternal soul");
+                AI.Game.Log?.Trace("Salvation: grab eternal soul");
                 LineDone(Act.Activate, CardId.MagiciansSalvation);
                 return UniqueFaceupSpell();
             }
@@ -660,7 +641,7 @@ namespace WindBot.Game.AI.Decks
 
             if (Bot.HasInHand(CardId.EyeOfTimaeus))
             {
-                Trace("Salvation held: waiting for the dark magicians");
+                AI.Game.Log?.Trace("Salvation held: waiting for the dark magicians");
                 return false;
             }
 
@@ -683,7 +664,7 @@ namespace WindBot.Game.AI.Decks
                 .FirstOrDefault();
             if (target == null)
                 return false;
-            Trace("Sayo: negate " + target.Id + " atk=" + target.Attack);
+            AI.Game.Log?.Trace("Sayo: negate " + target.Id + " atk=" + target.Attack);
             AI.SelectCard(target);
             return true;
         }
@@ -734,14 +715,14 @@ namespace WindBot.Game.AI.Decks
                 && card.IsFaceup() && card.IsCode(CardId.EternalSoul));
             if (enemySoul != null && EnemyHasDragonKnight())
             {
-                Trace("MST held: enemy soul protected by dragon knight");
+                AI.Game.Log?.Trace("MST held: enemy soul protected by dragon knight");
                 return false;
             }
 
             // 优先炸对面表侧的「永远之魂」——它离场会 ③ 把自己全场怪兽破坏
             if (enemySoul != null)
             {
-                Trace("MST: destroy enemy eternal soul (their board wipes)");
+                AI.Game.Log?.Trace("MST: destroy enemy eternal soul (their board wipes)");
                 AI.SelectCard(enemySoul);
                 return true;
             }
@@ -754,7 +735,7 @@ namespace WindBot.Game.AI.Decks
             if (target == null)
                 return false;
 
-            Trace("MST: destroy " + target.Id);
+            AI.Game.Log?.Trace("MST: destroy " + target.Id);
             AI.SelectCard(target);
             return true;
         }
@@ -789,7 +770,7 @@ namespace WindBot.Game.AI.Decks
                     searchId = CardId.DarkMagician;          // 剩下的情况拿黑魔术师
 
                 _illusionSearchId = searchId;
-                Trace("Illusion: pick=" + searchId);
+                AI.Game.Log?.Trace("Illusion: pick=" + searchId);
                 return true;
             }
             return false;
@@ -816,7 +797,7 @@ namespace WindBot.Game.AI.Decks
             {
                 // 种类 ≥1 就抽（主轴常常是「毁灭在墓地」这一张，抽上来接眼光）
                 int kinds = CountSoulServantKinds();
-                Trace("SoulServant GY: kinds=" + kinds);
+                AI.Game.Log?.Trace("SoulServant GY: kinds=" + kinds);
                 return kinds >= 1;
             }
 
@@ -833,7 +814,7 @@ namespace WindBot.Game.AI.Decks
                 || circleInHand;
             if (!soulEngine)
             {
-                Trace("SoulServant held: no circle/tdm");
+                AI.Game.Log?.Trace("SoulServant held: no circle/tdm");
                 return false;
             }
 
@@ -852,7 +833,7 @@ namespace WindBot.Game.AI.Decks
                 && !Bot.HasInHand(CardId.EternalSoul)
                 && !Bot.SpellZone.Any(card => card != null && card.IsCode(CardId.EternalSoul)))
             {
-                Trace("SoulServant: souls in grave=" + soulsInGrave + ", place soul");
+                AI.Game.Log?.Trace("SoulServant: souls in grave=" + soulsInGrave + ", place soul");
                 AI.SelectCard(CardId.EternalSoul);
                 return true;
             }
@@ -863,7 +844,7 @@ namespace WindBot.Game.AI.Decks
                 && !Bot.HasInMonstersZone(CardId.DarkMagicianTheDragonKnight)
                 && !Bot.HasInMonstersZone(CardId.TheDarkMagicians))
             {
-                Trace("SoulServant: place eye (eyes in grave=" + eyesInGrave + ")");
+                AI.Game.Log?.Trace("SoulServant: place eye (eyes in grave=" + eyesInGrave + ")");
                 AI.SelectCard(CardId.EyeOfTimaeus);
                 return true;
             }
@@ -873,7 +854,7 @@ namespace WindBot.Game.AI.Decks
                 if (Bot.HasInHand(wanted) || Bot.HasInSpellZone(wanted) || Bot.HasInMonstersZone(wanted))
                     continue;
 
-                Trace("SoulServant: place " + wanted);
+                AI.Game.Log?.Trace("SoulServant: place " + wanted);
                 AI.SelectCard(wanted);
                 return true;
             }
@@ -918,7 +899,7 @@ namespace WindBot.Game.AI.Decks
                 if (setTargets.Count == 0)
                     setTargets.Add(CardId.DarkMagicalCircle);
                 QueueCardThenIds(spell, setTargets);
-                Trace("STEP servant | reveal=" + spell.Id
+                AI.Game.Log?.Trace("STEP servant | reveal=" + spell.Id
                     + " | setTargets=[" + string.Join(",", setTargets) + "]"
                     + " | hand=[" + Ids(Bot.Hand) + "]"
                     + " | spellzone=[" + Ids(Bot.SpellZone) + "]");
@@ -950,7 +931,7 @@ namespace WindBot.Game.AI.Decks
             if (Enemy.SpellZone.Any(card => IsEnemyEternalSoul(card) && card.IsFaceup())
                 && EnemyHasDragonKnight())
             {
-                Trace("Servant held: enemy soul protected by dragon knight");
+                AI.Game.Log?.Trace("Servant held: enemy soul protected by dragon knight");
                 return false;
             }
 
@@ -979,7 +960,7 @@ namespace WindBot.Game.AI.Decks
             int wanted = LineSearchTarget();
             if (wanted != 0 && LineAllows(Act.Search, CardId.MagiciansRod))
             {
-                Trace("Line: rod searches " + wanted);
+                AI.Game.Log?.Trace("Line: rod searches " + wanted);
                 AI.SelectCard(wanted);
                 LineDone(Act.Search, CardId.MagiciansRod);
                 return true;
@@ -1026,7 +1007,7 @@ namespace WindBot.Game.AI.Decks
             // 卡着不翻只是把自己的引擎关掉。永魂该翻就翻。
             if (Card.IsFacedown())
             {
-                Trace("EternalSoul: flip up");
+                AI.Game.Log?.Trace("EternalSoul: flip up");
                 return true;
             }
 
@@ -1112,13 +1093,13 @@ namespace WindBot.Game.AI.Decks
             // 正常情况下要黑魔术师（黑魔术少女线要按线路做，不能全局放宽）。
             if (!Bot.HasInHand(CardId.DarkMagician) && !Bot.HasInDeck(CardId.DarkMagician))
             {
-                Trace("Curtain skipped: no Dark Magician in hand/deck");
+                AI.Game.Log?.Trace("Curtain skipped: no Dark Magician in hand/deck");
                 return false;
             }
 
             PlaceMainZone();
             LineDone(Act.Activate, CardId.DarkMagicCurtain);
-            Trace("Curtain: armed");
+            AI.Game.Log?.Trace("Curtain: armed");
             return true;
         }
 
@@ -1142,7 +1123,7 @@ namespace WindBot.Game.AI.Decks
 
             AI.SelectCard(fodder);
             PlaceMainZone();
-            Trace("STEP destroy");
+            AI.Game.Log?.Trace("STEP destroy");
             LineDone(Act.Transform, CardId.DarkMagicianOfDestruction);
             return true;
         }
@@ -1214,7 +1195,7 @@ namespace WindBot.Game.AI.Decks
                 bool spareMaterial = Bot.GetMonsters().Any(card => card != null && !card.Equals(target));
                 if (spareMaterial)
                 {
-                    Trace("Eye hold: link " + target.Id + " first");
+                    AI.Game.Log?.Trace("Eye hold: link " + target.Id + " first");
                     return false;
                 }
             }
@@ -1222,7 +1203,7 @@ namespace WindBot.Game.AI.Decks
             // 自己回合：能 link3 就发；能做出 3000 的龙骑士/对方场面宽时也直接发，
             // 不再为了「活到下回合」白白盖着（盖着常常被对面拖成废牌）。
             bool canLink = CanLinkIntoSeleneAfterEye(target);
-            Trace("Eye: target=" + (target.Name ?? target.Id.ToString())
+            AI.Game.Log?.Trace("Eye: target=" + AI.Game.Log.Label(target.Id)
                 + " onField=" + (target.Location == CardLocation.MonsterZone)
                 + " canLink=" + canLink
                 + " counters=" + SpellCounterCount());
@@ -1291,7 +1272,7 @@ namespace WindBot.Game.AI.Decks
             // 1.5) 对面有怪挡路、但我方攻击力够斩杀 → 混沌②清场，全体直击
             if (ChaosWipeLethal())
             {
-                Trace("Eye: chaos wipe lethal (enemyLP=" + Enemy.LifePoints + ")");
+                AI.Game.Log?.Trace("Eye: chaos wipe lethal (enemyLP=" + Enemy.LifePoints + ")");
                 return FusionPreferenceMasterOfChaos;
             }
 
@@ -1412,7 +1393,7 @@ namespace WindBot.Game.AI.Decks
             {
                 AI.SelectCard(mats[0]);
             }
-            Trace("Selene: materials=" + mats.Count + " value=" + value);
+            AI.Game.Log?.Trace("Selene: materials=" + mats.Count + " value=" + value);
             return true;
         }
 
@@ -1428,7 +1409,7 @@ namespace WindBot.Game.AI.Decks
             bool mustSaveEyeFusion = _eyeActivatedThisTurn
                 && monsters.Any(card => card.IsCode(_eyeFusionId));
 
-            Trace("Selene check: monsters=" + monsters.Count + " linkValue=" + linkValue
+            AI.Game.Log?.Trace("Selene check: monsters=" + monsters.Count + " linkValue=" + linkValue
                 + " casters=" + monsters.Count(IsMagicCaster) + " counters=" + counters
                 + " eye=" + (mustSaveEyeFusion ? 1 : 0));
 
@@ -1442,20 +1423,20 @@ namespace WindBot.Game.AI.Decks
             // 对面有需要访问码语者处理的大怪：直接出塞勒涅当跳板（指示物不够也出）
             if (Enemy.GetMonsters().Any(card => card != null && card.Id != 0 && card.Attack >= 3001))
             {
-                Trace("Selene: link3 for accesscode");
+                AI.Game.Log?.Trace("Selene: link3 for accesscode");
                 return AssignSeleneMaterials();
             }
 
             if (counters < 3)
             {
-                Trace("Selene skipped: only " + counters + " counters");
+                AI.Game.Log?.Trace("Selene skipped: only " + counters + " counters");
                 return false;
             }
 
             // ③ 得能拉回点东西，否则纯亏
             if (Bot.GetGraveyardMonsters().Any(IsMagicCaster) || mustSaveEyeFusion)
             {
-                Trace("STEP selene");
+                AI.Game.Log?.Trace("STEP selene");
                 return AssignSeleneMaterials();
             }
             return false;
@@ -1498,7 +1479,7 @@ namespace WindBot.Game.AI.Decks
                 .FirstOrDefault(card => card != null && card.IsCode(CardId.Selene));
             if (selene == null)
             {
-                Trace("Accesscode skipped: no Selene");
+                AI.Game.Log?.Trace("Accesscode skipped: no Selene");
                 return false;
             }
             ClientCard partner = Bot.GetMonsters()
@@ -1507,12 +1488,12 @@ namespace WindBot.Game.AI.Decks
                 .FirstOrDefault();
             if (partner == null)
             {
-                Trace("Accesscode skipped: no partner for Selene");
+                AI.Game.Log?.Trace("Accesscode skipped: no partner for Selene");
                 return false;
             }
 
             _accesscodeMats = new List<ClientCard> { selene, partner };
-            Trace("Accesscode: materials=Selene+" + partner.Id);
+            AI.Game.Log?.Trace("Accesscode: materials=Selene+" + partner.Id);
             return true;
         }
 
@@ -1531,7 +1512,7 @@ namespace WindBot.Game.AI.Decks
         private bool DarkMagicianOfDestructionEffect()
         {
             int target = DestructionSearchTarget();
-            Trace("Destroy: search " + target + " (curtain hand=" + Bot.HasInHand(CardId.DarkMagicCurtain)
+            AI.Game.Log?.Trace("Destroy: search " + target + " (curtain hand=" + Bot.HasInHand(CardId.DarkMagicCurtain)
                 + " grave=" + Bot.HasInGraveyard(CardId.DarkMagicCurtain) + ")");
             AI.SelectCard(target);
             return true;
@@ -1573,7 +1554,7 @@ namespace WindBot.Game.AI.Decks
                 if (target == null)
                     return false;
 
-                Trace("MasterOfChaos: revive " + target.Id);
+                AI.Game.Log?.Trace("MasterOfChaos: revive " + target.Id);
                 AI.SelectCard(target);
                 return true;
             }
@@ -1591,7 +1572,7 @@ namespace WindBot.Game.AI.Decks
             if (Enemy.GetMonsterCount() == 0)
                 return false;
 
-            Trace("MasterOfChaos: banish all, enemy monsters=" + Enemy.GetMonsterCount());
+            AI.Game.Log?.Trace("MasterOfChaos: banish all, enemy monsters=" + Enemy.GetMonsterCount());
             AI.SelectCard(new List<ClientCard> { light, dark });
             return true;
         }
@@ -1638,7 +1619,7 @@ namespace WindBot.Game.AI.Decks
                 ClientCard card = Bot.GetGraveyardMonsters().FirstOrDefault(c => c.IsCode(id));
                 if (card != null)
                 {
-                    Trace("Selene revive " + id);
+                    AI.Game.Log?.Trace("Selene revive " + id);
                     AI.SelectCard(card);
                     return true;
                 }
@@ -1694,7 +1675,7 @@ namespace WindBot.Game.AI.Decks
             if (Bot.LifePoints <= 2000)
                 return false;
 
-            Trace("PrimiteRoar: declare DarkMagician, empty=" + (Bot.GetMonsterCount() == 0));
+            AI.Game.Log?.Trace("PrimiteRoar: declare DarkMagician, empty=" + (Bot.GetMonsterCount() == 0));
             AI.SelectAnnounceID(CardId.DarkMagician);
             return true;
         }
@@ -1906,7 +1887,7 @@ namespace WindBot.Game.AI.Decks
                 && positions.Contains(CardPosition.FaceUpDefence)
                 && Enemy.GetMonsters().Any(card => card != null && card.Id != 0 && card.Attack >= 2500))
             {
-                Trace("Position: " + cardId + " defense (enemy >=2500 in battle phase)");
+                AI.Game.Log?.Trace("Position: " + cardId + " defense (enemy >=2500 in battle phase)");
                 return CardPosition.FaceUpDefence;
             }
 
@@ -1976,7 +1957,7 @@ namespace WindBot.Game.AI.Decks
                 _accesscodeMats = null;
                 if (forced.Count == 2)
                 {
-                    Trace("Accesscode: use forced materials");
+                    AI.Game.Log?.Trace("Accesscode: use forced materials");
                     return Util.CheckSelectCount(forced, cards, min, max);
                 }
             }
@@ -2056,7 +2037,7 @@ namespace WindBot.Game.AI.Decks
         /// <summary>按处理中的连锁和提示区分幕帘的特召、检索，以及幻想的检索、放回手牌；其他选择交给预选队列或默认逻辑。</summary>
         public override IList<ClientCard> OnSelectCard(IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
         {
-            Trace("SelectCard hint=" + hint + " min=" + min + " max=" + max
+            AI.Game.Log?.Trace("SelectCard hint=" + hint + " min=" + min + " max=" + max
                 + " offered=" + string.Join(",", cards.Where(card => card != null)
                     .Select(card => card.Id.ToString()).ToArray()));
 
@@ -2073,7 +2054,7 @@ namespace WindBot.Game.AI.Decks
                     ClientCard picked = cards.FirstOrDefault(card => card.IsCode(CardId.DarkMagician))
                         ?? cards.FirstOrDefault(card => card.IsCode(CardId.DarkMagicianGirl))
                         ?? cards[0];
-                    Trace("Curtain: picked " + picked.Id);
+                    AI.Game.Log?.Trace("Curtain: picked " + picked.Id);
                     return new List<ClientCard> { picked };
                 }
                 if (hint == HintMsg.AddToHand && cards.All(card => card.Controller == 0 && card.Location == CardLocation.Deck))
@@ -2092,10 +2073,10 @@ namespace WindBot.Game.AI.Decks
                     ClientCard pick = cards.FirstOrDefault(card => card.IsCode(_illusionSearchId));
                     if (pick != null)
                     {
-                        Trace("Illusion: took " + _illusionSearchId);
+                        AI.Game.Log?.Trace("Illusion: took " + _illusionSearchId);
                         return new List<ClientCard> { pick };
                     }
-                    Trace("Illusion: target not offered");
+                    AI.Game.Log?.Trace("Illusion: target not offered");
                     return null;
                 }
 
@@ -2116,7 +2097,7 @@ namespace WindBot.Game.AI.Decks
                         .FirstOrDefault();
                 if (spare != null)
                 {
-                    Trace("Illusion: return " + spare.Id);
+                    AI.Game.Log?.Trace("Illusion: return " + spare.Id);
                     return new List<ClientCard> { spare };
                 }
                 return null;
@@ -2160,7 +2141,7 @@ namespace WindBot.Game.AI.Decks
             if (target.Attack < 2500)
                 return false;
 
-            Trace("Kaiju: tribute " + target.Id + " atk=" + target.Attack);
+            AI.Game.Log?.Trace("Kaiju: tribute " + target.Id + " atk=" + target.Attack);
             AI.SelectCard(target);
             return true;
         }
@@ -2168,14 +2149,14 @@ namespace WindBot.Game.AI.Decks
         /// <summary>成金哥布林：开局先用，抽 1（对面回 1000），顺便制造「本回合发动过魔法」让毁灭能起跳。</summary>
         private bool UpstartGoblinEffect()
         {
-            Trace("SB: upstart tried");
+            AI.Game.Log?.Trace("SB: upstart tried");
             return !_upstartUsedThisTurn && Bot.Deck.Count > 0;
         }
 
         /// <summary>魔导书士 巴特尔：召唤成功时从卡组拿 1 张魔导书（优先奥义）。</summary>
         private bool SpellbookMagicianEffect()
         {
-            Trace("SB: bartel search");
+            AI.Game.Log?.Trace("SB: bartel search");
             AI.SelectCard(CardId.SpellbookOfSecrets);
             return true;
         }
@@ -2183,7 +2164,7 @@ namespace WindBot.Game.AI.Decks
         /// <summary>奥义之魔导书：拿 1 张魔导书（优先冰火）。</summary>
         private bool SpellbookOfSecretsEffect()
         {
-            Trace("SB: secrets search");
+            AI.Game.Log?.Trace("SB: secrets search");
             AI.SelectCard(new[] { CardId.SpellbookOfKnowledge, CardId.SpellbookOfSecrets });
             return true;
         }
@@ -2191,7 +2172,7 @@ namespace WindBot.Game.AI.Decks
         /// <summary>冰火之魔导书：优先送墓手中的其他魔导书或已完成检索的小怪，主二也可消耗永魂能回收的黑魔术师。</summary>
         private bool SpellbookOfKnowledgeEffect()
         {
-            Trace("SB: knowledge tried");
+            AI.Game.Log?.Trace("SB: knowledge tried");
             ClientCard spellbook = Bot.Hand.FirstOrDefault(card => card.HasSetcode(0x106e)
                 && !card.IsCode(CardId.SpellbookOfKnowledge));
             if (spellbook != null)
@@ -2224,7 +2205,7 @@ namespace WindBot.Game.AI.Decks
                 fodder = Bot.GetMonsters().FirstOrDefault(card => card.IsOriginalCode(CardId.DarkMagician) && card.IsFaceup());
             if (fodder == null)
                 return false;
-            Trace("SB: knowledge tribute " + fodder.Id);
+            AI.Game.Log?.Trace("SB: knowledge tribute " + fodder.Id);
             AI.SelectCard(fodder);
             return true;
         }
@@ -2243,7 +2224,7 @@ namespace WindBot.Game.AI.Decks
                 return false;
             if (Bot.GetMonsters().Count(card => IsMagicCaster(card)) < 2)
                 return false;
-            Trace("STEP crowley");
+            AI.Game.Log?.Trace("STEP crowley");
             LineDone(Act.Link, CardId.Crowley);
             return true;
         }
@@ -2295,24 +2276,6 @@ namespace WindBot.Game.AI.Decks
             _eyeFusionId = 0;
             _illusionSearchId = 0;
             PickLine();
-
-#if !DEBUG
-            if (!AI.Game.Debug)
-                return;
-#endif
-
-            // 每回合开头记一次场面快照，复盘时能直接对上
-            // 同时把同样的内容打到 stdout：多桌并行时共用一个 trace 文件会串行，
-            // 但每个 bot 进程的 stdout 是独立的，可以按局归档做「先手/后手 × 胜负」统计。
-            string snapshot = "TURN " + Duel.Turn + " player=" + Duel.Player
-                + " LP=" + Bot.LifePoints + "/" + Enemy.LifePoints
-                + " hand=[" + Ids(Bot.Hand) + "]"
-                + " myfield=[" + Ids(Bot.GetMonsters()) + "]"
-                + " oppfield=[" + Ids(Enemy.GetMonsters()) + "]"
-                + " oppspell=[" + Ids(Enemy.SpellZone) + "]"
-                + " mygy=[" + Ids(Bot.Graveyard) + "]";
-            Logger.WriteLine("SNAP " + snapshot);
-            Trace("==== " + snapshot);
         }
 
         /// <summary>记录本回合魔法卡的发动情况，供毁灭的出场条件和成金的使用限制判断。</summary>
