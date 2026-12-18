@@ -785,10 +785,12 @@ namespace WindBot.Game.AI.Decks
                 pre_m.Insert(0, Card);
                 List<ClientCard> selectedMaterials = Util.GetLinkMaterials(pre_m, 4, 2, 4)
                     .FirstOrDefault(list => list.Contains(Card));
-                if (selectedMaterials == null) return false;
-                AI.SelectCard(CardId.MekkKnightCrusadiaAvramax);
-                AI.SelectMaterials(selectedMaterials);
-                return true;
+                if (selectedMaterials != null)
+                {
+                    AI.SelectCard(CardId.MekkKnightCrusadiaAvramax);
+                    AI.SelectMaterials(selectedMaterials);
+                    return true;
+                }
             }
             return DefaultKnightmareUnicornWithIP(DefaultKnightmareUnicornTarget(), IsUnicornMaterial);
         }

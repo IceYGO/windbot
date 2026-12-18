@@ -670,21 +670,20 @@ namespace WindBot.Game.AI.Decks
         }
         private bool CupidPitchSummon()
         {
-            if (!Bot.HasInMonstersZone(CardId.Token_2) && !Bot.HasInMonstersZone(CardId.MechaPhantom)) return false;
-            IList<int> cardsId = new List<int>() { CardId.MechaPhantom, CardId.Token_2 };
-            IList<ClientCard> cards = CardsIdToClientCards(cardsId, Bot.GetMonsters(), false);
-            if (cards?.Count <= 0) return false;
-            AI.SelectMaterials(cards);
+            List<ClientCard> materials = Util.GetSynchroMaterials(Bot.GetFaceupMonsters(), Card.Level, 1, 1,
+                allowMoreNonTuners: false, tunerFilter: c => c.IsCode(CardId.MechaPhantom),
+                nonTunerFilter: c => c.IsCode(CardId.Token_2)).FirstOrDefault();
+            if (materials == null) return false;
+            AI.SelectMaterials(materials);
             return true;
-
         }
         private bool BorreloadSavageDragonSummon()
         {
-            if (!Bot.HasInMonstersZone(CardId.Token_2) && !Bot.HasInMonstersZone(CardId.CupidPitch)) return false;
-            IList<int> cardsId = new List<int>() { CardId.CupidPitch, CardId.Token_2 };
-            IList<ClientCard> cards = CardsIdToClientCards(cardsId, Bot.GetMonsters(), false);
-            if (cards?.Count <= 0) return false;
-            AI.SelectMaterials(cards);
+            List<ClientCard> materials = Util.GetSynchroMaterials(Bot.GetFaceupMonsters(), Card.Level, 1, 1,
+                allowMoreNonTuners: false, tunerFilter: c => c.IsCode(CardId.CupidPitch),
+                nonTunerFilter: c => c.IsCode(CardId.Token_2)).FirstOrDefault();
+            if (materials == null) return false;
+            AI.SelectMaterials(materials);
             link_mode = false;
             return true;
         }
@@ -859,7 +858,9 @@ namespace WindBot.Game.AI.Decks
             if (!Bot.HasInDeck(CardId.MechaPhantom)) return false;
             if (Bot.GetMonsterCount() >= 4) return false;
             if (onlyXyzSummon || activate_DimensionShifter || Bot.HasInMonstersZone(CardId.KashtiraAriseHeart,true,false,true)) return false;
-            if (!Bot.HasInExtra(CardId.MekkKnightCrusadiaAvramax) && !(Bot.HasInExtra(CardId.CupidPitch) || Bot.HasInExtra(CardId.BorreloadSavageDragon))) return false;
+            bool canMakeSavage = Bot.HasInExtra(CardId.MechaPhantomBeastAuroradon)
+                && Bot.HasInExtra(CardId.CupidPitch) && Bot.HasInExtra(CardId.BorreloadSavageDragon);
+            if (!Bot.HasInExtra(CardId.MekkKnightCrusadiaAvramax) && !canMakeSavage) return false;
             //if (!XyzCheck()) return false;
             link_mode = true;
             return DiablosistheMindHackerSummon();

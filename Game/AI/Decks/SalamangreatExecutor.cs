@@ -141,6 +141,7 @@ namespace WindBot.Game.AI.Decks
         };
         private bool falcoUsedReturnST;
         private bool wasStallioActivated;
+        private bool stallioFireRestriction;
         private bool wasWolfActivatedThisTurn;
 
         bool JackJaguarActivatedThisTurn = false;
@@ -968,6 +969,7 @@ namespace WindBot.Game.AI.Decks
             JackJaguarActivatedThisTurn = false;
             wasWolfActivatedThisTurn = false;
             wasStallioActivated = false;
+            stallioFireRestriction = false;
             falcoUsedReturnST = false;
             CombosInHand = Bot.Hand.Select(h => h.Id).Intersect(Combo_cards).ToList();
             wasFieldspellUsedThisTurn = false;
@@ -1085,7 +1087,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool BorrelSummon()
         {
-            return !wasStallioActivated && DefaultBorrelFallbackSummon(c => !c.HasType(CardType.Link) || c.LinkCount < 3);
+            return !stallioFireRestriction && DefaultBorrelFallbackSummon(c => !c.HasType(CardType.Link) || c.LinkCount < 3);
         }
 
         public bool Borrelsword_eff()
@@ -1120,6 +1122,15 @@ namespace WindBot.Game.AI.Decks
             }
             return false;
         }
+        public override void OnChainSolved(int chainIndex)
+        {
+            ChainInfo info = Duel.GetCurrentSolvingChainInfo();
+            if (info != null && info.ActivatePlayer == 0 && info.IsActivateCode(CardId.MirageStallio)
+                && info.ActivateLocation == CardLocation.MonsterZone && !Duel.IsCurrentSolvingChainNegated())
+                stallioFireRestriction = true;
+            base.OnChainSolved(chainIndex);
+        }
+
         public override void OnChainEnd()
         {
             if (!falcoHitGY && !falcoUsedReturnST && Bot.HasInGraveyard(CardId.Falco))
@@ -1200,6 +1211,9 @@ namespace WindBot.Game.AI.Decks
         }
         public override BattlePhaseAction OnSelectAttackTarget(ClientCard attacker, IList<ClientCard> defenders)
         {
+            if (stallioFireRestriction)
+                return base.OnSelectAttackTarget(attacker, defenders);
+
             foreach (ClientCard defender in defenders)
             {
                 attacker.RealPower = attacker.GetAttackPower();
