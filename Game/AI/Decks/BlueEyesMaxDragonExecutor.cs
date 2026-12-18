@@ -533,7 +533,7 @@ namespace WindBot.Game.AI.Decks
                 (!borrel || c.HasType(CardType.Effect)) &&
                 (!akashic || !c.HasType(CardType.Token))).ToList();
             var groups = Util.GetLinkMaterials(pool, Card.Data.Level, borrel ? 3 : saryuja ? 4 : 2)
-                .Where(g => (!(gryphon || saryuja) || g.Select(c => c.Id).Distinct().Count() == g.Count) &&
+                .Where(g => (!(gryphon || saryuja) || g.Select(c => c.CurrentCode).Distinct().Count() == g.Count) &&
                     (!akashic || g[0].Race == g[1].Race))
                 .OrderBy(g => g.Sum(c => c.Attack));
             foreach (var group in groups)

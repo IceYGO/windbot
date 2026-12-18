@@ -1245,7 +1245,7 @@ namespace WindBot.Game.AI.Decks
             }
             List<ClientCard> selectedMaterials = Util.GetLinkMaterials(materials, 4, 2, 4,
                 card => Card.Id != CardId.AccesscodeTalker || card.HasType(CardType.Effect)).FirstOrDefault(list =>
-                    (Card.Id != CardId.BowoftheGoddess || list.Select(card => card.Id).Distinct().Count() == list.Count)
+                    (Card.Id != CardId.BowoftheGoddess || list.Select(card => card.CurrentCode).Distinct().Count() == list.Count)
                     && (Card.Id != CardId.AccesscodeTalker || list.Any(card => card.HasType(CardType.Link))));
             if (selectedMaterials == null) return false;
             selectedMaterials.Sort(CardContainer.CompareCardAttack);
@@ -1855,7 +1855,7 @@ namespace WindBot.Game.AI.Decks
                 .ThenBy(card => card.Attack)
                 .ToList();
             List<ClientCard> materials = Util.GetLinkMaterials(cards, 2, 2, 2).FirstOrDefault(list =>
-                list.Select(card => card.Id).Distinct().Count() == list.Count
+                list.Select(card => card.CurrentCode).Distinct().Count() == list.Count
                 && Util.GetBotAvailZonesFromExtraDeck(list) > 0);
             if (materials == null) return false;
             AI.SelectMaterials(materials);

@@ -1353,7 +1353,7 @@ namespace WindBot.Game.AI.Decks
             });
             List<List<ClientCard>> materialLists = Util.GetLinkMaterials(temp_materials, 4, 3, 4,
                 material => !IsNoLinkCards(material))
-                .Where(list => list.Select(material => material.Id).Distinct().Count() == list.Count)
+                .Where(list => list.Select(material => material.CurrentCode).Distinct().Count() == list.Count)
                 .ToList();
             bool preferFourMaterials = Bot.Deck.Count > 4 &&
                 ((func.CardsCheckCount(Bot.Hand, func.HasType, CardType.Tuner) > 0

@@ -3140,7 +3140,7 @@ namespace WindBot.Game.AI.Decks
                     return TakeSelection(cards.OrderBy(c => c.IsCode(CardId.Tamayori) ?
                         (wantTamayori ? -2 : SearchPriority(c) + 5) :
                         wantMikumari && c.IsCode(CardId.MikumariTheBanisherAshtra) ? -1 : SearchPriority(c))
-                        .GroupBy(c => c.Id)
+                        .GroupBy(c => c.CurrentCode)
                         .Select(g => g.First()), min, max, min);
                 }
             }

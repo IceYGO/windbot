@@ -1298,7 +1298,7 @@ namespace WindBot.Game.AI.Decks
                         .Where(card => getLinkMarker(card.Id) == 1).ToList();
                     list.Sort(CardContainer.CompareCardAttack);
                     List<ClientCard> materials = Util.GetLinkMaterials(list, 2, 2, 2)
-                        .FirstOrDefault(selected => selected.Select(card => card.Id).Distinct().Count() == selected.Count);
+                        .FirstOrDefault(selected => selected.Select(card => card.CurrentCode).Distinct().Count() == selected.Count);
                     if (materials != null && GetTotalATK(materials) <= 1900)
                     {
                         AI.SelectMaterials(materials);
@@ -1314,7 +1314,7 @@ namespace WindBot.Game.AI.Decks
             foreach (ClientCard s_m in main_list)
             {
                 if (s_m.IsFacedown()) continue;
-                if ((!s_m.IsCode(CardId.Eater) || (s_m.IsCode(CardId.Eater) && s_m.IsDisabled())) && !targets.ContainsCardWithId(s_m.Id))
+                if ((!s_m.IsCode(CardId.Eater) || (s_m.IsCode(CardId.Eater) && s_m.IsDisabled())) && !targets.Any(card => card.CurrentCode == s_m.CurrentCode))
                 {
                     targets.Add(s_m);
                 };
@@ -1325,7 +1325,7 @@ namespace WindBot.Game.AI.Decks
                 foreach (ClientCard s_m in Bot.GetMonstersInExtraZone())
                 {
                     if (s_m.IsFacedown()) continue;
-                    if (!s_m.IsCode(CardId.Eater) && !targets.ContainsCardWithId(s_m.Id))
+                    if (!s_m.IsCode(CardId.Eater) && !targets.Any(card => card.CurrentCode == s_m.CurrentCode))
                     {
                         targets.Add(s_m);
                     };
@@ -1376,7 +1376,7 @@ namespace WindBot.Game.AI.Decks
             // exzone fo first
             foreach (ClientCard e_m in Bot.GetMonstersInExtraZone())
             {
-                if (e_m.Attack < 1900 && !targets.ContainsCardWithId(e_m.Id) && e_m.IsFaceup())
+                if (e_m.Attack < 1900 && !targets.Any(card => card.CurrentCode == e_m.CurrentCode) && e_m.IsFaceup())
                 {
                     targets.Add(e_m);
                 }
@@ -1385,7 +1385,7 @@ namespace WindBot.Game.AI.Decks
             sort_main_list.Sort(CardContainer.CompareCardAttack);
             foreach (ClientCard m in sort_main_list)
             {
-                if (m.Attack < 1900 && !targets.ContainsCardWithId(m.Id) && m.IsFaceup())
+                if (m.Attack < 1900 && !targets.Any(card => card.CurrentCode == m.CurrentCode) && m.IsFaceup())
                 {
                     targets.Add(m);
                 }

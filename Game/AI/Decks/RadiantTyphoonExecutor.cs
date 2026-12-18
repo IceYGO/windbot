@@ -1745,7 +1745,7 @@ namespace WindBot.Game.AI.Decks
         {
             return IsFaceupSuperPolyMonster(first) && IsFaceupSuperPolyMonster(second) &&
                 first.Race == second.Race && first.Attribute == second.Attribute &&
-                first.Id != second.Id;
+                first.CurrentCode != second.CurrentCode;
         }
 
         private bool CanUseMudragonMaterials(ClientCard first, ClientCard second)

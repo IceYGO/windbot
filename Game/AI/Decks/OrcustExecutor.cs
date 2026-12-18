@@ -625,12 +625,10 @@ namespace WindBot.Game.AI.Decks
 
         private bool KnightmarePhoenixSummon()
         {
-            if (!KnightmareMermaidSummon())
-                return false;
             if (!Bot.HasInExtra(CardId.KnightmareMermaid))
                 return false;
 
-            int[] firstMats = new[] {
+            int[] mats = new[] {
                 CardId.JetSynchron,
                 CardId.CrystronNeedlefiber,
                 CardId.SkyStrikerMechaHornetDronesToken,
@@ -639,18 +637,10 @@ namespace WindBot.Game.AI.Decks
                 CardId.SkyStrikerAceKagari,
                 CardId.ArmageddonKnight,
                 CardId.TrickstarCandina,
-                CardId.TrickstarCarobein
-            };
-            if (Bot.MonsterZone.GetMatchingCardsCount(card => card.IsCode(firstMats)) >= 2)
-            {
-                AI.SelectMaterials(firstMats);
-                return true;
-            }
-            int[] secondMats = new[] {
+                CardId.TrickstarCarobein,
                 CardId.OrcustCymbalSkeleton,
                 CardId.OrcustHarpHorror,
                 CardId.DestrudoTheLostDragonsFrisson,
-                CardId.JetSynchron,
                 CardId.AshBlossomJoyousSpring,
                 CardId.GhostBelleHauntedMansion,
                 CardId.ThePhantomKnightsofSilentBoots,
@@ -658,13 +648,12 @@ namespace WindBot.Game.AI.Decks
                 CardId.MaxxC,
                 CardId.SalamangreatAlmiraj
             };
-            int[] mats = firstMats.Concat(secondMats).ToArray();
-            if (Bot.MonsterZone.GetMatchingCardsCount(card => card.IsCode(mats)) >= 2)
-            {
-                AI.SelectMaterials(mats);
-                return true;
-            }
-            return false;
+            if (Bot.GetFaceupMonsters().Where(card => card.IsCode(mats)).Select(card => card.CurrentCode).Distinct().Count() < 2)
+                return false;
+            if (!KnightmareMermaidSummon())
+                return false;
+            AI.SelectMaterials(mats);
+            return true;
         }
 
         private bool KnightmarePhoenixEffect()

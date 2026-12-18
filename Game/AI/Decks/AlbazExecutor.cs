@@ -3827,12 +3827,12 @@ namespace WindBot.Game.AI.Decks
                     for (int fieldIndex1 = 0; fieldIndex1 < fieldMonsterList.Count - 1; ++fieldIndex1)
                     {
                         ClientCard fieldMonster1 = fieldMonsterList[fieldIndex1];
-                        if (fieldMonster1.IsCode(handMonster.Id) || handMonster.IsCode(fieldMonster1.Id)) continue;
+                        if (fieldMonster1.CurrentCode == handMonster.CurrentCode) continue;
                         for (int fieldIndex2 = fieldIndex1 + 1; fieldIndex2 < fieldMonsterList.Count; ++fieldIndex2)
                         {
                             ClientCard fieldMonster2 = fieldMonsterList[fieldIndex2];
-                            if (fieldMonster2.IsCode(handMonster.Id) || handMonster.IsCode(fieldMonster2.Id)) continue;
-                            if (fieldMonster2.IsCode(fieldMonster1.Id) || fieldMonster1.IsCode(fieldMonster2.Id)) continue;
+                            if (fieldMonster2.CurrentCode == handMonster.CurrentCode) continue;
+                            if (fieldMonster2.CurrentCode == fieldMonster1.CurrentCode) continue;
 
                             List<ClientCard> materialList = new List<ClientCard> { handMonster, fieldMonster1, fieldMonster2 };
                             bool checkFlag = dragonCheck && materialList.Any(c => c.HasRace(CardRace.Dragon));
@@ -3853,12 +3853,12 @@ namespace WindBot.Game.AI.Decks
                     for (int handIndex1 = 0; handIndex1 < handMonsterList.Count - 1; ++handIndex1)
                     {
                         ClientCard handMonster1 = handMonsterList[handIndex1];
-                        if (handMonster1.IsCode(fieldMonster.Id) || fieldMonster.IsCode(handMonster1.Id)) continue;
+                        if (handMonster1.CurrentCode == fieldMonster.CurrentCode) continue;
                         for (int handIndex2 = handIndex1 + 1; handIndex2 < handMonsterList.Count; ++handIndex2)
                         {
                             ClientCard handMonster2 = handMonsterList[handIndex2];
-                            if (handMonster2.IsCode(fieldMonster.Id) || fieldMonster.IsCode(handMonster2.Id)) continue;
-                            if (handMonster2.IsCode(handMonster1.Id) || handMonster1.IsCode(handMonster2.Id)) continue;
+                            if (handMonster2.CurrentCode == fieldMonster.CurrentCode) continue;
+                            if (handMonster2.CurrentCode == handMonster1.CurrentCode) continue;
 
                             List<ClientCard> materialList = new List<ClientCard> { fieldMonster, handMonster1, handMonster2 };
                             bool checkFlag = dragonCheck && materialList.Any(c => c.HasRace(CardRace.Dragon));
@@ -4562,12 +4562,12 @@ namespace WindBot.Game.AI.Decks
                     for (int fieldIndex1 = 0; fieldIndex1 < fieldMaterialList.Count - 1; ++fieldIndex1)
                     {
                         ClientCard fieldMonster1 = fieldMaterialList[fieldIndex1];
-                        if (fieldMonster1.IsCode(handMonster.Id) || handMonster.IsCode(fieldMonster1.Id)) continue;
+                        if (fieldMonster1.CurrentCode == handMonster.CurrentCode) continue;
                         for (int fieldIndex2 = fieldIndex1 + 1; fieldIndex2 < fieldMaterialList.Count; ++fieldIndex2)
                         {
                             ClientCard fieldMonster2 = fieldMaterialList[fieldIndex2];
-                            if (fieldMonster2.IsCode(fieldMonster1.Id) || fieldMonster1.IsCode(fieldMonster2.Id)) continue;
-                            if (fieldMonster2.IsCode(handMonster.Id) || handMonster.IsCode(fieldMonster2.Id)) continue;
+                            if (fieldMonster2.CurrentCode == fieldMonster1.CurrentCode) continue;
+                            if (fieldMonster2.CurrentCode == handMonster.CurrentCode) continue;
 
                             return new List<ClientCard> { handMonster, fieldMonster1, fieldMonster2 };
                         }
@@ -4581,12 +4581,12 @@ namespace WindBot.Game.AI.Decks
                 for (int handIndex1 = 0; handIndex1 < handMaterialList.Count - 1; ++ handIndex1)
                 {
                     ClientCard handMonster1 = handMaterialList[handIndex1];
-                    if (handMonster1.IsCode(fieldMonster.Id) || fieldMonster.IsCode(handMonster1.Id)) continue;
+                    if (handMonster1.CurrentCode == fieldMonster.CurrentCode) continue;
                     for (int handIndex2 = handIndex1 + 1; handIndex2 < handMaterialList.Count; ++handIndex2)
                     {
                         ClientCard handMonster2 = handMaterialList[handIndex2];
-                        if (handMonster2.IsCode(handMonster1.Id) || handMonster1.IsCode(handMonster2.Id)) continue;
-                        if (handMonster2.IsCode(fieldMonster.Id) || fieldMonster.IsCode(handMonster2.Id)) continue;
+                        if (handMonster2.CurrentCode == handMonster1.CurrentCode) continue;
+                        if (handMonster2.CurrentCode == fieldMonster.CurrentCode) continue;
 
                         return new List<ClientCard> { fieldMonster, handMonster1, handMonster2 };
                     }
@@ -5694,12 +5694,12 @@ namespace WindBot.Game.AI.Decks
             for (int handIndex1 = 0; handIndex1 < Bot.Hand.Count - 1; ++ handIndex1)
             {
                 ClientCard hand1 = Bot.Hand[handIndex1];
-                if (!hand1.IsMonster() || hand1.IsCode(Card.Id) || Card.IsCode(hand1.Id)) continue;
+                if (!hand1.IsMonster() || hand1.CurrentCode == Card.CurrentCode) continue;
                 for (int handIndex2 = handIndex1 + 1; handIndex2 < Bot.Hand.Count; ++ handIndex2)
                 {
                     ClientCard hand2 = Bot.Hand[handIndex2];
                     if (!hand2.IsMonster()) continue;
-                    if (hand2.IsCode(Card.Id) || Card.IsCode(hand2.Id) || hand2.IsCode(hand1.Id) || hand1.IsCode(hand2.Id)) continue;
+                    if (hand2.CurrentCode == Card.CurrentCode || hand2.CurrentCode == hand1.CurrentCode) continue;
                     bool checkFlag = Card.HasRace(CardRace.Dragon) || hand1.HasRace(CardRace.Dragon) || hand2.HasRace(CardRace.Dragon);
                     if (checkFlag)
                     {

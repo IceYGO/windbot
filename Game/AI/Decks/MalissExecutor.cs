@@ -3181,7 +3181,8 @@ namespace WindBot.Game.AI.Decks
                                                         int minCount,
                                                         int maxCount,
                                                         IEnumerable<int> avoidIds = null,
-                                                        bool requireMaliss = false)
+                                                        bool requireMaliss = false,
+                                                        bool requireDifferentNames = false)
         {
             var all = Bot.GetMonsters()
                          .Where(m => m != null && m.IsFaceup() && isEligible(m))
@@ -3230,6 +3231,7 @@ namespace WindBot.Game.AI.Decks
                     for (int i = 0; i < ordered.Count; i++)
                     {
                         var m = ordered[i];
+                        if (requireDifferentNames && chosen.Any(card => card.CurrentCode == m.CurrentCode)) continue;
                         var nextAvail = ordered.Where((x, idx) => idx != i).ToList();
                         int lv = LinkValOf(m);
 
@@ -3271,10 +3273,11 @@ namespace WindBot.Game.AI.Decks
 
             var mats = PickLinkMatsMinCount(
                 targetLink: 4,
-                isEligible: m => m.HasType(CardType.Monster),
+                isEligible: m => m.HasType(CardType.Monster) && !m.HasType(CardType.Token),
                 minCount: 2,
                 maxCount: 2,
-                avoidIds: new[] { CardId.TranscodeTalker, CardId.AlliedCodeTalkerIgnister, CardId.AccesscodeTalker }
+                avoidIds: new[] { CardId.TranscodeTalker, CardId.AlliedCodeTalkerIgnister, CardId.AccesscodeTalker },
+                requireDifferentNames: true
             );
             if (mats.Count == 0) return false;
             AI.SelectMaterials(mats);

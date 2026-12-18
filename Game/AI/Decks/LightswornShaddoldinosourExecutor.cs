@@ -1229,7 +1229,7 @@ namespace WindBot.Game.AI.Decks
         private bool SaryujaSummon()
         {
             var materials = Bot.GetFaceupMonsters().Where(c => c.Attack < 2000 && !c.HasType(CardType.Xyz | CardType.Link))
-                .GroupBy(c => c.Id).Select(g => g.First()).OrderBy(c => c.Attack).Take(4).ToList();
+                .GroupBy(c => c.CurrentCode).Select(g => g.First()).OrderBy(c => c.Attack).Take(4).ToList();
             if (materials.Count < 4 || Bot.Deck.Count <= 4 || DefaultCanDealMoreDamageSeparately(materials))
                 return false;
             AI.SelectMaterials(materials);

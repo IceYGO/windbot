@@ -688,7 +688,7 @@ namespace WindBot.Game.AI.Decks
             List<ClientCard> monsters = Bot.GetMonsters()
                 .Where(card => card.IsFaceup() && !card.IsCode(CardId.BorrelswordDragon))
                 .ToList();
-            bool hasDifferentNameMaterial = monsters.Any(card => card.Id != target.Id);
+            bool hasDifferentNameMaterial = monsters.Any(card => card.CurrentCode != target.CurrentCode);
             if (hasDifferentNameMaterial)
             {
                 bool canUsePhoenix = Bot.HasInExtra(CardId.KnightmarePhoenix) &&
@@ -719,12 +719,12 @@ namespace WindBot.Game.AI.Decks
             if (Bot.HasInExtra(CardId.KnightmareUnicorn) &&
                 Util.GetProblematicEnemyCard(0, true) != null)
             {
-                if (monsters.Any(card => card.Id != target.Id &&
+                if (monsters.Any(card => card.CurrentCode != target.CurrentCode &&
                     (card.HasType(CardType.Link) && card.LinkCount == 2 ||
                         target.HasType(CardType.Link) && target.LinkCount == 2)))
                     return true;
-                if (monsters.Where(card => card.Id != target.Id)
-                    .Select(card => card.Id).Distinct().Count() >= 2)
+                if (monsters.Where(card => card.CurrentCode != target.CurrentCode)
+                    .Select(card => card.CurrentCode).Distinct().Count() >= 2)
                     return true;
             }
 
@@ -1443,7 +1443,7 @@ namespace WindBot.Game.AI.Decks
                     .Where(card => card.IsFaceup() && !card.IsCode(CardId.BorrelswordDragon))
                     .OrderBy(GetLinkMaterialValue)
                     .ToList();
-                if (materials.Count != 2 || materials.Select(card => card.Id).Distinct().Count() != 2 ||
+                if (materials.Count != 2 || materials.Select(card => card.CurrentCode).Distinct().Count() != 2 ||
                     !Util.CanMakeLinkRating(materials, 2))
                     return false;
             }
@@ -1482,7 +1482,7 @@ namespace WindBot.Game.AI.Decks
             ClientCard halqifibrax = Bot.GetMonsters().FirstOrDefault(card =>
                 card.IsCode(CardId.CrystronHalqifibrax));
             bool canSummonUnicorn = halqifibrax != null &&
-                Bot.GetMonsters().Any(card => card != halqifibrax && card.IsTuner() && card.IsFaceup()) &&
+                Bot.GetMonsters().Any(card => card.IsTuner() && card.IsFaceup() && card.CurrentCode != halqifibrax.CurrentCode) &&
                 Bot.HasInExtra(CardId.KnightmareUnicorn);
             bool canSummonTopologic = Bot.HasInMonstersZone(CardId.KnightmareUnicorn) &&
                 Bot.HasInMonstersZone(CardId.GlowUpBulb) &&
@@ -1495,7 +1495,7 @@ namespace WindBot.Game.AI.Decks
             ClientCard halqifibrax = Bot.GetMonsters().FirstOrDefault(card =>
                 card.IsCode(CardId.CrystronHalqifibrax));
             ClientCard tuner = Bot.GetMonsters().FirstOrDefault(card =>
-                card != halqifibrax && card.IsTuner() && card.IsFaceup());
+                card.IsTuner() && card.IsFaceup() && card.CurrentCode != halqifibrax?.CurrentCode);
             if (halqifibrax != null && tuner != null)
             {
                 List<ClientCard> comboMaterials = new List<ClientCard> { halqifibrax, tuner };
@@ -1729,19 +1729,19 @@ namespace WindBot.Game.AI.Decks
             foreach (int id in ids)
             {
                 ClientCard card = cards.FirstOrDefault(candidate =>
-                    candidate.IsCode(id) && (!uniqueNames || !addedIds.Contains(candidate.Id)));
+                    candidate.IsCode(id) && (!uniqueNames || !addedIds.Contains(candidate.CurrentCode)));
                 if (card != null)
                 {
                     result.Add(card);
-                    addedIds.Add(card.Id);
+                    addedIds.Add(card.CurrentCode);
                 }
             }
             foreach (ClientCard card in cards)
             {
-                if (!result.Contains(card) && (!uniqueNames || !addedIds.Contains(card.Id)))
+                if (!result.Contains(card) && (!uniqueNames || !addedIds.Contains(card.CurrentCode)))
                 {
                     result.Add(card);
-                    addedIds.Add(card.Id);
+                    addedIds.Add(card.CurrentCode);
                 }
             }
             return result;
@@ -1769,7 +1769,7 @@ namespace WindBot.Game.AI.Decks
                 }
                 if (selected.Count < minCount || selected.Count > maxCount)
                     continue;
-                if (uniqueNames && selected.Select(card => card.Id).Distinct().Count() != selected.Count)
+                if (uniqueNames && selected.Select(card => card.CurrentCode).Distinct().Count() != selected.Count)
                     continue;
                 if (!Util.CanMakeLinkRating(selected, linkRating) ||
                     Util.GetBotAvailZonesFromExtraDeck(selected) == 0)

@@ -611,7 +611,7 @@ namespace WindBot.Game.AI.Decks
         {
             int lightswornNames = Bot.GetGraveyardMonsters()
                 .Where(IsLightsworn)
-                .Select(card => card.Alias > 0 ? card.Alias : card.Id)
+                .Select(card => card.CurrentCode)
                 .Where(id => id != 0)
                 .Distinct()
                 .Count();

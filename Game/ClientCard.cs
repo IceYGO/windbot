@@ -41,6 +41,8 @@ namespace WindBot.Game
         public int OpParam1 { get; set; }
         public int OpParam2 { get; set; }
 
+        public int CurrentCode => Alias != 0 ? Alias : Id;
+
         public List<ClientCard> EquipCards { get; set; }
         public ClientCard EquipTarget;
         public List<ClientCard> OwnTargets { get; set; }

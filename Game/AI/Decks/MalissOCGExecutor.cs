@@ -733,7 +733,7 @@ namespace WindBot.Game.AI.Decks
                                         && Count.CheckCard(CardId.Artifact_Lancea)
                                             && Bot.GetMonsters()
                                                 .Where(i => i.IsFaceup() && (!i.HasType(CardType.Link) || i.LinkCount < 2)).ToList()
-                                                .GroupBy(i => i.Id)
+                                                .GroupBy(i => i.CurrentCode)
                                                 .Select(i => i.First())
                                                 .Count() >= 2)
                             )
@@ -1233,7 +1233,7 @@ namespace WindBot.Game.AI.Decks
         private bool SP_Haggard_Lizardose()
         {
             List<ClientCard> cards = Bot.GetFaceupMonsters().Where(i => !i.HasType(CardType.Link) || i.LinkCount < 2)
-                .GroupBy(i => i.Id)
+                .GroupBy(i => i.CurrentCode)
                 .Select(i => i.First())
                 .ToList();
             List<ClientCard> selectedMaterials = Util.GetLinkMaterials(cards, 2, 2, 2).FirstOrDefault();

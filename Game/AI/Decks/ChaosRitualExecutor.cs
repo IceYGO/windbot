@@ -2175,6 +2175,7 @@ namespace WindBot.Game.AI.Decks
             ClientCard returnTarget = GetMindShuffleReturnTarget();
             bool allowUsedTargets = returnTarget != null &&
                 IsOpponentTargetedByCurrentChain(returnTarget);
+            // The script already excludes the name recorded before the cost returned the monster to the hand.
             List<int> summonOrder = GetMindShuffleSummonOrderForCurrentChain();
             List<ClientCard> ordered = new List<ClientCard>();
             foreach (int id in summonOrder)
@@ -2182,12 +2183,10 @@ namespace WindBot.Game.AI.Decks
                 ordered.AddRange(cards.Where(c => c != null &&
                     c.Location == CardLocation.Hand && c.IsCode(id) &&
                     (allowUsedTargets || !WasCardActivatedThisTurn(c)) &&
-                    (returnTarget == null || !c.IsCode(returnTarget.Id)) &&
                     !ordered.Contains(c)));
             }
             ordered.AddRange(cards.Where(c => c != null && c.Location == CardLocation.Hand &&
                 c.IsMonster() && (allowUsedTargets || !WasCardActivatedThisTurn(c)) &&
-                (returnTarget == null || !c.IsCode(returnTarget.Id)) &&
                 !ordered.Contains(c)));
 
             IList<ClientCard> selected = SelectCount(ordered, cards, min, max, 1);
@@ -2936,7 +2935,7 @@ namespace WindBot.Game.AI.Decks
                 !HasNonMagicianMindShuffleReturnCandidate())
                 return false;
 
-            return !summonTarget.IsCode(returnTarget.Id);
+            return summonTarget.CurrentCode != returnTarget.CurrentCode;
         }
 
         private bool HasMindShuffleBreakthroughReason()
@@ -2995,7 +2994,7 @@ namespace WindBot.Game.AI.Decks
             {
                 ClientCard target = Bot.Hand.FirstOrDefault(c => c != null && c.IsCode(id) &&
                     !WasCardActivatedThisTurn(c) &&
-                    (returnTarget == null || !c.IsCode(returnTarget.Id)));
+                    (returnTarget == null || c.CurrentCode != returnTarget.CurrentCode));
                 if (target != null)
                     return target;
             }
@@ -3006,7 +3005,7 @@ namespace WindBot.Game.AI.Decks
                 {
                     ClientCard target = Bot.Hand.FirstOrDefault(c => c != null &&
                         c.IsCode(id) && c.IsMonster() &&
-                        (returnTarget == null || !c.IsCode(returnTarget.Id)));
+                        (returnTarget == null || c.CurrentCode != returnTarget.CurrentCode));
                     if (target != null)
                         return target;
                 }
@@ -3094,7 +3093,7 @@ namespace WindBot.Game.AI.Decks
                     CardId.BlackLusterSoldierSoldierOfLightAndDarkness,
                     CardId.BlackChaos) &&
                 !WasCardActivatedThisTurn(c) &&
-                (returnTarget == null || !c.IsCode(returnTarget.Id)));
+                (returnTarget == null || c.CurrentCode != returnTarget.CurrentCode));
         }
 
         private bool IsOpponentTargetedByCurrentChain(ClientCard card)

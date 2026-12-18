@@ -216,7 +216,7 @@ namespace WindBot.Game.AI.Decks
                     foreach (int id in summonOrder)
                     {
                         ClientCard target = cards.FirstOrDefault(card =>
-                            card.IsCode(id) && selected.All(selectedCard => selectedCard.Id != card.Id));
+                            card.IsCode(id) && selected.All(selectedCard => selectedCard.CurrentCode != card.CurrentCode));
                         if (target != null)
                             selected.Add(target);
                         if (selected.Count >= max)
@@ -226,7 +226,7 @@ namespace WindBot.Game.AI.Decks
                     {
                         if (selected.Count >= max)
                             break;
-                        if (selected.All(selectedCard => selectedCard.Id != target.Id))
+                        if (selected.All(selectedCard => selectedCard.CurrentCode != target.CurrentCode))
                             selected.Add(target);
                     }
                     return Util.CheckSelectCount(selected, cards, min, max);

@@ -2487,7 +2487,7 @@ namespace WindBot.Game.AI.Decks
             if (included != null) extra_list.Add(included);
             List<ClientCard> cards = GetLinkMaterialCandidates();
             List<List<ClientCard>> materialLists = GetLinkMaterials(3, 2, cards, extra_list)
-                .Where(list => list.Select(card => card.Id).Distinct().Count() == list.Count)
+                .Where(list => list.Select(card => card.CurrentCode).Distinct().Count() == list.Count)
                 .ToList();
             if (materialLists.Count == 0) return empty_list;
 
@@ -2538,7 +2538,7 @@ namespace WindBot.Game.AI.Decks
             if (included != null) extra_list.Add(included);
             List<ClientCard> cards = GetLinkMaterialCandidates();
             List<List<ClientCard>> materialLists = GetLinkMaterials(2, 2, cards, extra_list)
-                .Where(list => list.Select(card => card.Id).Distinct().Count() == list.Count)
+                .Where(list => list.Select(card => card.CurrentCode).Distinct().Count() == list.Count)
                 .ToList();
             if (materialLists.Count == 0) return empty_list;
 
