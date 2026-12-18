@@ -523,7 +523,7 @@ namespace WindBot.Game.AI.Decks
             if (extra != null)
                 candidates = candidates.Union(extra.Where(card => card != null)).ToList();
 
-            return Util.GetLinkMaterials(candidates, LinkCount, MaterialCount, LinkCount)
+            return Util.GetLinkMaterials(candidates, LinkCount, MaterialCount, LinkCount, checkZone: extra == null || extra.Count == 0)
                 .Where(materials => extra == null || extra.All(card => card == null || materials.Contains(card)))
                 .ToList();
         }

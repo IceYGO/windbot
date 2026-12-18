@@ -2227,7 +2227,7 @@ namespace WindBot.Game.AI.Decks
             var mats = PickMaterialsForRedRansom();
             if (mats.Count != 2) return false;
 
-            if (Util.GetBotAvailZonesFromExtraDeck(mats) == 0) return false;
+            if (Util.GetBotAvailZonesFromExtraDeck(mats, CardType.Link) == 0) return false;
 
             AI.SelectMaterials(mats);
             madeIt3 = true;
@@ -2238,7 +2238,7 @@ namespace WindBot.Game.AI.Decks
             var mats = PickMaterialsForRedRansom();
             if (mats.Count != 2) return false;
 
-            if (Util.GetBotAvailZonesFromExtraDeck(mats) == 0) return false;
+            if (Util.GetBotAvailZonesFromExtraDeck(mats, CardType.Link) == 0) return false;
 
             AI.SelectMaterials(mats);
             return true;
@@ -3217,7 +3217,7 @@ namespace WindBot.Game.AI.Decks
                     if (chosen.Count >= minCount && sum == targetLink)
                     {
                         if (requireMaliss && !chosen.Any(IsMalissBody)) return false;
-                        if (Util.GetBotAvailZonesFromExtraDeck(chosen) == 0) return false;
+                        if (Util.GetBotAvailZonesFromExtraDeck(chosen, CardType.Link) == 0) return false;
                         return true;
                     }
 
@@ -3326,7 +3326,7 @@ namespace WindBot.Game.AI.Decks
                 mats[2] = maliss;
             }
 
-            if (Util.GetBotAvailZonesFromExtraDeck(mats) == 0) return false;
+            if (Util.GetBotAvailZonesFromExtraDeck(mats, CardType.Link) == 0) return false;
             AI.SelectMaterials(mats);
             return true;
         }

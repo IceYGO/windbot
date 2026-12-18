@@ -1321,7 +1321,7 @@ namespace WindBot.Game.AI.Decks
             if (halqifibrax != null && linkuriboh != null && bulb != null)
             {
                 List<ClientCard> comboMaterials = new List<ClientCard> { halqifibrax, linkuriboh, bulb };
-                if (Util.GetBotAvailZonesFromExtraDeck(comboMaterials) > 0)
+                if (Util.GetBotAvailZonesFromExtraDeck(comboMaterials, CardType.Link) > 0)
                 {
                     AI.SelectMaterials(comboMaterials);
                     return true;
@@ -1453,9 +1453,8 @@ namespace WindBot.Game.AI.Decks
             }
             if (materials == null)
                 return false;
-            int available = Util.GetBotAvailZonesFromExtraDeck(materials);
-            if (requireExtraMonsterZone && !Duel.IsNewRule2020 &&
-                (available & Zones.ExtraMonsterZones) == 0)
+            int available = Util.GetBotAvailZonesFromExtraDeck(materials, CardType.Link);
+            if (requireExtraMonsterZone && (available & Zones.ExtraMonsterZones) == 0)
                 return false;
             AI.SelectMaterials(materials);
             if (requireExtraMonsterZone)
@@ -1499,7 +1498,7 @@ namespace WindBot.Game.AI.Decks
             if (halqifibrax != null && tuner != null)
             {
                 List<ClientCard> comboMaterials = new List<ClientCard> { halqifibrax, tuner };
-                if (Util.GetBotAvailZonesFromExtraDeck(comboMaterials) != 0)
+                if (Util.GetBotAvailZonesFromExtraDeck(comboMaterials, CardType.Link) != 0)
                 {
                     AI.SelectMaterials(comboMaterials);
                     return true;
@@ -1526,7 +1525,7 @@ namespace WindBot.Game.AI.Decks
                 if (unicorn != null && bulb != null)
                 {
                     List<ClientCard> comboMaterials = new List<ClientCard> { unicorn, bulb };
-                    if (Util.GetBotAvailZonesFromExtraDeck(comboMaterials) != 0)
+                    if (Util.GetBotAvailZonesFromExtraDeck(comboMaterials, CardType.Link) != 0)
                     {
                         AI.SelectMaterials(comboMaterials);
                         return true;
@@ -1772,7 +1771,7 @@ namespace WindBot.Game.AI.Decks
                 if (uniqueNames && selected.Select(card => card.CurrentCode).Distinct().Count() != selected.Count)
                     continue;
                 if (!Util.CanMakeLinkRating(selected, linkRating) ||
-                    Util.GetBotAvailZonesFromExtraDeck(selected) == 0)
+                    Util.GetBotAvailZonesFromExtraDeck(selected, CardType.Link) == 0)
                     continue;
 
                 int score = selected.Sum(GetLinkMaterialValue);

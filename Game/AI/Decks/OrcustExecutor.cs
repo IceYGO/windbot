@@ -565,7 +565,7 @@ namespace WindBot.Game.AI.Decks
                 if (c != null)
                 {
                     selected.Add(c);
-                    if (selected.Count == 2 && Util.GetBotAvailZonesFromExtraDeck(selected) == 0)
+                    if (selected.Count == 2 && Util.GetBotAvailZonesFromExtraDeck(selected, CardType.Link) == 0)
                         selected.Remove(c);
                 }
             }
@@ -935,7 +935,7 @@ namespace WindBot.Game.AI.Decks
                 if (c != null)
                 {
                     selected.Add(c);
-                    if (selected.Count == 2 && Util.GetBotAvailZonesFromExtraDeck(selected) == 0)
+                    if (selected.Count == 2 && Util.GetBotAvailZonesFromExtraDeck(selected, CardType.Link) == 0)
                         selected.Remove(c);
                 }
             }
@@ -973,8 +973,7 @@ namespace WindBot.Game.AI.Decks
             mats.Sort(CardContainer.CompareCardAttack);
             mats.Reverse();
 
-            List<ClientCard> selected = Util.GetLinkMaterials(mats, 4, 3, 4)
-                .FirstOrDefault(materials => Util.GetBotAvailZonesFromExtraDeck(materials) > 0);
+            List<ClientCard> selected = Util.GetLinkMaterials(mats, 4, 3, 4).FirstOrDefault();
             if (selected != null)
             {
                 AI.SelectMaterials(selected);

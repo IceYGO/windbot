@@ -3511,12 +3511,11 @@ namespace WindBot.Game.AI.Decks
                 .ThenBy(card => card.Attack)
                 .ToList();
             List<List<ClientCard>> usableMaterialMultiList = Util.GetLinkMaterials(candidates, 4, 2, 4)
-                .Where(materials => (materials.Contains(anguish)
+                .Where(materials => materials.Contains(anguish)
                         || materials.Count(card => card.HasType(CardType.Link) && card.LinkCount == 2) >= 2
                         || (materials.Count(card => card.HasType(CardType.Link) && card.LinkCount == 2) == 1
                             && materials.Where(card => !card.HasType(CardType.Link) || card.LinkCount != 2)
                                 .All(card => expendableMaterials.Contains(card))))
-                    && Util.GetBotAvailZonesFromExtraDeck(materials) > 0)
                 .ToList();
 
             // check material list
@@ -3880,8 +3879,7 @@ namespace WindBot.Game.AI.Decks
                 .Where(card => card.HasType(CardType.Effect)
                     && (!card.HasType(CardType.Link) || card.LinkCount <= 2)).ToList();
             return Util.GetLinkMaterials(candidates, 2, 2, 2).FirstOrDefault(materials =>
-                (!needToUseEffect || materials.Any(card => card.HasType(CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link)))
-                && Util.GetBotAvailZonesFromExtraDeck(materials) > 0) ?? new List<ClientCard>();
+                !needToUseEffect || materials.Any(card => card.HasType(CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link))) ?? new List<ClientCard>();
         }
 
         public bool SPLittleKnightActivate()

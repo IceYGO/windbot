@@ -2073,7 +2073,7 @@ namespace WindBot.Game.AI
         protected IEnumerable<List<ClientCard>> DefaultKnightmareMaterials(int rating, Func<ClientCard, bool> materialFilter)
         {
             return Util.GetLinkMaterials(Bot.GetFaceupMonsters(), rating, 2, materialFilter: materialFilter)
-                .Where(g => g.Select(c => c.CurrentCode).Distinct().Count() == g.Count && Util.GetBotAvailZonesFromExtraDeck(g) != 0);
+                .Where(g => g.Select(c => c.CurrentCode).Distinct().Count() == g.Count);
         }
 
         protected bool DefaultKnightmareUnicornWithIP(ClientCard target, Func<ClientCard, bool> materialFilter)
@@ -2130,7 +2130,6 @@ namespace WindBot.Game.AI
 
             var materials = Util.GetLinkMaterials(Bot.GetFaceupMonsters(), 4, 3, 4,
                     c => c.HasType(CardType.Effect) && materialFilter(c))
-                .Where(g => Util.GetBotAvailZonesFromExtraDeck(g) != 0)
                 .OrderBy(g => g.Sum(c => c.Attack)).ThenBy(g => g.Count).FirstOrDefault();
             if (materials == null || DefaultCanDealMoreDamageSeparately(materials))
                 return false;

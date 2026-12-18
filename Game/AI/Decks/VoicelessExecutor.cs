@@ -312,8 +312,7 @@ namespace WindBot.Game.AI.Decks
                 .Where(card => card.HasType(CardType.Effect)
                     && (!card.HasType(CardType.Link) || card.LinkCount <= 2)).ToList();
             return Util.GetLinkMaterials(candidates, 2, 2, 2).FirstOrDefault(materials =>
-                (!needToUseEffect || materials.Any(card => card.HasType(CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link)))
-                && Util.GetBotAvailZonesFromExtraDeck(materials) > 0) ?? new List<ClientCard>();
+                !needToUseEffect || materials.Any(card => card.HasType(CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link))) ?? new List<ClientCard>();
         }
         public List<ClientCard> GetDangerousCardinEnemyGrave(bool onlyMonster = false)
         {

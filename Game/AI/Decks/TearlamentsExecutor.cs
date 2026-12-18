@@ -124,7 +124,6 @@ namespace WindBot.Game.AI.Decks
         ClientCard no_fusion_card = null;
         List<ClientCard> e_PredaplantDragostapelia_cards = new List<ClientCard>();
 
-        ClientCard link_card = null;
         List<int> no_link_ids = new List<int>() { CardId.TearlamentsRulkallos, CardId.BaronnedeFleur, CardId.MekkKnightCrusadiaAvramax, CardId.AbyssDweller, CardId.PredaplantDragostapelia, CardId.UnderworldGoddessoftheClosedWorld, CardId.FADawnDragster, CardId.TearlamentsKaleidoHeart };
 
         List<int> key_send_to_deck_ids = new List<int>()
@@ -753,94 +752,6 @@ namespace WindBot.Game.AI.Decks
             chainlist = false;
             base.OnChainEnd();
         }
-        private bool IsAvailableZone(int seq)
-        {
-            ClientCard card = Bot.MonsterZone[seq];
-            if (seq == 5 || seq == 6)
-            {
-                ClientCard card1 = Bot.MonsterZone[5];
-                ClientCard card2 = Bot.MonsterZone[6];
-                if (card1 != null && card1.Controller == 0 && no_link_ids.Contains(card1.Id)) return false;
-                if (card2 != null && card2.Controller == 0 && no_link_ids.Contains(card2.Id)) return false;
-            }
-            if (card == null) return true;
-            if (card.Controller != 0) return false;
-            if (card.IsFacedown()) return false;
-            if (card.IsDisabled()) return true;
-            if (card.Id == CardId.SprightElf && summon_SprightElf) return false;
-            if (no_link_ids.Contains(card.Id)) return false;
-            return true;
-        }
-        private bool IsAvailableLinkZone()
-        {
-            int zones = 0;
-            List<ClientCard> cards = Bot.GetMonstersInMainZone().Where(card => card != null && card.IsFaceup()).ToList();
-            foreach (var card in cards)
-            {
-                zones |= card.GetLinkedZones();
-            }
-            ClientCard e_card = Bot.MonsterZone[5];
-            if (e_card != null && e_card.IsFaceup() && e_card.HasType(CardType.Link))
-            {
-                if (e_card.Controller == 0)
-                {
-                    if (e_card.HasLinkMarker(CardLinkMarker.BottomLeft))
-                        zones |= 1 << 0;
-                    if (e_card.HasLinkMarker(CardLinkMarker.Bottom))
-                        zones |= 1 << 1;
-                    if (e_card.HasLinkMarker(CardLinkMarker.BottomRight))
-                        zones |= 1 << 2;
-                }
-                if (e_card.Controller == 1)
-                {
-                    if (e_card.HasLinkMarker(CardLinkMarker.TopLeft))
-                        zones |= 1 << 2;
-                    if (e_card.HasLinkMarker(CardLinkMarker.Top))
-                        zones |= 1 << 1;
-                    if (e_card.HasLinkMarker(CardLinkMarker.TopRight))
-                        zones |= 1 << 0;
-                }
-            }
-            e_card = Bot.MonsterZone[6];
-            if (e_card != null && e_card.IsFaceup() && e_card.HasType(CardType.Link))
-            {
-                if (e_card.Controller == 0)
-                {
-                    if (e_card.HasLinkMarker(CardLinkMarker.BottomLeft))
-                        zones |= 1 << 2;
-                    if (e_card.HasLinkMarker(CardLinkMarker.Bottom))
-                        zones |= 1 << 3;
-                    if (e_card.HasLinkMarker(CardLinkMarker.BottomRight))
-                        zones |= 1 << 4;
-                }
-                if (e_card.Controller == 1)
-                {
-                    if (e_card.HasLinkMarker(CardLinkMarker.TopLeft))
-                        zones |= 1 << 4;
-                    if (e_card.HasLinkMarker(CardLinkMarker.Top))
-                        zones |= 1 << 3;
-                    if (e_card.HasLinkMarker(CardLinkMarker.TopRight))
-                        zones |= 1 << 2;
-                }
-            }
-            zones &= 0x7f;
-            link_card = null;
-            if ((zones & Zones.z0) > 0 && IsAvailableZone(0)) return GetZoneLinkCards(0);
-            if ((zones & Zones.z1) > 0 && IsAvailableZone(1)) return GetZoneLinkCards(1);
-            if ((zones & Zones.z2) > 0 && IsAvailableZone(2)) return GetZoneLinkCards(2);
-            if ((zones & Zones.z3) > 0 && IsAvailableZone(3)) return GetZoneLinkCards(3);
-            if ((zones & Zones.z4) > 0 && IsAvailableZone(4)) return GetZoneLinkCards(4);
-            if (IsAvailableZone(5)) return GetZoneLinkCards(5);
-            if (IsAvailableZone(6)) return GetZoneLinkCards(6);
-            return false;
-        }
-        private bool GetZoneLinkCards(int index)
-        {
-            if (index >= Bot.MonsterZone.Count()) index = 0;
-            link_card = Bot.MonsterZone[index];
-            return true;
-        }
-
         private List<ClientCard> GetDefaultMaterial(IList<ClientCard> cards)
         {
             List<ClientCard> first_cards = new List<ClientCard>();
@@ -1730,12 +1641,16 @@ namespace WindBot.Game.AI.Decks
         private bool SprightElfSummon_2()
         {
             List<ClientCard> key_cards = Bot.GetMonsters().Where(card => card != null && card.Id == CardId.ElShaddollWinda && !card.IsDisabled() && card.IsFaceup()).ToList();
-            if (key_cards.Count <= 0 || key_cards.Count > 1 || !IsAvailableLinkZone()) return false;
-            List<ClientCard> cards = Bot.GetMonsters().Where(card => card != null && card.Level == 2 && card.Id != CardId.ElShaddollWinda && card.IsFaceup()).ToList();
-            if (cards.Count <= 0) return false;
-            cards.Sort(CardContainer.CompareCardAttack);
-            cards.Insert(0, key_cards[0]);
-            AI.SelectMaterials(cards);
+            if (key_cards.Count != 1) return false;
+            List<ClientCard> cards = Bot.GetFaceupMonsters().Where(card => !no_link_ids.Contains(card.Id)
+                && (card.Level == 2 || card.Rank == 2 || card.LinkCount == 2)
+                && !(card.IsCode(CardId.SprightElf) && summon_SprightElf)).OrderBy(card => card.Attack).ToList();
+            ClientCard winda = key_cards[0];
+            cards.Insert(0, winda);
+            List<ClientCard> materials = Util.GetLinkMaterials(cards, 2, 2, 2).FirstOrDefault(pair => pair.Contains(winda));
+            if (materials == null) return false;
+            AI.SelectMaterials(materials);
+            summon_SprightElf = true;
             SetSpSummon();
             return true;
         }
@@ -1753,43 +1668,30 @@ namespace WindBot.Game.AI.Decks
         {
             if ((Bot.GetMonsterCount() <= 2 && Bot.Hand.Count<=2 && !Bot.HasInHand(CardId.TearlamentsScheiren) && !activate_TearlamentsScheiren_1&& !Bot.HasInHand(CardId.TearlamentsMerrli) && !activate_TearlamentsMerrli_1 ) || AllActivated() ) return false;
             List<ClientCard> key_cards = Bot.GetMonsters().Where(card => card != null && card.Id == CardId.ElShaddollWinda && !card.IsDisabled() && card.IsFaceup()).ToList();
-            if (key_cards.Count <= 0 || key_cards.Count > 1 || !IsAvailableLinkZone()) return false;
-            List<ClientCard> cards = Bot.GetMonsters().Where(card => card != null && !card.HasType(CardType.Link) && !no_link_ids.Contains(card.Id) && card.IsFaceup()).ToList();
-            cards.Sort(CardContainer.CompareCardAttack);
-            cards.Insert(0, key_cards[0]);
-            AI.SelectMaterials(cards);
+            if (key_cards.Count != 1) return false;
+            List<ClientCard> cards = Bot.GetFaceupMonsters().Where(card => !card.HasType(CardType.Link) && !no_link_ids.Contains(card.Id))
+                .OrderBy(card => card.Attack).ToList();
+            ClientCard winda = key_cards[0];
+            cards.Insert(0, winda);
+            List<ClientCard> materials = Util.GetLinkMaterials(cards, 2, 2, 2).FirstOrDefault(pair => pair.Contains(winda));
+            if (materials == null) return false;
+            AI.SelectMaterials(materials);
             SetSpSummon();
             return true;
         }
         private bool SprightElfSummon()
         {
-            if (!IsAvailableLinkZone()) return false;
-            List<ClientCard> cards = GetZoneCards(CardLocation.MonsterZone, Bot).Where(card=>card != null && card.IsFaceup()).ToList();
-            cards.Sort(CardContainer.CompareCardAttack);
-            List<ClientCard> materials1 = new List<ClientCard>();
-            List<ClientCard> materials2 = new List<ClientCard>();
-            List<ClientCard> materials3 = new List<ClientCard>();
-            List<ClientCard> materials4 = new List<ClientCard>();
-            foreach (var card in cards)
-            {
-                if (card == null) continue;
-                if (card.Level == 2 && materials1.Count <= 0) materials1.Add(card);
-                else if(link_card != null && card == link_card) materials2.Insert(0, link_card);
-                else if (!card.IsDisabled() && no_link_ids.Contains(card.Id)) materials4.Add(card);
-                else
-                { 
-                    if(card.Level <= 2) materials2.Add(card);
-                    else materials3.Add(card);
-                }
-
-            }
-            if (materials1.Count <= 0 || materials2.Count + materials3.Count <= 0) return false;
-            materials3.Sort(CardContainer.CompareCardLevel);
-            materials3.Reverse();
-            materials1.AddRange(materials2);
-            materials1.AddRange(materials3);
+            List<ClientCard> cards = Bot.GetFaceupMonsters()
+                .Where(card => (card.IsDisabled() || !no_link_ids.Contains(card.Id))
+                    && !(card.IsCode(CardId.SprightElf) && summon_SprightElf))
+                .OrderBy(card => card.Level == 2 ? 0 : card.Level <= 2 ? 1 : 2)
+                .ThenByDescending(card => card.Level > 2 ? card.Level : 0)
+                .ThenBy(card => card.Attack).ToList();
+            List<ClientCard> materials = Util.GetLinkMaterials(cards, 2, 2, 2)
+                .FirstOrDefault(pair => pair.Any(card => card.Level == 2 || card.Rank == 2 || card.LinkCount == 2));
+            if (materials == null) return false;
             summon_SprightElf = true;
-            AI.SelectMaterials(materials1);
+            AI.SelectMaterials(materials);
             SetSpSummon();
             return true;
         }
@@ -1875,18 +1777,12 @@ namespace WindBot.Game.AI.Decks
         {
             if (Duel.Turn > 1 && Duel.Phase < DuelPhase.Main2) return false;
             if (!Bot.HasInMonstersZone(CardId.SprightElf) || Bot.GetMonsterCount() <= 2) return false;
-            if (Bot.ExtraDeck.Count(card => card != null && card.LinkCount > 2) <= 0 || !IsAvailableLinkZone()) return false;
-            List<ClientCard> cards = GetZoneCards(CardLocation.MonsterZone, Bot).Where(card => card != null && card.IsFaceup() && !card.HasType(CardType.Link)).ToList();
-            List<ClientCard> materials = new List<ClientCard>();
-            foreach (var card in cards)
-            {
-                if (card == null || (!card.IsDisabled() && no_link_ids.Contains(card.Id))
-                    || card.LinkCount >= 2) continue;
-                if (link_card != null && card == link_card) materials.Insert(0, link_card);
-                else materials.Add(card);
-            }
-            if (materials.Count <= 1) return false;
-            materials.Sort(CardContainer.CompareCardAttack);
+            if (!Bot.ExtraDeck.Any(card => card != null && card.LinkCount > 2)) return false;
+            List<ClientCard> cards = Bot.GetFaceupMonsters()
+                .Where(card => !card.HasType(CardType.Link) && (card.IsDisabled() || !no_link_ids.Contains(card.Id)))
+                .OrderBy(card => card.Attack).ToList();
+            List<ClientCard> materials = Util.GetLinkMaterials(cards, 2, 2, 2).FirstOrDefault();
+            if (materials == null) return false;
             AI.SelectMaterials(materials);
             SetSpSummon();
             return true;
@@ -1903,36 +1799,27 @@ namespace WindBot.Game.AI.Decks
 
         private bool MekkKnightCrusadiaAvramaxSummon()
         {
-            if (!IsAvailableLinkZone() || (Duel.Turn > 1 && Duel.Phase < DuelPhase.Main2)) return false;
-            if (Bot.HasInMonstersZone(CardId.SprightElf, false, false, true) && !summon_SprightElf
-                && Bot.HasInMonstersZone(CardId.IP, false, false, true))
+            if (Duel.Turn > 1 && Duel.Phase < DuelPhase.Main2) return false;
+            List<ClientCard> monsters = Bot.GetFaceupMonsters();
+            List<ClientCard> materials = null;
+            if (!summon_SprightElf)
             {
-                List<ClientCard> m1 = Bot.GetMonsters().Where(card => card != null && card.IsFaceup() && card.Id == CardId.SprightElf).ToList();
-                List<ClientCard> m2 = Bot.GetMonsters().Where(card => card != null && card.IsFaceup() && card.Id == CardId.IP).ToList();
-                if (m1.Count <= 0 || m2.Count <= 0) return false;
-                List<ClientCard> res = new List<ClientCard>() { m1[0] };
-                res.Add(m2[0]);
-                AI.SelectMaterials(res);
-                SetSpSummon();
-                return true;
+                List<ClientCard> cards = monsters.Where(card => card.IsCode(CardId.SprightElf, CardId.IP)).ToList();
+                materials = Util.GetLinkMaterials(cards, 4, 2, 2)
+                    .FirstOrDefault(pair => pair.Any(card => card.IsCode(CardId.SprightElf)) && pair.Any(card => card.IsCode(CardId.IP)));
             }
-            else
+            if (materials == null)
             {
-                List<ClientCard> cards = Bot.GetMonsters().Where(card => card != null && card.LinkCount != 2
-                                                                && card.IsFaceup() && (!no_link_ids.Contains(card.Id) || card.IsDisabled())
-                                                                && card.IsExtraCard() && card.Id != CardId.KnightmareUnicorn).ToList();
-                List<ClientCard> cards2 = Bot.GetMonsters().Where(card => card != null && card.IsFaceup() && card.Id == CardId.KnightmareUnicorn).ToList();
-                if (cards.Count <= 0 || cards2.Count <= 0) return false;
-                cards.Sort(CardContainer.CompareCardAttack);
-                cards2.AddRange(cards);
-                ClientCard unicorn = cards2.FirstOrDefault(card => card.Id == CardId.KnightmareUnicorn);
-                List<ClientCard> materials = Util.GetLinkMaterials(cards2, 4, 2, 4)
-                    .FirstOrDefault(list => list.Contains(unicorn));
-                if (materials == null) return false;
-                AI.SelectMaterials(materials);
-                SetSpSummon();
-                return true;
+                List<ClientCard> cards = monsters.Where(card => card.IsCode(CardId.KnightmareUnicorn) ||
+                    (card.LinkCount != 2 && card.IsExtraCard() && (!no_link_ids.Contains(card.Id) || card.IsDisabled())))
+                    .OrderByDescending(card => card.IsCode(CardId.KnightmareUnicorn)).ThenBy(card => card.Attack).ToList();
+                materials = Util.GetLinkMaterials(cards, 4, 2, 4)
+                    .FirstOrDefault(group => group.Any(card => card.IsCode(CardId.KnightmareUnicorn)));
             }
+            if (materials == null) return false;
+            AI.SelectMaterials(materials);
+            SetSpSummon();
+            return true;
         }
         private bool MekkKnightCrusadiaAvramaxEffect()
         {
@@ -1941,7 +1828,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool KnightmareUnicornSummon()
         {
-            if (!IsAvailableLinkZone() || !DefaultCanUseKnightmare(DefaultKnightmareUnicornTarget(filter: c => c != tgcard)))
+            if (!DefaultCanUseKnightmare(DefaultKnightmareUnicornTarget(filter: c => c != tgcard)))
                 return false;
             var materials = DefaultKnightmareMaterials(3, c => c.LinkCount < 3 && !no_link_ids.Contains(c.Id) &&
                 !c.IsCode(CardId.TearlamentsKitkallos) && !(c.IsCode(CardId.SprightElf) && summon_SprightElf))

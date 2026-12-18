@@ -538,8 +538,6 @@ namespace WindBot.Game.AI.Decks
                 .OrderBy(g => g.Sum(c => c.Attack));
             foreach (var group in groups)
             {
-                if (Util.GetBotAvailZonesFromExtraDeck(group) == 0)
-                    continue;
                 int place = 0;
                 if (akashic)
                 {
