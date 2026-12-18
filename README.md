@@ -108,7 +108,7 @@ netsh http add urlacl url=http://127.0.0.1:2399/ user=Everyone
 
 In order to maintain compatibility, the original `GET /` endpoint remains available, equivalent to `GET /runbot`. Set `ServerAddress` to `+` to listen on all network interfaces, which is the previous behavior.
 
-**Disk usage in server mode.** You can leave `Debug=True` enabled, but we recommend using it only for targeted sessions. Every bot records its own file and WindBot does not rotate or delete old logs. A busy server can fill the disk even with compression. Setting `DebugPrintToConsole=False` still writes files. Use `Debug=False` for unattended runs or monitor free space and arrange regular cleanup.
+**Disk usage in server mode.** You can leave `Debug=True` enabled, but we recommend using it only for targeted sessions. Every bot records its own file and WindBot does not rotate or delete recordings. A busy server can fill the disk even with compression. Setting `DebugPrintToConsole=False` still writes files. Use `Debug=False` for unattended runs or monitor free space and arrange regular cleanup.
 
 ## Known issues
 

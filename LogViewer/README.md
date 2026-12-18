@@ -17,10 +17,10 @@ DebugLogDirectory=Logs
 | Option | Default | Effect |
 |---|---|---|
 | `Debug` | `False` | Record every duel in this process. HTTP requests cannot override this setting with `debug`. |
-| `DebugPrintToConsole` | `True` | Print live duel summaries while debugging. Turning this off keeps the files, program errors and some older executor messages. |
+| `DebugPrintToConsole` | `True` | Print live duel summaries while debugging. Turning this off keeps the files, program errors and some executor messages. |
 | `DebugLogDirectory` | `Logs` | Accept an absolute path or resolve a relative path from the directory containing the executable. |
 
-On a busy server, limit recording to troubleshooting sessions. Files accumulate even with console summaries off. WindBot does not delete old logs automatically.
+On a busy server, limit recording to troubleshooting sessions. Files accumulate even with console summaries off. WindBot does not delete recordings automatically.
 
 A typical path is `Logs/20261217/20261217T042329Z-36f2506b2b054184adab5554d81baa50.jsonl.gz`. Both the date and time use UTC. If both bots record the duel, each file has its own duel ID, event numbers and perspective.
 
@@ -215,7 +215,7 @@ Group by top-level `requestId` and follow the events in order.
 
 For sorting and multi-zone requests, `callback` indicates an accepted callback result and `default` indicates no preference. A corrected or replaced zone mask uses `fallback`. The `INVALID_SELECTION` warning preserves the original `selected` mask and its `masked` intersection with available zones. Each invalid non-null sum selection generates a warning immediately with the original selection and callback name or preference ID. Read `decision.source` for the final source.
 
-Common `source` values include `executor`, `callback`, `preselected`, `default`, `default_attack` (direct attack), `default_phase` (phase change), `fallback`, `forced`, `forced_fallback`, `empty`, `no_matching_rule` and `no_executor_accepted`. A single mandatory candidate can bypass checks. Only explicit `reason` entries establish stated rationale. `deck_trace` records deck-specific steps or state.
+Common `source` values include `executor`, `callback`, `preselected`, `default`, `default_attack` (direct attack), `default_phase` (phase change), `fallback`, `forced`, `forced_fallback`, `empty`, `no_matching_rule` and `no_executor_accepted`. A single mandatory candidate can bypass checks. Only explicit `reason` entries establish stated rationale.
 
 `submitted` means the local send call returned. `failed` means it threw. Asynchronous delivery can still fail. Look for subsequent protocol events to confirm the outcome. Follow `relatedRequestId` and `basis` across requests. Timing and matching names alone cannot establish causality.
 

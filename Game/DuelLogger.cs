@@ -158,7 +158,7 @@ namespace WindBot.Game
 
         internal void Trace(string message)
         {
-            Event(message.StartsWith("STEP") || message.StartsWith("SelectCard") ? "deck_trace" : "reason", message);
+            Event("reason", message);
         }
 
         internal void Request(string kind, object data, string source = null)

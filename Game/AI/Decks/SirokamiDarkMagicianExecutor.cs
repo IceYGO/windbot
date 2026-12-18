@@ -577,7 +577,6 @@ namespace WindBot.Game.AI.Decks
                     ?? PickEnemyCard();
                 if (target == null)
                     return false;
-                AI.Game.Log?.Trace("Circle: banish " + target.Id);
                 AI.SelectCard(target);
                 return true;
             }
@@ -628,7 +627,6 @@ namespace WindBot.Game.AI.Decks
             bool soulOnField = Bot.SpellZone.Any(card => card != null && card.IsCode(CardId.EternalSoul));
             if (!soulOnField && !Bot.HasInHand(CardId.EternalSoul))
             {
-                AI.Game.Log?.Trace("Salvation: grab eternal soul");
                 LineDone(Act.Activate, CardId.MagiciansSalvation);
                 return UniqueFaceupSpell();
             }
@@ -664,7 +662,6 @@ namespace WindBot.Game.AI.Decks
                 .FirstOrDefault();
             if (target == null)
                 return false;
-            AI.Game.Log?.Trace("Sayo: negate " + target.Id + " atk=" + target.Attack);
             AI.SelectCard(target);
             return true;
         }
@@ -735,7 +732,6 @@ namespace WindBot.Game.AI.Decks
             if (target == null)
                 return false;
 
-            AI.Game.Log?.Trace("MST: destroy " + target.Id);
             AI.SelectCard(target);
             return true;
         }
@@ -770,7 +766,6 @@ namespace WindBot.Game.AI.Decks
                     searchId = CardId.DarkMagician;          // 剩下的情况拿黑魔术师
 
                 _illusionSearchId = searchId;
-                AI.Game.Log?.Trace("Illusion: pick=" + searchId);
                 return true;
             }
             return false;
@@ -822,12 +817,7 @@ namespace WindBot.Game.AI.Decks
             // 靠 师徒①抽卡 或 黑魔导阵②翻三拿一 把它拿到手。
             int[] soulOrder = SoulPlaceOrder;
 
-            // 放顶优先级：
-            //   墓地 2 张永魂 → 放永魂
-            //   墓地 2 张眼光 → 放眼光
-            //   否则           → 放幕帘
             int soulsInGrave = Bot.Graveyard.Count(card => card != null && card.IsCode(CardId.EternalSoul));
-            int eyesInGrave = Bot.Graveyard.Count(card => card != null && card.IsCode(CardId.EyeOfTimaeus));
 
             if (soulsInGrave >= 2
                 && !Bot.HasInHand(CardId.EternalSoul)
@@ -844,7 +834,6 @@ namespace WindBot.Game.AI.Decks
                 && !Bot.HasInMonstersZone(CardId.DarkMagicianTheDragonKnight)
                 && !Bot.HasInMonstersZone(CardId.TheDarkMagicians))
             {
-                AI.Game.Log?.Trace("SoulServant: place eye (eyes in grave=" + eyesInGrave + ")");
                 AI.SelectCard(CardId.EyeOfTimaeus);
                 return true;
             }
@@ -854,7 +843,6 @@ namespace WindBot.Game.AI.Decks
                 if (Bot.HasInHand(wanted) || Bot.HasInSpellZone(wanted) || Bot.HasInMonstersZone(wanted))
                     continue;
 
-                AI.Game.Log?.Trace("SoulServant: place " + wanted);
                 AI.SelectCard(wanted);
                 return true;
             }
@@ -899,10 +887,6 @@ namespace WindBot.Game.AI.Decks
                 if (setTargets.Count == 0)
                     setTargets.Add(CardId.DarkMagicalCircle);
                 QueueCardThenIds(spell, setTargets);
-                AI.Game.Log?.Trace("STEP servant | reveal=" + spell.Id
-                    + " | setTargets=[" + string.Join(",", setTargets) + "]"
-                    + " | hand=[" + Ids(Bot.Hand) + "]"
-                    + " | spellzone=[" + Ids(Bot.SpellZone) + "]");
                 LineDone(Act.Activate, CardId.ServantOfTheKing);
                 return true;
             }
@@ -960,7 +944,6 @@ namespace WindBot.Game.AI.Decks
             int wanted = LineSearchTarget();
             if (wanted != 0 && LineAllows(Act.Search, CardId.MagiciansRod))
             {
-                AI.Game.Log?.Trace("Line: rod searches " + wanted);
                 AI.SelectCard(wanted);
                 LineDone(Act.Search, CardId.MagiciansRod);
                 return true;
@@ -1006,10 +989,7 @@ namespace WindBot.Game.AI.Decks
             // R#5485 里我们翻永魂时场上其实只剩克劳利，③ 根本没炸掉什么，
             // 卡着不翻只是把自己的引擎关掉。永魂该翻就翻。
             if (Card.IsFacedown())
-            {
-                AI.Game.Log?.Trace("EternalSoul: flip up");
                 return true;
-            }
 
             ClientCard revive = PickEternalSoulTarget();
             bool canSummon = revive != null && Bot.GetMonstersInMainZone().Count < 5;
@@ -1099,7 +1079,6 @@ namespace WindBot.Game.AI.Decks
 
             PlaceMainZone();
             LineDone(Act.Activate, CardId.DarkMagicCurtain);
-            AI.Game.Log?.Trace("Curtain: armed");
             return true;
         }
 
@@ -1123,7 +1102,6 @@ namespace WindBot.Game.AI.Decks
 
             AI.SelectCard(fodder);
             PlaceMainZone();
-            AI.Game.Log?.Trace("STEP destroy");
             LineDone(Act.Transform, CardId.DarkMagicianOfDestruction);
             return true;
         }
@@ -1393,7 +1371,6 @@ namespace WindBot.Game.AI.Decks
             {
                 AI.SelectCard(mats[0]);
             }
-            AI.Game.Log?.Trace("Selene: materials=" + mats.Count + " value=" + value);
             return true;
         }
 
@@ -1435,10 +1412,7 @@ namespace WindBot.Game.AI.Decks
 
             // ③ 得能拉回点东西，否则纯亏
             if (Bot.GetGraveyardMonsters().Any(IsMagicCaster) || mustSaveEyeFusion)
-            {
-                AI.Game.Log?.Trace("STEP selene");
                 return AssignSeleneMaterials();
-            }
             return false;
         }
 
@@ -1493,7 +1467,6 @@ namespace WindBot.Game.AI.Decks
             }
 
             _accesscodeMats = new List<ClientCard> { selene, partner };
-            AI.Game.Log?.Trace("Accesscode: materials=Selene+" + partner.Id);
             return true;
         }
 
@@ -1512,8 +1485,6 @@ namespace WindBot.Game.AI.Decks
         private bool DarkMagicianOfDestructionEffect()
         {
             int target = DestructionSearchTarget();
-            AI.Game.Log?.Trace("Destroy: search " + target + " (curtain hand=" + Bot.HasInHand(CardId.DarkMagicCurtain)
-                + " grave=" + Bot.HasInGraveyard(CardId.DarkMagicCurtain) + ")");
             AI.SelectCard(target);
             return true;
         }
@@ -1554,7 +1525,6 @@ namespace WindBot.Game.AI.Decks
                 if (target == null)
                     return false;
 
-                AI.Game.Log?.Trace("MasterOfChaos: revive " + target.Id);
                 AI.SelectCard(target);
                 return true;
             }
@@ -1572,7 +1542,6 @@ namespace WindBot.Game.AI.Decks
             if (Enemy.GetMonsterCount() == 0)
                 return false;
 
-            AI.Game.Log?.Trace("MasterOfChaos: banish all, enemy monsters=" + Enemy.GetMonsterCount());
             AI.SelectCard(new List<ClientCard> { light, dark });
             return true;
         }
@@ -1619,7 +1588,6 @@ namespace WindBot.Game.AI.Decks
                 ClientCard card = Bot.GetGraveyardMonsters().FirstOrDefault(c => c.IsCode(id));
                 if (card != null)
                 {
-                    AI.Game.Log?.Trace("Selene revive " + id);
                     AI.SelectCard(card);
                     return true;
                 }
@@ -1675,7 +1643,6 @@ namespace WindBot.Game.AI.Decks
             if (Bot.LifePoints <= 2000)
                 return false;
 
-            AI.Game.Log?.Trace("PrimiteRoar: declare DarkMagician, empty=" + (Bot.GetMonsterCount() == 0));
             AI.SelectAnnounceID(CardId.DarkMagician);
             return true;
         }
@@ -1956,10 +1923,7 @@ namespace WindBot.Game.AI.Decks
                     .ToList();
                 _accesscodeMats = null;
                 if (forced.Count == 2)
-                {
-                    AI.Game.Log?.Trace("Accesscode: use forced materials");
                     return Util.CheckSelectCount(forced, cards, min, max);
-                }
             }
 
             List<ClientCard> ordered = new List<ClientCard>();
@@ -2037,10 +2001,6 @@ namespace WindBot.Game.AI.Decks
         /// <summary>按处理中的连锁和提示区分幕帘的特召、检索，以及幻想的检索、放回手牌；其他选择交给预选队列或默认逻辑。</summary>
         public override IList<ClientCard> OnSelectCard(IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
         {
-            AI.Game.Log?.Trace("SelectCard hint=" + hint + " min=" + min + " max=" + max
-                + " offered=" + string.Join(",", cards.Where(card => card != null)
-                    .Select(card => card.Id.ToString()).ToArray()));
-
             ChainInfo solvingChain = Duel.GetCurrentSolvingChainInfo();
             if (solvingChain == null || solvingChain.ActivatePlayer != 0 || min > 1 || max < 1 || cards.Count == 0)
                 return base.OnSelectCard(cards, min, max, hint, cancelable);
@@ -2054,7 +2014,6 @@ namespace WindBot.Game.AI.Decks
                     ClientCard picked = cards.FirstOrDefault(card => card.IsCode(CardId.DarkMagician))
                         ?? cards.FirstOrDefault(card => card.IsCode(CardId.DarkMagicianGirl))
                         ?? cards[0];
-                    AI.Game.Log?.Trace("Curtain: picked " + picked.Id);
                     return new List<ClientCard> { picked };
                 }
                 if (hint == HintMsg.AddToHand && cards.All(card => card.Controller == 0 && card.Location == CardLocation.Deck))
@@ -2072,10 +2031,7 @@ namespace WindBot.Game.AI.Decks
                 {
                     ClientCard pick = cards.FirstOrDefault(card => card.IsCode(_illusionSearchId));
                     if (pick != null)
-                    {
-                        AI.Game.Log?.Trace("Illusion: took " + _illusionSearchId);
                         return new List<ClientCard> { pick };
-                    }
                     AI.Game.Log?.Trace("Illusion: target not offered");
                     return null;
                 }
@@ -2096,10 +2052,7 @@ namespace WindBot.Game.AI.Decks
                         .ThenBy(card => card.Attack)
                         .FirstOrDefault();
                 if (spare != null)
-                {
-                    AI.Game.Log?.Trace("Illusion: return " + spare.Id);
                     return new List<ClientCard> { spare };
-                }
                 return null;
             }
 
@@ -2141,7 +2094,6 @@ namespace WindBot.Game.AI.Decks
             if (target.Attack < 2500)
                 return false;
 
-            AI.Game.Log?.Trace("Kaiju: tribute " + target.Id + " atk=" + target.Attack);
             AI.SelectCard(target);
             return true;
         }
@@ -2149,14 +2101,12 @@ namespace WindBot.Game.AI.Decks
         /// <summary>成金哥布林：开局先用，抽 1（对面回 1000），顺便制造「本回合发动过魔法」让毁灭能起跳。</summary>
         private bool UpstartGoblinEffect()
         {
-            AI.Game.Log?.Trace("SB: upstart tried");
             return !_upstartUsedThisTurn && Bot.Deck.Count > 0;
         }
 
         /// <summary>魔导书士 巴特尔：召唤成功时从卡组拿 1 张魔导书（优先奥义）。</summary>
         private bool SpellbookMagicianEffect()
         {
-            AI.Game.Log?.Trace("SB: bartel search");
             AI.SelectCard(CardId.SpellbookOfSecrets);
             return true;
         }
@@ -2164,7 +2114,6 @@ namespace WindBot.Game.AI.Decks
         /// <summary>奥义之魔导书：拿 1 张魔导书（优先冰火）。</summary>
         private bool SpellbookOfSecretsEffect()
         {
-            AI.Game.Log?.Trace("SB: secrets search");
             AI.SelectCard(new[] { CardId.SpellbookOfKnowledge, CardId.SpellbookOfSecrets });
             return true;
         }
@@ -2172,7 +2121,6 @@ namespace WindBot.Game.AI.Decks
         /// <summary>冰火之魔导书：优先送墓手中的其他魔导书或已完成检索的小怪，主二也可消耗永魂能回收的黑魔术师。</summary>
         private bool SpellbookOfKnowledgeEffect()
         {
-            AI.Game.Log?.Trace("SB: knowledge tried");
             ClientCard spellbook = Bot.Hand.FirstOrDefault(card => card.HasSetcode(0x106e)
                 && !card.IsCode(CardId.SpellbookOfKnowledge));
             if (spellbook != null)
@@ -2205,7 +2153,6 @@ namespace WindBot.Game.AI.Decks
                 fodder = Bot.GetMonsters().FirstOrDefault(card => card.IsOriginalCode(CardId.DarkMagician) && card.IsFaceup());
             if (fodder == null)
                 return false;
-            AI.Game.Log?.Trace("SB: knowledge tribute " + fodder.Id);
             AI.SelectCard(fodder);
             return true;
         }
@@ -2224,16 +2171,8 @@ namespace WindBot.Game.AI.Decks
                 return false;
             if (Bot.GetMonsters().Count(card => IsMagicCaster(card)) < 2)
                 return false;
-            AI.Game.Log?.Trace("STEP crowley");
             LineDone(Act.Link, CardId.Crowley);
             return true;
-        }
-
-        /// <summary>把卡列表压成 id 串，写日志用。</summary>
-        private static string Ids(IEnumerable<ClientCard> cards)
-        {
-            return string.Join(",", cards.Where(card => card != null)
-                .Select(card => card.Id.ToString()).ToArray());
         }
 
         public override void OnMove(ClientCard card, int previousControler, int previousLocation, int currentControler, int currentLocation)

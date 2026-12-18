@@ -421,16 +421,11 @@ def main():
     consumed = set()
     unused = {}
     materials = {}
-    changed = set()
-    state = None
     for n, e in events.items():
         data = e["data"]
         # A request can display a later selection even when that event is filtered out.
         if args.format != "trace":
-            if e["type"] == "snapshot":
-                state = data
-                changed.clear()
-            elif e["type"] == "request":
+            if e["type"] == "request":
                 materials.clear()
                 for entry in data["candidates"]:
                     raw, card = entry.get("raw", {}), entry.get("card") or {}
@@ -445,26 +440,6 @@ def main():
                     card["material"] = location
                     if card.get("cardRef"):
                         materials[card["cardRef"]] = location
-            elif e["type"] in ("swap", "shuffle"):
-                state = None
-            elif e["type"] == "move":
-                # Old summaries encoded the host zone numerically. A move can invalidate earlier slot identities.
-                for prefix in ("previous", "current"):
-                    loc = data.get(prefix + "Location", 0)
-                    player, slot = data.get(prefix + "Controler"), data.get(prefix + "Sequence")
-                    if not loc & 128:
-                        changed.add((player, loc, slot if loc in (4, 8) else None))
-                        continue
-                    token = f"{loc}#{slot}"
-                    if token not in e.get("summary", ""):
-                        continue
-                    zone = loc & 127
-                    stale = (player, zone, slot if zone in (4, 8) else None) in changed
-                    label = material_location(None if stale else state, player, loc, slot, data[prefix + "Position"])
-                    if prefix == "current":
-                        e["summary"] = e["summary"].rsplit(token, 1)[0] + label
-                    else:
-                        e["summary"] = e["summary"].replace(token, label, 1)
             resolve_cards(data, names, materials)
         if e["type"] == "preselection":
             if data["stage"] == "create" and data.get("selectionId") == n:
@@ -564,12 +539,12 @@ def main():
             text = f"{data['duelId']} {data['executor']} {', '.join(filter(None, data['players']))}"
         elif kind == "preselection" and (data["stage"] == "discard" or args.event or args.fallbacks or args.warnings or args.unused):
             text = f"unused {unused[n]}" if n in unused else compact(data)
-        elif kind in ("reason", "deck_trace", "shuffle") and not human:
+        elif kind in ("reason", "shuffle") and not human:
             text = compact(data)
         elif kind == "selection" and (data.get("filled") or data.get("truncated")):
             text = compact(data)
         elif not text and kind not in ("decision", "response", "selection", "preselection", "hint", "summon",
-                                       "reason", "deck_trace", "battle", "shuffle", "snapshot", "swap"):
+                                       "reason", "battle", "shuffle", "snapshot", "swap"):
             print(f"#{n} unknown event {kind}", file=sys.stderr)
             text = kind + " " + compact(data)
         if text:

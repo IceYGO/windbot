@@ -17,10 +17,10 @@ DebugLogDirectory=Logs
 | 选项 | 默认值 | 作用 |
 |---|---|---|
 | `Debug` | `False` | 开启后自动记录所有决斗。HTTP 请求中的 `debug` 参数被忽略 |
-| `DebugPrintToConsole` | `True` | 在开启 Debug 时控制实时决斗摘要。关闭后仍保留详细文件、程序错误及部分旧执行器输出 |
+| `DebugPrintToConsole` | `True` | 在开启 Debug 时控制实时决斗摘要。关闭后仍保留详细文件、程序错误及部分执行器输出 |
 | `DebugLogDirectory` | `Logs` | 可用绝对路径。相对路径从 WindBot 可执行文件所在目录解析 |
 
-服务器模式可以长期开启 Debug，但高频对局会持续占用磁盘，WindBot 不会自动清理旧文件。建议仅在排查期间开启。关闭控制台摘要仍会写入文件。
+服务器模式可以长期开启 Debug，但高频对局会持续占用磁盘，WindBot 不会自动清理日志文件。建议仅在排查期间开启。关闭控制台摘要仍会写入文件。
 
 文件名形如 `Logs/20261217/20261217T042329Z-36f2506b2b054184adab5554d81baa50.jsonl.gz`，日期和时间均为 UTC。双方都开启 Debug 时会分别生成文件，各自拥有独立的局号、事件编号和可见信息。
 
@@ -215,7 +215,7 @@ python LogViewer/logviewer.py bin/Debug/Logs --format jsonl --cdb cards.cdb
 
 排序和多区域选择中，`callback` 表示采用回调结果，`default` 表示回调未指定选择。区域掩码被修正或重新选择时来源为 `fallback`。`INVALID_SELECTION` 警告保留原始掩码 `selected` 和过滤结果 `masked`。数值素材选择每次返回非空引用且校验失败时均立即记录警告，包含原始选择和回调名称或预选编号。最终来源以 `decision.source` 为准。
 
-`source` 常见值包括 `executor`、`callback`、`preselected`、`default`、`default_attack`（默认直接攻击）、`default_phase`（默认切换阶段）、`fallback`、`forced`、`forced_fallback`、`empty`、`no_matching_rule`、`no_executor_accepted`。单个强制候选可直接响应，检查列表为空是正常情况。只有 `reason` 明确给出的内容能作为策略自述。`deck_trace` 记录牌组专用步骤或状态。
+`source` 常见值包括 `executor`、`callback`、`preselected`、`default`、`default_attack`（默认直接攻击）、`default_phase`（默认切换阶段）、`fallback`、`forced`、`forced_fallback`、`empty`、`no_matching_rule`、`no_executor_accepted`。单个强制候选可直接响应，检查列表为空是正常情况。只有 `reason` 明确给出的内容能作为策略自述。
 
 `submitted` 表示本地发送调用已返回，`failed` 表示调用抛出异常。异步传输仍可能失败。只有后续协议事件能确认实际结果。跨请求关联使用 `relatedRequestId` 和 `basis`，不要仅凭时间接近或卡名相同建立因果关系。
 
