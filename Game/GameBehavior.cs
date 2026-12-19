@@ -798,7 +798,7 @@ namespace WindBot.Game
             if (Log != null)
             {
                 string summary = _duel.Phase.ToString();
-                if (_duel.Phase == DuelPhase.Standby && Config.DebugPrintToConsole)
+                if (_duel.Phase == DuelPhase.Standby)
                 {
                     summary += " Hand[" + string.Join(", ", _duel.Fields[0].Hand.Select(c => Log.Label(c.Id))) + "]";
                     for (int p = 0; p < 2; p++)
@@ -1011,7 +1011,7 @@ namespace WindBot.Game
             _duel.Fields[attackcard.Controller].BattlingMonster = attackcard;
             _duel.Fields[1 - attackcard.Controller].BattlingMonster = defendcard;
             _duel.Fields[1 - attackcard.Controller].UnderAttack = true;
-            _ai.OnAttack();
+            _ai.OnAttack(attackcard, ld == 0);
 
             if (ld == 0 && ca != 0)
             {

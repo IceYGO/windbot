@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-cn.md)
 
-[logviewer.py](logviewer.py) turns one WindBot client's recording of a duel into a chronological review, a compact view for LLM analysis, or a stream of JSON events. It requires Python 3.7 or newer and uses only the standard library. You can review a file offline without WindBot or `cards.cdb`.
+[logviewer.py](logviewer.py) turns one WindBot client's recording of a duel into a chronological review, a compact view for LLM analysis, or a stream of JSON events. It requires Python 3.8 or newer and uses only the standard library. You can review a file offline without WindBot or `cards.cdb`.
 
 ## Quick start
 
@@ -121,8 +121,6 @@ When `selection.filled` contains cards, both summaries show `preselected → aut
 
 ## File format
 
-Older logs may use a format from an earlier stage of development. Treat them as reference material only.
-
 ### Container and common fields
 
 The viewer accepts UTF-8 `.jsonl` and gzip-compressed `.jsonl.gz`. The final `.gz` suffix selects decompression. Each physical line contains one JSON object with embedded newlines escaped. Field names are case-sensitive. A complete file starts with `duel_start` and ends with `duel_end`.
@@ -131,7 +129,7 @@ The viewer accepts UTF-8 `.jsonl` and gzip-compressed `.jsonl.gz`. The final `.g
 |---|---|
 | `seq` | Consecutive event number starting at 1, used for ordering and references. |
 | `type` | Event kind determining the shape of `data`. |
-| `data` | Usually an object. Diagnostics, strategy reasons and deck traces may be strings. |
+| `data` | Usually an object. Diagnostics and strategy reasons may be strings. |
 | `summary` | Optional display text with card references such as `{card:83764718}`. Prefer structured fields for analysis. |
 | `snapshotId` | A snapshot's own sequence number. Requests reference it through **`data.snapshotId`**. |
 | `requestId` | Sequence number of the active decision request. A preference can be used in a different request. |
@@ -235,4 +233,4 @@ Reviews go to stdout and diagnostics to stderr. Exit code 0 means normal process
 
 Review files before sharing them. Player names, your deck, hand, preferences and exception details can appear even in linked events or snapshots from a filtered export.
 
-See the [recorder](../Game/DuelLogger.cs), [protocol handler](../Game/GameBehavior.cs), [decision engine](../Game/GameAI.cs), [selector](../Game/AI/CardSelector.cs) and [design notes](../LOGGING.md).
+See the [recorder](../Game/DuelLogger.cs), [protocol handler](../Game/GameBehavior.cs), [decision engine](../Game/GameAI.cs), and [selector](../Game/AI/CardSelector.cs).

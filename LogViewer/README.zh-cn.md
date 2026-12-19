@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-[logviewer.py](logviewer.py) 将一场决斗中一个 WindBot 客户端的记录转换为人类阅读、LLM 复盘或程序分析用的文本。需要 Python 3.7 及以上版本，只使用标准库。阅读日志时无需启动 WindBot，也无需提供 `cards.cdb`。
+[logviewer.py](logviewer.py) 将一场决斗中一个 WindBot 客户端的记录转换为人类阅读、LLM 复盘或程序分析用的文本。需要 Python 3.8 及以上版本，只使用标准库。阅读日志时无需启动 WindBot，也无需提供 `cards.cdb`。
 
 ## 快速开始
 
@@ -121,8 +121,6 @@ python LogViewer/logviewer.py bin/Debug/Logs --format jsonl --cdb cards.cdb
 
 ## 文件格式
 
-旧日志可能采用开发中的格式，仅供参考。
-
 ### 封装和公共字段
 
 工具接受未压缩的 UTF-8 `.jsonl` 或 GZip 压缩的 `.jsonl.gz`，按最后一个扩展名 `.gz` 选择解压方式。每个物理行是一个独立 JSON 对象，字符串内的换行经过转义。字段名区分大小写。完整文件以 `duel_start` 开始，以 `duel_end` 结束。
@@ -131,7 +129,7 @@ python LogViewer/logviewer.py bin/Debug/Logs --format jsonl --cdb cards.cdb
 |---|---|
 | `seq` | 从 1 递增的局内事件序号，用于排序和引用 |
 | `type` | 事件种类，决定 `data` 的结构 |
-| `data` | 事件内容，通常为对象。部分诊断、策略理由和牌组追踪是字符串 |
+| `data` | 事件内容，通常为对象。部分诊断信息和策略理由是字符串 |
 | `summary` | 可选的显示文本，用 `{card:83764718}` 引用卡号。自动分析优先解析结构化字段 |
 | `snapshotId` | 完整快照事件自身的序号。请求通过 **`data.snapshotId`** 引用它 |
 | `requestId` | 当前决策请求的 `seq`。一项预选可能在另一个请求中使用 |
@@ -235,4 +233,4 @@ python LogViewer/logviewer.py bin/Debug/Logs --format jsonl --cdb cards.cdb
 
 日志含玩家名、己方实际牌组、手牌、选择偏好及可能的异常详情。分享前检查内容。即使只导出某个回合或事件，关联记录和快照也可能包含这些信息。
 
-实现入口见 [记录器](../Game/DuelLogger.cs)、[协议事件](../Game/GameBehavior.cs)、[AI 决策](../Game/GameAI.cs) 和 [选择器](../Game/AI/CardSelector.cs)。[设计方案](../LOGGING.md) 记录改造目标和取舍。
+实现入口见 [记录器](../Game/DuelLogger.cs)、[协议事件](../Game/GameBehavior.cs)、[AI 决策](../Game/GameAI.cs) 和 [选择器](../Game/AI/CardSelector.cs)。

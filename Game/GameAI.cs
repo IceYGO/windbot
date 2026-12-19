@@ -162,9 +162,11 @@ namespace WindBot.Game
         /// <summary>
         /// Called when an attack has been declared and its battling monsters have been recorded.
         /// </summary>
-        public void OnAttack()
+        public void OnAttack(ClientCard attacker, bool direct)
         {
-            ClearPendingAttack();
+            // Direct attacks skip target selection, so the declaration confirms the preselection.
+            bool used = direct && _pendingAttacker == attacker && _pendingAttackTarget == null;
+            ClearPendingAttack(used ? "use" : "clear");
             _attackersWithInvalidPreselectedTarget.Clear();
         }
 
