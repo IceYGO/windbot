@@ -20,6 +20,9 @@ namespace WindBot.Game.AI
             public const int MekkKnightCrusadiaAvramax = 21887175;
             public const int K9ZeroZeroLupus = 91025875;
             public const int EnhancedMetalmorph = 89812483;
+            public const int LoThePrayersOfTheVoicelessVoice = 25801745;
+            public const int BarrierOfTheVoicelessVoice = 98477480;
+            public const int MudragonOfTheSwamp = 54757758;
         }
 
         /// <summary>
@@ -81,6 +84,12 @@ namespace WindBot.Game.AI
                     return true;
                 if (card.Location == CardLocation.MonsterZone)
                 {
+                    if (card.IsFaceup() && card.HasAttribute(CardAttribute.Light) &&
+                        enemy.HasInSpellZone(CardId.BarrierOfTheVoicelessVoice, notDisabled: true, faceUp: true) &&
+                        enemy.MonsterZone.Any(ritual => ritual != null && ritual.IsFaceup() && ritual.HasType(CardType.Ritual) && ritual.HasAttribute(CardAttribute.Light) &&
+                            (enemy.HasInSpellZone(CardId.LoThePrayersOfTheVoicelessVoice, faceUp: true) ||
+                             enemy.MonsterZone.Any(lo => lo != null && lo != ritual && lo.IsFaceup() && lo.IsCode(CardId.LoThePrayersOfTheVoicelessVoice)))))
+                        return true;
                     if (card.IsFaceup() && (card.IsCode(CardId.BlueEyesWhiteDragon) ||
                         card.IsCode(CardId.BlueEyesAlternativeWhiteDragon) && !card.IsDisabled()) &&
                         enemy.HasInSpellZone(CardId.TrueLight, notDisabled: true, faceUp: true))
@@ -96,6 +105,10 @@ namespace WindBot.Game.AI
                     }
                 }
             }
+            if (card.Location == CardLocation.MonsterZone && card.IsFaceup() && card.Duel != null &&
+                card.Duel.Fields[1].MonsterZone.Any(c => c != null && c.IsCode(CardId.MudragonOfTheSwamp) &&
+                    c.IsFaceup() && !c.IsDisabled() && (c == card || (c.Attribute & card.Attribute) != 0)))
+                return true;
             if (card.Location == CardLocation.MonsterZone && card.HasXyzMaterial() && card.Duel != null &&
                 card.Duel.Fields.Any(field => field.HasInSpellZone(CardId.XyzVeil, true, true)))
                 return true;
