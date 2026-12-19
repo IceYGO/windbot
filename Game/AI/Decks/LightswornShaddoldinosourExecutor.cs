@@ -8,7 +8,7 @@ using WindBot.Game.AI;
 namespace WindBot.Game.AI.Decks
 {
     [Deck("LightswornShaddoldinosour", "AI_LightswornShaddoldinosour")]
-    public class LightswornShaddoldinosour : DefaultExecutor
+    public class LightswornShaddoldinosourExecutor : DefaultExecutor
     {
         public class CardId
         {
@@ -73,7 +73,7 @@ namespace WindBot.Game.AI.Decks
 
         
 
-        public LightswornShaddoldinosour(GameAI ai, Duel duel)
+        public LightswornShaddoldinosourExecutor(GameAI ai, Duel duel)
             : base(ai, duel)
         {
             //counter            

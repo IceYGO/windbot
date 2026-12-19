@@ -28,7 +28,7 @@ namespace WindBot.Game.AI.Decks
             public const int FoolishBurial = 81439173;
             public const int MonsterReborn = 83764718;
             public const int MysticalSpaceTyphoon = 5318639;
-            public const int BellowOfTheSilverDragon = 80600103;
+            public const int BellowOfTheSilverDragon = 87025064;
             public const int Mountain = 50913601;
             public const int DragonsRebirth = 20638610;
             public const int MirrorForce = 44095762;
