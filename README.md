@@ -30,6 +30,7 @@ Contributor guidance for creating and modifying deck AIs is available in `AGENTS
 - `Chat`: Set to `False` to disable bot chat.
 - `Debug`: Set to `True` to record detailed duel logs and print summaries. Defaults to `False`.
 - `DebugPrintToConsole`: Print live duel summaries when debugging. Defaults to `True`.
+- `DebugLogSave`: With `Debug=True`, keep every duel (`All`, default), duels with errors or unknown results (`Error`), those plus duels with warnings (`Warning`), or no files (`None`).
 - `DebugLogDirectory`: Set the recording directory. Relative paths start at the executable directory. Defaults to `Logs`.
 - `UsePreErrataEffects`: Set to `True` if the server uses pre-errata card effects.
 - `Config`: Selects the user configuration file. This option is only read from the command line.
@@ -80,7 +81,7 @@ Query parameter names are lowercase. Each request must supply `name`, `deck`, `h
 
 Optional parameters include `dialog`, `version`, `hand`, and `chat`. The legacy `debug` query parameter is ignored. `deckfile` is not supported.
 
-Set `Debug=True` on the process to save one compressed JSONL file per duel in `DebugLogDirectory` (default `Logs`, relative to the executable). Files include the bot's hand and deck. Set `DebugPrintToConsole=False` to suppress duel summaries during batch runs. Use `python LogViewer/logviewer.py FILE --format llm` to review a recording. See the [LogViewer usage and log format guide](LogViewer/README.md).
+Set `Debug=True` on the process to record duels. By default, each duel produces one compressed JSONL file in `DebugLogDirectory` (default `Logs`, relative to the executable). Files include the bot's hand and deck. Set `DebugPrintToConsole=False` to suppress duel summaries during batch runs. Use `python LogViewer/logviewer.py FILE --format llm` to review a recording. See the [LogViewer usage and log format guide](LogViewer/README.md).
 
 The bot launch API returns UTF-8 JSON with a boolean `success` and a human-readable `message`. For example, a successful request returns HTTP 200 with this body:
 
@@ -108,7 +109,7 @@ netsh http add urlacl url=http://127.0.0.1:2399/ user=Everyone
 
 In order to maintain compatibility, the original `GET /` endpoint remains available, equivalent to `GET /runbot`. Set `ServerAddress` to `+` to listen on all network interfaces, which is the previous behavior.
 
-**Disk usage in server mode.** You can leave `Debug=True` enabled, but we recommend using it only for targeted sessions. Every bot records its own file and WindBot does not rotate or delete recordings. A busy server can fill the disk even with compression. Setting `DebugPrintToConsole=False` still writes files. Use `Debug=False` for unattended runs or monitor free space and arrange regular cleanup.
+**Disk usage in server mode.** Use `DebugLogSave=Error` to keep only recordings with errors or unknown results. Each bot applies the policy independently. WindBot does not rotate saved files, so monitor free space and arrange regular cleanup. Use `Debug=False` to disable recording entirely.
 
 ## Known issues
 

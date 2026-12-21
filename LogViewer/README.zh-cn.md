@@ -11,16 +11,18 @@
 ```ini
 Debug=True
 DebugPrintToConsole=False
+DebugLogSave=All
 DebugLogDirectory=Logs
 ```
 
 | 选项 | 默认值 | 作用 |
 |---|---|---|
 | `Debug` | `False` | 开启后自动记录所有决斗。HTTP 请求中的 `debug` 参数被忽略 |
-| `DebugPrintToConsole` | `True` | 在开启 Debug 时控制实时决斗摘要。关闭后仍保留详细文件、程序错误及部分执行器输出 |
+| `DebugPrintToConsole` | `True` | 在开启 Debug 时控制实时决斗摘要，不影响文件保存策略 |
+| `DebugLogSave` | `All` | `All` 保存全部对局，`Error` 保存有错误或结果未知的对局，`Warning` 在此基础上也保存有警告的对局，`None` 不写文件 |
 | `DebugLogDirectory` | `Logs` | 可用绝对路径。相对路径从 WindBot 可执行文件所在目录解析 |
 
-服务器模式可以长期开启 Debug，但高频对局会持续占用磁盘，WindBot 不会自动清理日志文件。建议仅在排查期间开启。关闭控制台摘要仍会写入文件。
+服务器模式下建议用 `DebugLogSave=Error` 只保留 `complete=false` 的对局。正常败北不会触发保存。WindBot 不会自动清理已保存的日志。
 
 文件名形如 `Logs/20261217/20261217T042329Z-36f2506b2b054184adab5554d81baa50.jsonl.gz`，日期和时间均为 UTC。双方都开启 Debug 时会分别生成文件，各自拥有独立的局号、事件编号和可见信息。
 
@@ -227,7 +229,7 @@ python LogViewer/logviewer.py bin/Debug/Logs --format jsonl --cdb cards.cdb
 
 ## 完整性与分享
 
-记录器在对局中逐条压缩事件。压缩后的缓冲数据每达到 2 MiB 就写入一次临时文件。对局结束时写入剩余数据，成功关闭后再发布最终文件。强制终止进程可能丢失内存记录或留下不完整的 `.tmp`。工具一次读取整局，不跟踪实时追加。
+除 `None` 外，记录器在对局中逐条压缩事件。压缩后的缓冲数据每达到 2 MiB 就写入一次临时文件。对局结束时，符合保存策略的记录会写完剩余数据并发布最终文件，其余记录会丢弃并删除本局临时文件。强制终止进程可能丢失内存记录或留下不完整的 `.tmp`。工具一次读取整局，不跟踪实时追加。
 
 普通对局通常到结束时才写盘。在一次 LV4 对 LV5 随机卡组的 1,000 局测试中，双方共生成 2,000 份日志。单个机器人视角的压缩日志大小中位数约为 92 KiB，最大约为 565 KiB，均低于 2 MiB。特别长的对局仍可能触发分批写盘，日志文件大小可以超过 2 MiB。
 

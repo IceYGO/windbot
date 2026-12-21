@@ -5,6 +5,14 @@ using System.IO;
 
 namespace WindBot
 {
+    public enum DebugLogSaveMode
+    {
+        All,
+        Error,
+        Warning,
+        None
+    }
+
     public static class Config
     {
         public static class Defaults
@@ -49,6 +57,7 @@ namespace WindBot
 
         public static bool Debug { get; internal set; }
         public static bool DebugPrintToConsole { get; private set; }
+        public static DebugLogSaveMode DebugLogSave { get; private set; }
         public static string DebugLogDirectory { get; private set; }
         public static bool Chat { get; internal set; }
 
@@ -107,6 +116,11 @@ namespace WindBot
             Hand = fields.GetInt(nameof(Hand), Defaults.Hand);
             Debug = fields.GetBool(nameof(Debug), Defaults.Debug);
             DebugPrintToConsole = fields.GetBool(nameof(DebugPrintToConsole), true);
+            string save = fields.GetString(nameof(DebugLogSave), nameof(DebugLogSaveMode.All));
+            string mode = Array.Find(Enum.GetNames(typeof(DebugLogSaveMode)), name => string.Equals(name, save, StringComparison.OrdinalIgnoreCase));
+            if (mode == null)
+                throw new FormatException("Invalid DebugLogSave '" + save + "'. Expected All, Error, Warning or None.");
+            DebugLogSave = (DebugLogSaveMode)Enum.Parse(typeof(DebugLogSaveMode), mode);
             DebugLogDirectory = fields.GetString(nameof(DebugLogDirectory), "Logs");
             Chat = fields.GetBool(nameof(Chat), Defaults.Chat);
         }

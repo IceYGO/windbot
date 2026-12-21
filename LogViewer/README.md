@@ -11,16 +11,18 @@ Set these options when starting WindBot.
 ```ini
 Debug=True
 DebugPrintToConsole=False
+DebugLogSave=All
 DebugLogDirectory=Logs
 ```
 
 | Option | Default | Effect |
 |---|---|---|
 | `Debug` | `False` | Record every duel in this process. HTTP requests cannot override this setting with `debug`. |
-| `DebugPrintToConsole` | `True` | Print live duel summaries while debugging. Turning this off keeps the files, program errors and some executor messages. |
+| `DebugPrintToConsole` | `True` | Print live duel summaries independently of the file policy. |
+| `DebugLogSave` | `All` | `All` saves every duel. `Error` keeps duels with errors or unknown results. `Warning` also keeps duels with warnings. `None` writes no files. |
 | `DebugLogDirectory` | `Logs` | Accept an absolute path or resolve a relative path from the directory containing the executable. |
 
-On a busy server, limit recording to troubleshooting sessions. Files accumulate even with console summaries off. WindBot does not delete recordings automatically.
+On a busy server, use `DebugLogSave=Error` to keep only duels with `complete=false`. A normal loss alone does not trigger saving. WindBot does not delete saved recordings automatically.
 
 A typical path is `Logs/20261217/20261217T042329Z-36f2506b2b054184adab5554d81baa50.jsonl.gz`. Both the date and time use UTC. If both bots record the duel, each file has its own duel ID, event numbers and perspective.
 
@@ -227,7 +229,7 @@ Common `source` values include `executor`, `callback`, `preselected`, `default`,
 
 ## Integrity and sharing
 
-The recorder compresses events as they arrive. Each time the compressed buffer reaches 2 MiB, the recorder writes it to a temporary file. At the end of the duel it writes the remaining bytes and publishes the final file after closing successfully. Killing the process can lose buffered events or leave a partial `.tmp`. LogViewer loads one whole recording and does not follow live writes.
+Unless `DebugLogSave=None`, the recorder compresses events as they arrive and writes each 2 MiB of buffered data to a temporary file. At duel end it either writes the remaining bytes and publishes the file or discards the recording and deletes its temporary file. Killing the process can lose buffered events or leave a partial `.tmp`. LogViewer loads one whole recording and does not follow live writes.
 
 Most duels finish before the recorder writes anything to disk. In a benchmark of 1,000 duels between randomly selected LV4 and LV5 decks, the two bots produced 2,000 recordings. The median compressed size per bot was about 92 KiB and the largest was about 565 KiB, both well below 2 MiB. Particularly long duels can trigger multiple writes and produce files larger than 2 MiB.
 

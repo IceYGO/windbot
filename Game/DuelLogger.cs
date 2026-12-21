@@ -29,11 +29,13 @@ namespace WindBot.Game
         private readonly string id = Guid.NewGuid().ToString("N");
         private readonly DateTime start = DateTime.UtcNow;
         private readonly MemoryStream compressed = new MemoryStream();
-        private readonly GZipStream output;
+        private readonly Stream output;
+        private readonly DebugLogSaveMode saveMode = Config.DebugLogSave;
         private FileStream tempFile;
         private string path, previous;
         private int seq, nextCard, snapshot, lastResponse, lastRequest, errors;
         private bool closed;
+        private bool hasWarning;
         private bool awaitingPhase;
         internal int RequestId, Rule, ChainId;
         internal string Result, Source;
@@ -65,7 +67,7 @@ namespace WindBot.Game
             this.duel = duel;
             state = new DuelLogWriter(json, CardRef);
             json.RegisterConverters(new[] { this });
-            output = new GZipStream(compressed, CompressionLevel.Fastest, true);
+            output = saveMode == DebugLogSaveMode.None ? Stream.Null : new GZipStream(compressed, CompressionLevel.Fastest, true);
         }
 
         private int Remember(int cardId)
@@ -390,6 +392,7 @@ namespace WindBot.Game
         private void Write(string type, string data, string summary)
         {
             if (type == "error") errors++;
+            if (type == "warning") hasWarning = true;
             state.AppendNumber("{\"seq\":", ++seq);
             state.Append(",\"type\":\"");
             state.Append(type);
@@ -467,13 +470,25 @@ namespace WindBot.Game
                 AbortRequest();
             }
             Snapshot();
-            Event("duel_end", new { reason, result = Result ?? "Unknown", duel.Turn, errors, cardNames,
-                complete = Result != null && Result != "Unknown" && errors == 0 });
+            bool complete = Result != null && Result != "Unknown" && errors == 0;
+            Event("duel_end", new { reason, result = Result ?? "Unknown", duel.Turn, errors, cardNames, complete });
             if (closed) return;
             closed = true;
             try
             {
                 output.Dispose();
+                bool save = saveMode == DebugLogSaveMode.All
+                    || (saveMode == DebugLogSaveMode.Error && !complete)
+                    || (saveMode == DebugLogSaveMode.Warning && (!complete || hasWarning));
+                if (!save)
+                {
+                    if (tempFile != null)
+                    {
+                        tempFile.Dispose();
+                        File.Delete(path + ".tmp");
+                    }
+                    return;
+                }
                 WriteCompressedBuffer();
                 tempFile.Dispose();
                 File.Move(path + ".tmp", path);
