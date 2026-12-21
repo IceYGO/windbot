@@ -605,7 +605,7 @@ namespace WindBot.Game
                     return i;
                 }
             }
-            if (Log != null && Log.Checks.Count == 0) Log.Source = "no_matching_rule";
+            if (Log != null && !Log.HasChecks) Log.Source = "no_matching_rule";
             // Don't do anything.
             return -1;
         }
@@ -665,7 +665,7 @@ namespace WindBot.Game
                 if (ShouldExecute(exec, card, ExecutorType.Activate, desc, aiIndex: 0))
                     return true;
             }
-            if (Log != null && Log.Checks.Count == 0) Log.Source = "no_matching_rule";
+            if (Log != null && !Log.HasChecks) Log.Source = "no_matching_rule";
             return false;
         }
 
@@ -1764,7 +1764,7 @@ namespace WindBot.Game
             try
             {
                 bool result = exec.Func == null || exec.Func();
-                Log.Checks.Add(new { card, desc, aiIndex, rule, result, unconditional = exec.Func == null });
+                Log.Check(card, desc, aiIndex, rule, result, exec.Func == null);
                 if (result) Log.Source = "executor";
                 return result;
             }
@@ -1788,7 +1788,7 @@ namespace WindBot.Game
                     {
                         if (Log != null && exec.Type == type && (exec.CardId == -1 || card.IsOriginalCode(exec.CardId)))
                         {
-                            Log.Checks.Add(new { card, desc, aiIndex, rule = Log.Number(exec), blocked = limited ? "ACTIVATION_LIMIT" : "OnPreActivate" });
+                            Log.Check(card, desc, aiIndex, Log.Number(exec), blocked: limited ? "ACTIVATION_LIMIT" : "OnPreActivate");
                             if (limited) Log.Event("warning", new { code = "ACTIVATION_LIMIT", card }, "Activation limit");
                         }
                         return false;

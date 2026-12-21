@@ -1539,7 +1539,7 @@ namespace WindBot.Game
                 CardLocation loc = (CardLocation)packet.ReadByte();
                 int seq = packet.ReadByte();
                 int pos = packet.ReadByte();
-                Log?.Candidates.Add(new { group = "alreadySelected", index = i, id, player, loc, seq, pos, skipped = "not_exposed" });
+                Log?.AlreadySelected(new { group = "alreadySelected", index = i, id, player, loc, seq, pos, skipped = "not_exposed" });
                 ClientCard card;
                 if (((int)loc & (int)CardLocation.Overlay) != 0)
                     card = new ClientCard(id, CardLocation.Overlay, -1);
