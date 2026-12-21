@@ -755,12 +755,13 @@ def main():
                 text = compact(data)
             if n in unused:
                 text = f"{text} unused={unused[n]}" if args.event else f"unused {unused[n]}"
-        elif kind == "reason" and not human:
-            text = compact(data)
+        elif kind in ("executor_trace", "reason"):
+            if not human:
+                text = compact(data)
         elif kind == "selection" and (args.event or data.get("filled") or data.get("truncated")):
             text = compact(data)
         elif not text and kind not in ("decision", "response", "selection", "preselection", "hint", "summon",
-                                       "reason", "battle", "snapshot", "swap"):
+                                       "battle", "snapshot", "swap"):
             print(f"#{n} unknown event {kind}", file=sys.stderr)
             text = kind + " " + compact(data)
         if not text:

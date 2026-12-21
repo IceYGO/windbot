@@ -231,7 +231,7 @@ namespace WindBot.Game
 
         internal void Trace(string message)
         {
-            Event("reason", message);
+            Event("executor_trace", message);
         }
 
         internal void Request(string kind, object data, string source = null)

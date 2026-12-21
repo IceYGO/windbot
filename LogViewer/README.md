@@ -121,7 +121,7 @@ Use `--summary` with `--turn`, `--decks` or `--cdb`. Event ranges and category f
 Both summaries open with the duel rule, the side going first, and the main, extra and side deck sizes. For example, `rule=5 first=BOT main=40 extra=15 side=0` shows that the bot went first. Shuffle events identify the action and zone, as in `BOT shuffles Hand`. LP changes show the previous and final values, as in `OPP Damage 1850 LP 5500→3650`.
 
 - `[C2 activating]` marks the construction of chain link 2, including costs and targeting. `[C2 solving]` marks its resolution. `[after C2]` marks a response prompt with two links already on the chain. The next link may never be created.
-- In the LLM view, `pass (no_executor_accepted rejected #52 EyeOfTimaeusEffect …)` means rule 52 returned false. With multiple candidates, `rejected[aiIndex=1]` identifies the second entry in the AI list. Blocked and unevaluated checks do not count as rejections. Look at `reason`, the snapshot or the source code to understand why. The `--passes` filter also shows these details.
+- In the LLM view, `pass (no_executor_accepted rejected #52 EyeOfTimaeusEffect …)` means rule 52 returned false. With multiple candidates, `rejected[aiIndex=1]` identifies the second entry in the AI list. Blocked and unevaluated checks do not count as rejections. Look at `executor_trace`, the snapshot or the source code to understand why. The `--passes` filter also shows these details.
 - In detailed requests, `hint=AddToHand(506)` identifies a selection to add to the hand. `SelectPlace` looks up its hint as a card ID, as in `hint=5318639 (旋风)`. A mask of `pos=5(FaceUpAttack|FaceUpDefence)` offers either face-up position. The chosen position follows the arrow. Unknown values remain numeric.
 - `PRESELECT_MISS` and `AUTO_FILL` follow `selectionId` back to the preference. For example, `request=#694 origin=#656 rule=#50 EternalSoulEffect … expected=毁灭之黑魔术师@GY2` means rule 50 created the preference during request 656 and request 694 consumed it. `expected` shows the original cards, IDs or zone. `filled` shows the cards added automatically. Missing origins or rules are omitted.
 - `SelectPlace` and `SelectDisfield` decode both available and chosen zones. For example, `1024(BOT:S2)` is the bot's spell/trap slot 2. `Field` identifies the field zone and `P0` and `P1` identify separate pendulum zones. `SelectChain` expands the combined timing mask, for example `timing=2129920(ChainEnd|ToHand)`, and keeps the raw `hint1` and `hint2`. Unknown bits appear in hexadecimal. `PlayerHint DescAdd` and `DescRemove` identify the affected player and retain the description number.
@@ -160,7 +160,7 @@ The viewer accepts UTF-8 `.jsonl` and gzip-compressed `.jsonl.gz`. The final `.g
 |---|---|
 | `seq` | Consecutive event number starting at 1, used for ordering and references. |
 | `type` | Event kind determining the shape of `data`. |
-| `data` | Usually an object. Diagnostics and strategy reasons may be strings. |
+| `data` | Usually an object. Diagnostics and executor traces may be strings. |
 | `summary` | Optional display text with card references such as `{card:83764718}`. Prefer structured fields for analysis. |
 | `snapshotId` | A snapshot's own sequence number. Requests reference it through **`data.snapshotId`**. |
 | `requestId` | Sequence number of the active decision request. A preference can be used in a different request. |
@@ -244,7 +244,9 @@ Group by top-level `requestId` and follow the events in order.
 
 For sorting and multi-zone requests, `callback` indicates an accepted callback result and `default` indicates no preference. A corrected or replaced zone mask uses `fallback`. The `INVALID_SELECTION` warning preserves the original `selected` mask and its `masked` intersection with available zones. Each invalid non-null sum selection generates a warning immediately with the original selection and callback name or preference ID. Read `decision.source` for the final source.
 
-Common `source` values include `executor`, `callback`, `preselected`, `default`, `default_attack` (direct attack), `default_phase` (phase change), `fallback`, `forced`, `forced_fallback`, `empty`, `no_matching_rule` and `no_executor_accepted`. A single mandatory candidate can bypass checks. Only explicit `reason` entries establish stated rationale.
+Common `source` values include `executor`, `callback`, `preselected`, `default`, `default_attack` (direct attack), `default_phase` (phase change), `fallback`, `forced`, `forced_fallback`, `empty`, `no_matching_rule` and `no_executor_accepted`. A single mandatory candidate can bypass checks.
+
+`executor_trace` contains debug messages written by an executor through `DuelLogger.Trace()`. The LLM view shows these messages and the human view hides them. A message may explain a decision, describe strategy state or report an intermediate result. Treat only an explicit explanation as evidence of why a rule accepted or rejected an action.
 
 `submitted` means the local send call returned. `failed` means it threw. Asynchronous delivery can still fail. Look for subsequent protocol events to confirm the outcome. Follow `relatedRequestId` and `basis` across requests. Timing and matching names alone cannot establish causality.
 

@@ -121,7 +121,7 @@ python LogViewer/logviewer.py bin/Debug/Logs --format jsonl --cdb cards.cdb
 两种摘要的首行都显示决斗规则、先手方及主牌组、额外牌组和副牌组的张数。例如 `rule=5 first=BOT main=40 extra=15 side=0` 表示机器人先手。洗牌行会标明动作和区域，如 `BOT shuffles Hand`。生命值按变化前后的顺序显示，如 `OPP Damage 1850 LP 5500→3650`。
 
 - `[C2 activating]` 表示正在建立连锁第 2 环，例如支付代价或选取对象。`[C2 solving]` 表示正在处理第 2 环。`[after C2]` 表示已有两环时收到的响应询问，此时尚未确定是否会建立下一环。
-- LLM 视图中，`pass (no_executor_accepted rejected #52 EyeOfTimaeusEffect …)` 表示规则 52 的条件返回了 false。多个候选时，`rejected[aiIndex=1]` 指向 AI 列表中的第 2 项。框架拦截和未执行的检查不算拒绝。具体原因需结合 `reason`、快照或源码判断。`--passes` 也会显示这些详情。
+- LLM 视图中，`pass (no_executor_accepted rejected #52 EyeOfTimaeusEffect …)` 表示规则 52 的条件返回了 false。多个候选时，`rejected[aiIndex=1]` 指向 AI 列表中的第 2 项。框架拦截和未执行的检查不算拒绝。具体原因需结合 `executor_trace`、快照或源码判断。`--passes` 也会显示这些详情。
 - 请求详情中，`hint=AddToHand(506)` 表示加入手牌。`SelectPlace` 的提示按卡号查名，如 `hint=5318639 (旋风)`。`pos=5(FaceUpAttack|FaceUpDefence)` 表示可以选择表侧攻击或表侧守备，箭头后显示实际选择。无法解码时保留数值。
 - `PRESELECT_MISS` 和 `AUTO_FILL` 会沿 `selectionId` 回查预选。例如 `request=#694 origin=#656 rule=#50 EternalSoulEffect … expected=毁灭之黑魔术师@GY2` 表示规则 50 在请求 656 中创建了该偏好，请求 694 消费了它。`expected` 显示创建时的卡片、卡号列表或区域，`filled` 显示实际补选。缺少创建记录或规则时省略对应字段。
 - `SelectPlace` 和 `SelectDisfield` 会解码可选及选中区域。例如 `1024(BOT:S2)` 是己方索引 2 的魔法与陷阱区。`Field` 表示场地区，`P0`、`P1` 表示独立灵摆区。`SelectChain` 只展开合并后的时点，如 `timing=2129920(ChainEnd|ToHand)`，保留原始 `hint1` 和 `hint2`。未知位以十六进制显示。`PlayerHint DescAdd` 和 `DescRemove` 标明哪一方增加或移除了效果提示，保留描述编号。
@@ -160,7 +160,7 @@ python LogViewer/logviewer.py bin/Debug/Logs --format jsonl --cdb cards.cdb
 |---|---|
 | `seq` | 从 1 递增的局内事件序号，用于排序和引用 |
 | `type` | 事件种类，决定 `data` 的结构 |
-| `data` | 事件内容，通常为对象。部分诊断信息和策略理由是字符串 |
+| `data` | 事件内容，通常为对象。部分诊断信息和执行器调试信息是字符串 |
 | `summary` | 可选的显示文本，用 `{card:83764718}` 引用卡号。自动分析优先解析结构化字段 |
 | `snapshotId` | 完整快照事件自身的序号。请求通过 **`data.snapshotId`** 引用它 |
 | `requestId` | 当前决策请求的 `seq`。一项预选可能在另一个请求中使用 |
@@ -244,7 +244,9 @@ python LogViewer/logviewer.py bin/Debug/Logs --format jsonl --cdb cards.cdb
 
 排序和多区域选择中，`callback` 表示采用回调结果，`default` 表示回调未指定选择。区域掩码被修正或重新选择时来源为 `fallback`。`INVALID_SELECTION` 警告保留原始掩码 `selected` 和过滤结果 `masked`。数值素材选择每次返回非空引用且校验失败时均立即记录警告，包含原始选择和回调名称或预选编号。最终来源以 `decision.source` 为准。
 
-`source` 常见值包括 `executor`、`callback`、`preselected`、`default`、`default_attack`（默认直接攻击）、`default_phase`（默认切换阶段）、`fallback`、`forced`、`forced_fallback`、`empty`、`no_matching_rule`、`no_executor_accepted`。单个强制候选可直接响应，检查列表为空是正常情况。只有 `reason` 明确给出的内容能作为策略自述。
+`source` 常见值包括 `executor`、`callback`、`preselected`、`default`、`default_attack`（默认直接攻击）、`default_phase`（默认切换阶段）、`fallback`、`forced`、`forced_fallback`、`empty`、`no_matching_rule`、`no_executor_accepted`。单个强制候选可直接响应，检查列表为空是正常情况。
+
+`executor_trace` 是执行器调用 `DuelLogger.Trace()` 主动记录的调试信息。LLM 视图显示这些消息，默认人类视图将其隐藏。消息可以包含决策理由、策略状态或中间计算结果。判断某条规则为何接受或拒绝操作时，应区分明确说明的理由和仅供参考的状态。
 
 `submitted` 表示本地发送调用已返回，`failed` 表示调用抛出异常。异步传输仍可能失败。只有后续协议事件能确认实际结果。跨请求关联使用 `relatedRequestId` 和 `basis`，不要仅凭时间接近或卡名相同建立因果关系。
 
