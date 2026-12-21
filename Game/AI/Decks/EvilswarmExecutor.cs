@@ -212,11 +212,6 @@ namespace WindBot.Game.AI.Decks
                 (!Card.IsCode(CardId.Fragrance) || !Bot.HasInSpellZone(CardId.Fragrance)) && DefaultSpellSet());
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override CardPosition OnSelectPosition(int cardId, IList<CardPosition> positions)
         {
             if (cardId == CardId.Nightmare && positions.Contains(CardPosition.FaceUpDefence) && !AI.HaveSelectedPosition())

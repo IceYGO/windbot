@@ -124,6 +124,11 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpellSet, SpellSet);
         }
 
+        public override bool OnSelectHand()
+        {
+            return Program.Rand.Next(2) > 0;
+        }
+
         public override void OnNewTurn()
         {
             // reset

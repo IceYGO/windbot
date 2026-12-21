@@ -557,14 +557,6 @@ namespace WindBot.Game.AI.Decks
             return result;
         }
 
-        /// <summary>
-        /// go first
-        /// </summary>
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override int OnSelectPlace(int cardId, int player, CardLocation location, int available)
         {
             // Geomathmech Final Sigma always place on extra monster zone

@@ -219,11 +219,6 @@ namespace WindBot.Game.AI.Decks
         private readonly HashSet<ClientCard> _susanooSummonPending = new HashSet<ClientCard>();
         private readonly HashSet<ClientCard> _susanooSummonedInChain = new HashSet<ClientCard>();
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override void OnNewTurn()
         {
             _usedEffects.Clear();

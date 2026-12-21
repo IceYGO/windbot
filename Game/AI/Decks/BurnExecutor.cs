@@ -77,11 +77,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.ChainEnergy);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         private bool SwordsOfRevealingLight()
         {
             int count = Bot.SpellZone.GetCardCount(CardId.SwordsOfRevealingLight);

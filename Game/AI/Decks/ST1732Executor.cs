@@ -78,11 +78,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpellSet, SetBackrow);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         private bool SetBackrow()
         {
             if (!DefaultSpellSet())

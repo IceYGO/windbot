@@ -62,6 +62,11 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.SakuretsuArmor, DefaultTrap);
         }
 
+        public override bool OnSelectHand()
+        {
+            return false;
+        }
+
         private int _lastDoubleSummon;
 
         private bool DestroySetOrDefenseMonster()

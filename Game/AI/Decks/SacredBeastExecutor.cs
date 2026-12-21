@@ -203,7 +203,6 @@ namespace WindBot.Game.AI.Decks
 
             base.OnChainEnd();
         }
-        public override bool OnSelectHand() { return true; /* Go first by default.*/}
         public override bool OnSelectYesNo(int desc)
         {
             if (desc == Util.GetStringId(CardId.AmeNoMurakumoNoMitsurugi, 3))

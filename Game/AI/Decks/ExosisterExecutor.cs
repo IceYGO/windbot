@@ -664,14 +664,6 @@ namespace WindBot.Game.AI.Decks
         }
 
         /// <summary>
-        /// go first
-        /// </summary>
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
-        /// <summary>
         /// check whether enemy activate important card
         /// </summary>
         public override void OnChaining(int player, ClientCard card)

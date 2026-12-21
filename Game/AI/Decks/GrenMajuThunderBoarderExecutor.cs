@@ -704,9 +704,5 @@ namespace WindBot.Game.AI.Decks
             }
             return null;
         }
-        public override bool OnSelectHand()
-        {
-            return true;
-        }        
     }
 }

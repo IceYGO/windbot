@@ -168,11 +168,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Repos, () => Card.IsCode(CardId.Gachi) ? Card.IsAttack() : DefaultMonsterRepos());
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override bool OnPreActivate(ClientCard card)
         {
             // 睡梦貘无效的是守备怪兽发动的效果，维纳斯本身没有 Disabled 标记，仍会反复支付生命值。
