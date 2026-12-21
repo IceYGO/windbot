@@ -67,7 +67,7 @@ namespace WindBot.Game.AI
             _location = location;
         }
 
-        public IList<ClientCard> Select(IList<ClientCard> cards, int min, int max)
+        public IList<ClientCard> Select(IList<ClientCard> cards, int min, int max, int hint)
         {
             IList<ClientCard> result = new List<ClientCard>();
 
@@ -107,7 +107,7 @@ namespace WindBot.Game.AI
                 Log?.Event("warning", new { code = "PRESELECT_MISS", selectionId = SelectionId }, "Preselection missed");
             if (result.Count < min)
             {
-                foreach (ClientCard card in cards)
+                foreach (ClientCard card in GameAI.OrderFallbackCards(cards, hint))
                 {
                     if (!result.Contains(card))
                         result.Add(card);

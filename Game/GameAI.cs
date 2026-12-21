@@ -497,22 +497,47 @@ namespace WindBot.Game
             if (selector != null)
             {
                 if (Log != null) Log.Source = "preselected";
-                return selector.Select(cards, min, max);
+                return selector.Select(cards, min, max, hint);
             }
             if (Log != null) Log.Source = "default";
-
-            // Always select the first available cards and choose the minimum.
-            IList<ClientCard> selected = new List<ClientCard>();
-            if (cards.Count >= min)
-            {
-                for (int i = 0; i < min; ++i)
-                    selected.Add(cards[i]);
-            }
 
             if (hint == HintMsg.AttackTarget && cancelable)
                 Log?.Event("warning", new { detail = "Attack target selection not covered by _pendingAttacker." }, "Attack target selection not covered by _pendingAttacker.");
 
-            return selected;
+            if (min == 0 || cards.Count < min)
+                return new List<ClientCard>();
+            return OrderFallbackCards(cards, hint).Take(min).ToList();
+        }
+
+        /// <summary>
+        /// Orders candidates for fallback selection when no cards were preselected or too few matched.
+        /// Apply this ordering only after matching preselected cards so it cannot change which copies match.
+        /// </summary>
+        /// <param name="cards">Candidates in their original order.</param>
+        /// <param name="hint">The selection hint used to prioritize candidates by controller and location.</param>
+        /// <returns>All candidates in priority order. Ties and unhandled hints preserve the original order.</returns>
+        internal static IEnumerable<ClientCard> OrderFallbackCards(IEnumerable<ClientCard> cards, int hint)
+        {
+            switch (hint)
+            {
+                case HintMsg.Destroy:
+                case HintMsg.Disable:
+                case HintMsg.Remove:
+                case HintMsg.ToGrave:
+                case HintMsg.ToDeck:
+                case HintMsg.ReturnToHand:
+                case HintMsg.Release:
+                case HintMsg.FusionMaterial:
+                case HintMsg.SynchroMaterial:
+                case HintMsg.XyzMaterial:
+                case HintMsg.LinkMaterial:
+                    return cards.OrderByDescending(card => card.Controller == 1 && card.IsOnField());
+                case HintMsg.SpSummon:
+                case HintMsg.AddToHand:
+                    return cards.OrderByDescending(card => card.Location == CardLocation.Deck);
+                default:
+                    return cards;
+            }
         }
 
         /// <summary>
@@ -976,7 +1001,7 @@ namespace WindBot.Game
                 string callback = null;
                 if (selector != null)
                 {
-                    selected = selector.Select(cards, min, max);
+                    selected = selector.Select(cards, min, max, hint);
                 }
                 else if (hint == HintMsg.SynchroMaterial)
                 {
@@ -1005,7 +1030,7 @@ namespace WindBot.Game
                         orderedCards.Add(card);
                 }
             }
-            foreach (ClientCard card in cards)
+            foreach (ClientCard card in OrderFallbackCards(cards, hint))
             {
                 if (!orderedCards.Contains(card))
                     orderedCards.Add(card);
