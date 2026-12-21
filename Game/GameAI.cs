@@ -110,7 +110,7 @@ namespace WindBot.Game
         /// <returns>True if the AI should begin first, false otherwise.</returns>
         public bool OnSelectHand()
         {
-            return Executor.OnSelectHand();
+            return Game.GoFirst || Executor.OnSelectHand();
         }
 
         /// <summary>

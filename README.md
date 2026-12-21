@@ -27,6 +27,7 @@ Contributor guidance for creating and modifying deck AIs is available in `AGENTS
 - `HostInfo`: The room password.
 - `Version`: The protocol version WindBot reports when joining a YGOPro room. WindBot only supports the latest YGOPro protocol, and changing this value does not change how it parses packets.
 - `Hand`: For testing your deck, forces the bot's rock-paper-scissors choice: `1` for Scissors, `2` for Rock, or `3` for Paper. The default is `0`, meaning random for most deck AIs.
+- `GoFirst` makes the bot choose to go first whenever it has the choice. Set it to `True` to bypass the deck AI's decision. The default is `False`.
 - `Chat`: Set to `False` to disable bot chat.
 - `Debug`: Set to `True` to print detailed card-movement logs.
 - `UsePreErrataEffects`: Set to `True` if the server uses pre-errata card effects.
@@ -76,7 +77,7 @@ http://127.0.0.1:2399/runbot?name=%E2%91%A8&deck=Blue-Eyes&host=127.0.0.1&port=7
 
 Query parameter names are lowercase. Each request must supply `name`, `deck`, `host`, `port`, and `password`.
 
-Optional parameters include `dialog`, `version`, `hand`, `debug`, and `chat`. `deckfile` is not supported.
+Optional parameters include `dialog`, `version`, `hand`, `gofirst`, `debug`, and `chat`. Use `gofirst=true` or `gofirst=false` to override the server setting for one bot. `deckfile` is not supported.
 
 The bot launch API returns UTF-8 JSON with a boolean `success` and a human-readable `message`. For example, a successful request returns HTTP 200 with this body:
 
