@@ -261,6 +261,13 @@ namespace WindBot
                     return new ApiResponse(HttpStatusCode.BadRequest, "`hand` parameter must be an integer from 0 to 3.");
                 info.Hand = hand;
             }
+            if (query["seed"] != null)
+            {
+                int seed;
+                if (!int.TryParse(query["seed"], out seed) || seed <= 0)
+                    return new ApiResponse(HttpStatusCode.BadRequest, "`seed` parameter must be an integer from 1 to 2147483647.");
+                info.Seed = seed;
+            }
             if (query["debug"] != null)
             {
                 bool debug;
