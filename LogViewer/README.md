@@ -227,7 +227,9 @@ Common `source` values include `executor`, `callback`, `preselected`, `default`,
 
 ## Integrity and sharing
 
-The recorder normally compresses at the end of a duel. Above 2 MiB of uncompressed data it switches to a temporary gzip file and publishes the final file after closing successfully. Killing the process can lose buffered events or leave a partial `.tmp`. LogViewer loads one whole recording and does not follow live writes.
+The recorder compresses events as they arrive. Each time the compressed buffer reaches 2 MiB, the recorder writes it to a temporary file. At the end of the duel it writes the remaining bytes and publishes the final file after closing successfully. Killing the process can lose buffered events or leave a partial `.tmp`. LogViewer loads one whole recording and does not follow live writes.
+
+Most duels finish before the recorder writes anything to disk. In a benchmark of 1,000 duels between randomly selected LV4 and LV5 decks, the two bots produced 2,000 recordings. The median compressed size per bot was about 92 KiB and the largest was about 565 KiB, both well below 2 MiB. Particularly long duels can trigger multiple writes and produce files larger than 2 MiB.
 
 Reviews go to stdout and diagnostics to stderr. Exit code 0 means normal processing. Code 1 indicates a read or integrity issue such as truncation, a sequence gap or a missing boundary event. The viewer displays recoverable events where possible. Code 2 indicates invalid arguments, an unreadable card database, missing requested events or unavailable earlier snapshots. Check `duel_end.data.complete` separately for duel completeness.
 

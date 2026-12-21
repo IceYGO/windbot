@@ -28,7 +28,9 @@ namespace WindBot.Game
         private readonly Dictionary<CardExecutor, int> rules = new Dictionary<CardExecutor, int>();
         private readonly string id = Guid.NewGuid().ToString("N");
         private readonly DateTime start = DateTime.UtcNow;
-        private Stream output = new MemoryStream();
+        private readonly MemoryStream compressed = new MemoryStream();
+        private readonly GZipStream output;
+        private FileStream tempFile;
         private string path, previous;
         private int seq, nextCard, snapshot, lastResponse, lastRequest, errors;
         private bool closed;
@@ -63,6 +65,7 @@ namespace WindBot.Game
             this.duel = duel;
             state = new DuelLogWriter(json, CardRef);
             json.RegisterConverters(new[] { this });
+            output = new GZipStream(compressed, CompressionLevel.Fastest, true);
         }
 
         private int Remember(int cardId)
@@ -423,9 +426,9 @@ namespace WindBot.Game
                 }
                 // A UTF-16 surrogate pair can straddle chunks, so flush only at the end of the line.
                 int bytes = encoder.GetBytes(lineChars, 0, count, lineBytes, 0, last);
-                if (path == null && output.Length + bytes > 2 * 1024 * 1024)
-                    Compress();
                 output.Write(lineBytes, 0, bytes);
+                if (compressed.Length >= 2 * 1024 * 1024)
+                    WriteCompressedBuffer();
             } while (!last);
             state.Clear();
             if (Config.DebugPrintToConsole && summary != null)
@@ -441,17 +444,18 @@ namespace WindBot.Game
             }
         }
 
-        private void Compress()
+        private void WriteCompressedBuffer()
         {
-            string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Config.DebugLogDirectory, start.ToString("yyyyMMdd"));
-            Directory.CreateDirectory(dir);
-            path = Path.Combine(dir, start.ToString("yyyyMMddTHHmmssZ") + "-" + id + ".jsonl.gz");
-            using (Stream buffer = output)
+            if (tempFile == null)
             {
-                output = new GZipStream(new FileStream(path + ".tmp", FileMode.CreateNew, FileAccess.Write), CompressionLevel.Fastest);
-                buffer.Position = 0;
-                buffer.CopyTo(output);
+                string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Config.DebugLogDirectory, start.ToString("yyyyMMdd"));
+                Directory.CreateDirectory(dir);
+                path = Path.Combine(dir, start.ToString("yyyyMMddTHHmmssZ") + "-" + id + ".jsonl.gz");
+                tempFile = new FileStream(path + ".tmp", FileMode.CreateNew, FileAccess.Write);
             }
+            // Drain only the bytes already emitted, keeping one gzip stream across all chunks.
+            compressed.WriteTo(tempFile);
+            compressed.SetLength(0);
         }
 
         internal void Finish(string reason)
@@ -469,8 +473,9 @@ namespace WindBot.Game
             closed = true;
             try
             {
-                if (path == null) Compress();
                 output.Dispose();
+                WriteCompressedBuffer();
+                tempFile.Dispose();
                 File.Move(path + ".tmp", path);
                 if (Config.DebugPrintToConsole) Logger.WriteLine("Log saved: " + path);
             }
@@ -481,6 +486,8 @@ namespace WindBot.Game
         {
             closed = true;
             try { output.Dispose(); }
+            catch (Exception) { }
+            try { tempFile?.Dispose(); }
             catch (Exception) { }
             Logger.WriteErrorLine("LOG_WRITE_FAILED " + id, ex);
         }
