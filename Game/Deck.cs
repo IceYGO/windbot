@@ -38,6 +38,39 @@ namespace WindBot.Game
                 Cards.Add(card);
         }
 
+        public static Deck LoadFromCode(string code)
+        {
+            if (string.IsNullOrWhiteSpace(code))
+                return null;
+
+            byte[] payload;
+            try
+            {
+                payload = Convert.FromBase64String(code);
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
+
+            // The two-byte packet length also covers the UpdateDeck opcode.
+            if (payload.Length < 8 || payload.Length + 1 > ushort.MaxValue)
+                return null;
+
+            using (var reader = new BinaryReader(new MemoryStream(payload)))
+            {
+                int mainAndExtra = reader.ReadInt32();
+                int side = reader.ReadInt32();
+                if (mainAndExtra < 0 || side < 0 || 8L + 4L * (mainAndExtra + (long)side) != payload.Length)
+                    return null;
+
+                var deck = new Deck();
+                for (int i = 0; i < mainAndExtra + side; ++i)
+                    deck.AddNewCard(reader.ReadInt32(), i >= mainAndExtra);
+                return deck;
+            }
+        }
+
         public static Deck Load(string name, bool allowPath = false)
         {
             try

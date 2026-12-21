@@ -231,6 +231,7 @@ namespace WindBot
                 Deck = query["deck"],
                 HostInfo = query["password"],
                 DeckFile = null,
+                DeckCode = query["deckcode"]?.Replace(' ', '+'),
             };
 
             if (string.IsNullOrWhiteSpace(info.Name))
