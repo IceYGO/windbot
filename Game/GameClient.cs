@@ -22,6 +22,7 @@ namespace WindBot.Game
         public string DeckFile;
         public string Dialog;
         public int Hand;
+        public bool GoFirst;
         public bool Debug;
         public bool _chat;
         private string _serverHost;
@@ -40,6 +41,7 @@ namespace WindBot.Game
             DeckFile = Info.DeckFile;
             Dialog = Info.Dialog;
             Hand = Info.Hand;
+            GoFirst = Info.GoFirst;
             Debug = Info.Debug;
             _chat = Info.Chat;
             _serverHost = Info.Host;
