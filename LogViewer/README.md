@@ -30,7 +30,9 @@ Run these commands from the repository root. Replace `duel.jsonl.gz` with your f
 
 ```console
 python LogViewer/logviewer.py duel.jsonl.gz
+python LogViewer/logviewer.py duel.jsonl.gz --summary --decks
 python LogViewer/logviewer.py duel.jsonl.gz --format llm --turn 3
+python LogViewer/logviewer.py duel.jsonl.gz --event 827
 python LogViewer/logviewer.py duel.jsonl.gz --warnings
 python LogViewer/logviewer.py duel.jsonl.gz --format trace --event 827 --context 6
 python LogViewer/logviewer.py duel.jsonl.gz --snapshot 827
@@ -85,8 +87,10 @@ Diagnostics and file counts go to stderr. Missing boundaries, broken numbering a
 | `--format human` | Default chronological view of turns, boards, actions, chains, warnings and results. Usually omits passes and candidate details. |
 | `--format llm` | Candidates, decision sources, accepted rules, checks that returned false on a pass, and state changes. Repeated snapshots within a turn become deltas. |
 | `--format trace` | Re-encoded JSONL events in original order with original fields and sequence numbers. Use this to inspect full candidate lists, checks and responses. |
+| `--summary` | One line per played turn with the starting event number, active player, LP changes, actions and diagnostics. |
+| `--decks` | Prepend the bot's initial main, extra and side decks. Copies are grouped by card ID and shown with their name or ID and count. |
 | `--turn N` | Only turn N. Events before the first `turn` belong to turn 0. |
-| `--event N` | Event N and linked requests, decisions, preferences, responses and snapshots where available. The selected events can be nonconsecutive. |
+| `--event N` | Event N and linked requests, decisions, preferences, responses and snapshots. Both text views show rejected and blocked checks, empty chain windows and selection details. |
 | `--context N` | With `--event`, include N raw events on either side. Defaults to 0. A view may combine or omit events. |
 | `--snapshot N` | Print a heading and indented JSON for the state before the associated request. Otherwise use the latest snapshot strictly before N. Takes precedence over views and filters. |
 | `--warnings` | Warnings, errors, related requests and available preference origins. |
@@ -98,6 +102,20 @@ The four category filters form a union. Event and turn filters narrow that union
 
 `#827` identifies a raw event. In a decision source, `executor #44` identifies a registered rule. A card suffix such as `@M2` means monster zone slot 2. `/desc=…` gives the effect description, `!` marks a mandatory candidate, `/direct` allows a direct attack and `(skipped)` marks a candidate withheld from the AI. In main, battle and chain prompts, the number before a candidate is its zero-based protocol index within the group. `Activate[0] Dragon Ravine@S5/desc=996240705` identifies the chosen effect. An `activation mismatch` flags different AI indexes for the accepted candidate and the candidate named by the response. Check `trace` for skipped entries and response status.
 
+### Finding a turn to investigate
+
+For long duels, start with `--summary`, then inspect a turn with `--format llm --turn 2`. In this example the bot submitted five actions during the opponent's turn. Use `--event 697` to investigate the first warning.
+
+```text
+#625 T2 player=OPP BOT LP 6000→6000 OPP LP 9000→9000 actions=5 passes=2 empty=16 fallbacks=6 warnings=1 errors=0 firstIssue=#697
+```
+
+- `actions` counts summons, sets, position changes, attacks and activations submitted by the bot, including forced activations. It excludes phase changes, follow-up selections and opponent actions. Submission does not guarantee resolution.
+- `passes` counts submitted passes in nonempty chain windows and negative effect confirmations. `empty` counts responses to chain windows with no candidates. `fallbacks` counts distinct requests matching `--fallbacks`, including default choices. One request can count as both an action and a fallback.
+- `warnings` and `errors` count events. `firstIssue` points to the first warning or error that turn. The last turn includes the result when a closing event is available. Initialization (turn 0) has no separate row.
+
+Use `--summary` with `--turn`, `--decks` or `--cdb`. Event ranges and category filters are incompatible with whole-turn summaries. Even with turn or event filters, `--decks` reveals the full starting lists, so check them before sharing. Both options require a single recording and text output. Neither works with `trace` or `--snapshot`.
+
 ### Reading a decision summary
 
 Both summaries open with the duel rule, the side going first, and the main, extra and side deck sizes. For example, `rule=5 first=BOT main=40 extra=15 side=0` shows that the bot went first. Shuffle events identify the action and zone, as in `BOT shuffles Hand`. LP changes show the previous and final values, as in `OPP Damage 1850 LP 5500→3650`.
@@ -106,6 +124,8 @@ Both summaries open with the duel rule, the side going first, and the main, extr
 - In the LLM view, `pass (no_executor_accepted rejected #52 EyeOfTimaeusEffect …)` means rule 52 returned false. With multiple candidates, `rejected[aiIndex=1]` identifies the second entry in the AI list. Blocked and unevaluated checks do not count as rejections. Look at `reason`, the snapshot or the source code to understand why. The `--passes` filter also shows these details.
 - In detailed requests, `hint=AddToHand(506)` identifies a selection to add to the hand. `SelectPlace` looks up its hint as a card ID, as in `hint=5318639 (旋风)`. A mask of `pos=5(FaceUpAttack|FaceUpDefence)` offers either face-up position. The chosen position follows the arrow. Unknown values remain numeric.
 - `PRESELECT_MISS` and `AUTO_FILL` follow `selectionId` back to the preference. For example, `request=#694 origin=#656 rule=#50 EternalSoulEffect … expected=毁灭之黑魔术师@GY2` means rule 50 created the preference during request 656 and request 694 consumed it. `expected` shows the original cards, IDs or zone. `filled` shows the cards added automatically. Missing origins or rules are omitted.
+- `SelectPlace` and `SelectDisfield` decode both available and chosen zones. For example, `1024(BOT:S2)` is the bot's spell/trap slot 2. `Field` identifies the field zone and `P0` and `P1` identify separate pendulum zones. `SelectChain` expands the combined timing mask, for example `timing=2129920(ChainEnd|ToHand)`, and keeps the raw `hint1` and `hint2`. Unknown bits appear in hexadecimal. `PlayerHint DescAdd` and `DescRemove` identify the affected player and retain the description number.
+- `--event` also shows failed checks before another action was accepted. `pass (no candidates)` means the server offered no choices. Follow a preference ID in either direction to see creation, matching, use, replacement or cleanup and the associated request snapshots. Selecting a preference event follows only the IDs it references to avoid expanding unrelated preferences in linked requests.
 
 ## Following a missed discard preference for Super Polymerization
 

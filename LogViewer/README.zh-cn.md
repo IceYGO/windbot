@@ -30,7 +30,9 @@ DebugLogDirectory=Logs
 
 ```console
 python LogViewer/logviewer.py duel.jsonl.gz
+python LogViewer/logviewer.py duel.jsonl.gz --summary --decks
 python LogViewer/logviewer.py duel.jsonl.gz --format llm --turn 3
+python LogViewer/logviewer.py duel.jsonl.gz --event 827
 python LogViewer/logviewer.py duel.jsonl.gz --warnings
 python LogViewer/logviewer.py duel.jsonl.gz --format trace --event 827 --context 6
 python LogViewer/logviewer.py duel.jsonl.gz --snapshot 827
@@ -85,8 +87,10 @@ python LogViewer/logviewer.py bin/Debug/Logs --format jsonl --cdb cards.cdb
 | `--format human` | 默认视图。按事件顺序展示回合、场面、操作、连锁、警告和结果，通常隐藏放弃响应和候选细节 |
 | `--format llm` | 展示操作候选、决策来源、接受的规则、放弃时返回 false 的规则和关键状态变化。同回合内省略重复快照，完整场面可按编号回查 |
 | `--format trace` | 对筛选后的原始事件逐行重新编码为 JSON，保留字段、原始序号和事件顺序。适合检查全部候选、判断记录和响应值 |
+| `--summary` | 每个实际回合一行，显示回合开始事件号、回合玩家、双方 LP 变化及操作和诊断计数 |
+| `--decks` | 在输出前列出机器人初始的主牌组、额外牌组和副牌组，按卡号合并重复项，显示卡名或卡号及张数 |
 | `--turn N` | 仅输出回合 N。`turn` 首次出现前的初始化记录属于回合 0 |
-| `--event N` | 定位事件 N，并展开相关请求、决策、预选、响应和可关联的快照。输出中可能有不相邻的事件 |
+| `--event N` | 定位事件 N，展开关联请求、决策、预选、响应和快照。两种摘要都会显示被拒绝或拦截的检查、空连锁窗口及选卡详情 |
 | `--context N` | 配合 `--event` 加入目标前后各 N 个事件，默认 0。计数单位是原始事件，摘要可能将它们合并或省略 |
 | `--snapshot N` | 查看事件 N 的请求前快照。其他事件显示严格早于 N 的最近快照。输出说明行和缩进的 JSON，优先于视图和筛选参数 |
 | `--warnings` | 查找 `warning`、`error` 和关联请求，尽可能带上预选的创建来源 |
@@ -98,6 +102,20 @@ python LogViewer/logviewer.py bin/Debug/Logs --format jsonl --cdb cards.cdb
 
 摘要中 `#827` 是原始事件序号。在决策来源中，`executor #44` 的 44 是本局执行器注册序号。卡名后的 `@M2` 表示怪兽区索引 2，`/desc=…` 是效果描述，`!` 表示强制候选，`/direct` 表示可直接攻击，`(skipped)` 表示该候选未传给 AI。主阶段、战斗阶段和连锁候选前的数字是从 0 开始的组内协议索引。`Activate[0] 龙之溪谷@S5/desc=996240705` 标明选中的效果。`activation mismatch` 表示执行器接受的候选和响应所指候选的 AI 索引不同。可用 `trace` 核对跳过的候选和提交状态。
 
+### 先定位回合，再检查决策
+
+长对局可先用 `--summary` 找出感兴趣的回合，再用 `--format llm --turn 2` 查看操作。下面这行显示机器人在对方回合提交了 5 个动作，第一条警告可用 `--event 697` 回查。
+
+```text
+#625 T2 player=OPP BOT LP 6000→6000 OPP LP 9000→9000 actions=5 passes=2 empty=16 fallbacks=6 warnings=1 errors=0 firstIssue=#697
+```
+
+- `actions` 统计机器人提交的召唤、盖放、表示形式变更、攻击和发动，包括强制发动。阶段切换、后续选卡和对方操作不计入。提交不保证结算成功。
+- `passes` 统计非空连锁窗口中提交的放弃和效果确认中的否定回答，`empty` 单独统计无候选的连锁响应。`fallbacks` 按符合 `--fallbacks` 条件的请求去重，包含默认选择。同一请求可以同时计入动作和兜底。
+- `warnings` 和 `errors` 按事件计数。`firstIssue` 指向本回合第一条警告或错误。最后一回合有局尾记录时显示结果。初始化阶段（回合 0）不单列。
+
+`--summary` 可配合 `--turn`、`--decks` 和 `--cdb`，不能与事件范围、分类筛选同时使用。`--decks` 即使筛选了回合或事件也会列出完整的初始牌组，分享前请检查。两者都只适用于单局文本输出，不能与 `trace` 或 `--snapshot` 同用。
+
 ### 读懂决策摘要
 
 两种摘要的首行都显示决斗规则、先手方及主牌组、额外牌组和副牌组的张数。例如 `rule=5 first=BOT main=40 extra=15 side=0` 表示机器人先手。洗牌行会标明动作和区域，如 `BOT shuffles Hand`。生命值按变化前后的顺序显示，如 `OPP Damage 1850 LP 5500→3650`。
@@ -106,6 +124,8 @@ python LogViewer/logviewer.py bin/Debug/Logs --format jsonl --cdb cards.cdb
 - LLM 视图中，`pass (no_executor_accepted rejected #52 EyeOfTimaeusEffect …)` 表示规则 52 的条件返回了 false。多个候选时，`rejected[aiIndex=1]` 指向 AI 列表中的第 2 项。框架拦截和未执行的检查不算拒绝。具体原因需结合 `reason`、快照或源码判断。`--passes` 也会显示这些详情。
 - 请求详情中，`hint=AddToHand(506)` 表示加入手牌。`SelectPlace` 的提示按卡号查名，如 `hint=5318639 (旋风)`。`pos=5(FaceUpAttack|FaceUpDefence)` 表示可以选择表侧攻击或表侧守备，箭头后显示实际选择。无法解码时保留数值。
 - `PRESELECT_MISS` 和 `AUTO_FILL` 会沿 `selectionId` 回查预选。例如 `request=#694 origin=#656 rule=#50 EternalSoulEffect … expected=毁灭之黑魔术师@GY2` 表示规则 50 在请求 656 中创建了该偏好，请求 694 消费了它。`expected` 显示创建时的卡片、卡号列表或区域，`filled` 显示实际补选。缺少创建记录或规则时省略对应字段。
+- `SelectPlace` 和 `SelectDisfield` 会解码可选及选中区域。例如 `1024(BOT:S2)` 是己方索引 2 的魔法与陷阱区。`Field` 表示场地区，`P0`、`P1` 表示独立灵摆区。`SelectChain` 只展开合并后的时点，如 `timing=2129920(ChainEnd|ToHand)`，保留原始 `hint1` 和 `hint2`。未知位以十六进制显示。`PlayerHint DescAdd` 和 `DescRemove` 标明哪一方增加或移除了效果提示，保留描述编号。
+- `--event` 还会显示最终接受其他动作之前失败的检查。`pass (no candidates)` 表示服务器没有提供候选。沿同一预选编号可以双向查看创建、匹配、使用、替换或清理，以及相关请求的快照。直接定位某条预选时，只追踪该事件涉及的编号，避免继续展开其他请求中无关的预选。
 
 ## 从超融合弃牌追查预选失配
 

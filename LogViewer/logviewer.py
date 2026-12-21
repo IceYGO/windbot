@@ -8,6 +8,7 @@ import sys
 import zlib
 from collections import Counter, defaultdict
 from contextlib import closing
+from itertools import groupby
 from pathlib import Path
 
 ZONES = {"MonsterZone": "M", "SpellZone": "S", "Hand": "H", "Grave": "GY",
@@ -15,6 +16,17 @@ ZONES = {"MonsterZone": "M", "SpellZone": "S", "Hand": "H", "Grave": "GY",
 LOCATIONS = {1: "Deck", 2: "Hand", 4: "MonsterZone", 8: "SpellZone", 16: "Grave",
              32: "Removed", 64: "Extra", 128: "Overlay", 12: "Onfield", 256: "FieldZone", 512: "PendulumZone"}
 POSITIONS = {1: "FaceUpAttack", 2: "FaceDownAttack", 4: "FaceUpDefence", 8: "FaceDownDefence"}
+# ocgcore field.h TIMING_* bits, from least to most significant.
+TIMINGS = {1 << i: name for i, name in enumerate((
+    "DrawPhase", "StandbyPhase", "MainEnd", "BattleStart", "BattleEnd", "EndPhase", "Summon",
+    "SpSummon", "FlipSummon", "MonsterSet", "SpellSet", "PosChange", "Attack", "DamageStep",
+    "DamageCal", "ChainEnd", "Draw", "Damage", "Recover", "Destroy", "Remove", "ToHand", "ToDeck",
+    "ToGrave", "BattlePhase", "Equip", "BattleStepEnd", "Battled"))}
+# Each player's 16-bit half skips bit 7. Spell slots 5–7 are field and pendulum zones.
+FIELD_ZONES = {1 << (offset + bit): f"{side}:{zone}"
+               for offset, side in ((0, "BOT"), (16, "OPP"))
+               for bit, zone in enumerate(("M0", "M1", "M2", "M3", "M4", "M5", "M6", None,
+                                           "S0", "S1", "S2", "S3", "S4", "Field", "P0", "P1")) if zone}
 # Game/AI/HintMsg.cs and HINTMSG_FIELD_FIRST in GameBehavior.
 HINTS = {
     500: "Release", 501: "Discard", 502: "Destroy", 503: "Remove", 504: "ToGrave",
@@ -32,12 +44,17 @@ HINTS = {
 }
 
 
-def position_label(mask):
-    if not isinstance(mask, int) or mask <= 0:
+def mask_label(mask, bits):
+    if not isinstance(mask, int) or not mask:
         return str(mask)
-    labels = [name for bit, name in POSITIONS.items() if mask & bit]
-    if mask & ~15:
-        labels.append(hex(mask & ~15))
+    remaining = mask & 0xffffffff
+    labels = []
+    for bit, name in bits.items():
+        if remaining & bit:
+            labels.append(name)
+            remaining &= ~bit
+    if remaining:
+        labels.append(hex(remaining))
     return f"{mask}({'|'.join(labels)})"
 
 
@@ -113,7 +130,7 @@ def scene(state, previous=None):
         cards = []
         for obj in field["field"]:
             card, stats = obj["card"], obj["stats"]
-            label = compact(card) + f" pos={position_label(card['pos'])}"
+            label = compact(card) + f" pos={mask_label(card['pos'], POSITIONS)}"
             if stats:
                 label += f" {stats['Attack']}/{stats['Defense']}"
                 if stats["Disabled"]:
@@ -140,7 +157,19 @@ def card_label(code, names):
     return f"{code} ({name})" if name else str(code)
 
 
-def review(request, group, rules, human, names):
+def preference_value(pref, names):
+    key = pref.get("kind", "").lower()
+    value = pref.get(key)
+    if key == "id" and value is not None:
+        return card_label(value, names)
+    if key == "ids" and value:
+        return [card_label(code, names) for code in value]
+    if key == "location":
+        return LOCATIONS.get(value, value)
+    return value
+
+
+def review(request, group, rules, human, names, detail=False):
     data = request["data"]
     kind = data["kind"]
     inputs = data["input"].copy()
@@ -150,7 +179,11 @@ def review(request, group, rules, human, names):
     elif hint in HINTS:
         inputs["hint"] = f"{HINTS[hint]}({hint})"
     if kind == "SelectPosition" and "pos" in inputs:
-        inputs["pos"] = position_label(inputs["pos"])
+        inputs["pos"] = mask_label(inputs["pos"], POSITIONS)
+    if kind in ("SelectPlace", "SelectDisfield") and "field" in inputs:
+        inputs["field"] = mask_label(inputs["field"], FIELD_ZONES)
+    if kind == "SelectChain" and "timing" in inputs:
+        inputs["timing"] = mask_label(inputs["timing"], TIMINGS)
     if inputs.get("cardId") and not inputs.get("card"):
         inputs["cardId"] = card_label(inputs["cardId"], names)
     options = {}
@@ -189,13 +222,13 @@ def review(request, group, rules, human, names):
     decision = next((e["data"] for e in group if e["type"] == "decision"), {})
     response = next((e["data"] for e in group if e["type"] == "response"), {})
     if decision.get("source") == "empty" and response.get("status") == "submitted":
-        return None
+        return f"{kind} → pass (no candidates)" if detail else None
     value = decision.get("value")
     action = compact(response.get("value", "?"))
     if kind == "AnnounceCard":
         action = card_label(action, names)
     elif kind == "SelectPosition":
-        action = position_label(response.get("value", "?"))
+        action = mask_label(response.get("value", "?"), POSITIONS)
     card_response = response.get("value") if kind in ("SelectCard", "SelectTribute", "SelectUnselect") else None
     if card_response == -1:
         action = "finish" if kind == "SelectUnselect" and inputs.get("finishable") else "cancel"
@@ -216,7 +249,8 @@ def review(request, group, rules, human, names):
     else:
         for event in group:
             if event["type"] == "selection" and "selected" in event["data"]:
-                action = compact(event["data"]["selected"])
+                selected = event["data"]["selected"]
+                action = mask_label(selected, FIELD_ZONES) if kind in ("SelectPlace", "SelectDisfield") else compact(selected)
     if kind == "SelectEffectYn" and value:
         action = "activate" if value["value"] else "pass"
     if kind in ("SelectOption", "AnnounceNumber") and value:
@@ -236,10 +270,20 @@ def review(request, group, rules, human, names):
         if kind == "AnnounceCard":
             return f"{kind} {compact(inputs)} → {action}"
         return f"{kind} → {action}" if action != "pass" else None
+    failures = []
     for check in decision.get("checks", []):
         if check.get("result"):
             rule = check["rule"]
             source += " " + rules.get(rule, f"#{rule}")
+        elif detail and (check.get("blocked") or check.get("result") is False):
+            rule = check["rule"]
+            index = check.get("aiIndex", -1)
+            label = check.get("blocked") or "rejected"
+            if index >= 0:
+                label += f"[aiIndex={index}]"
+            if check.get("card"):
+                label += " " + compact(check["card"])
+            failures.append(label + " " + rules.get(rule, f"#{rule}"))
         elif check.get("blocked"):
             source += " " + check["blocked"]
         elif passed and check.get("result") is False:
@@ -248,7 +292,8 @@ def review(request, group, rules, human, names):
             candidate = f"[aiIndex={index}]" if index >= 0 and len(data["candidates"]) > 1 else ""
             source += f" rejected{candidate} " + rules.get(rule, f"#{rule}")
     choices = " ".join(group + compact(items) for group, items in options.items())
-    return " ".join(filter(None, (kind, choices, compact(inputs), "→", action, f"({source})")))
+    details = "checks=[" + ", ".join(failures) + "]" if failures else ""
+    return " ".join(filter(None, (kind, choices, compact(inputs), "→", action, f"({source})", details)))
 
 
 def recording_stats(path):
@@ -363,6 +408,20 @@ def directory_report(args, database):
     return int(bool(skipped) or not seen)
 
 
+def is_fallback(event):
+    kind, data = event["type"], event["data"]
+    return (kind == "decision" and data.get("source") in ("default", "default_attack", "fallback", "forced_fallback") or
+            kind in ("warning", "error") and isinstance(data, dict) and data.get("code") in ("INVALID_SELECTION", "PRESELECT_MISS") or
+            kind == "preselection" and data.get("stage") == "discard" or
+            kind == "selection" and bool(data.get("filled")))
+
+
+def is_pass(decision, request):
+    value = decision.get("value")
+    return decision.get("source") != "empty" and isinstance(value, dict) and (
+        value.get("action") == "pass" or request == "SelectEffectYn" and value.get("value") == 0)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path, help="single log or directory to summarize recursively")
@@ -371,6 +430,8 @@ def main():
     parser.add_argument("--format", choices=["human", "llm", "trace", "jsonl"], default="human",
                         help="file: human, llm or trace; directory: tab-separated table or jsonl")
     parser.add_argument("--turn", type=int)
+    parser.add_argument("--summary", action="store_true", help="one line per turn with LP, actions and diagnostics")
+    parser.add_argument("--decks", action="store_true", help="show the bot's initial deck lists with copy counts")
     parser.add_argument("--event", type=int)
     parser.add_argument("--snapshot", type=int)
     parser.add_argument("--context", type=int, default=0)
@@ -381,13 +442,17 @@ def main():
         parser.error("--context must be nonnegative")
 
     directory = args.file.is_dir()
-    if directory and (args.format == "trace" or args.context or args.warnings or args.passes or args.fallbacks or
+    if directory and (args.format == "trace" or args.summary or args.decks or args.context or args.warnings or args.passes or args.fallbacks or
                       args.unused or any(n is not None for n in (args.turn, args.snapshot, args.event))):
         parser.error("directory summaries do not accept trace or single-log filters")
     if not directory and (args.format == "jsonl" or args.top is not None):
         parser.error("--format jsonl and --top require a directory")
     if args.top is not None and args.top < 1:
         parser.error("--top must be positive")
+    if (args.summary or args.decks) and (args.format == "trace" or args.snapshot is not None):
+        parser.error("--summary and --decks cannot be combined with trace or --snapshot")
+    if args.summary and (args.event is not None or args.context or args.warnings or args.passes or args.fallbacks or args.unused):
+        parser.error("--summary summarizes whole turns; use --turn to select one")
     database = {}
     if args.cdb and (args.snapshot is not None or args.format != "trace"):
         try:
@@ -457,7 +522,66 @@ def main():
         print(json.dumps(snapshots[snap], ensure_ascii=False, indent=2))
         return int(incomplete)
 
-    links = {}
+    if args.decks and events.get(1, {}).get("type") == "duel_start":
+        start = events[1]["data"]
+        for zone in ("main", "extra", "side"):
+            if zone in start:
+                cards = start[zone]
+                labels = [f"{names.get(str(code)) or code}×{count}" for code, count in Counter(cards).items()]
+                print(f"#1 {zone}[{len(cards)}]", ", ".join(" ".join(label.split()) for label in labels) or "-")
+
+    if args.summary:
+        submitted = {e.get("requestId") for e in events.values()
+                     if e["type"] == "response" and e["data"].get("status") == "submitted"}
+        lp = ["?", "?"]
+        for turn, numbers in groupby(events, key=turns.get):
+            before = lp.copy()
+            counts = Counter()
+            fallbacks = set()
+            player = "?"
+            first = issue = result = None
+            for n in numbers:
+                e = events[n]
+                kind, data = e["type"], e["data"]
+                first = first or n
+                counts[kind] += 1
+                if kind == "turn":
+                    player = "BOT" if data["Player"] == 0 else "OPP"
+                elif kind == "snapshot":
+                    lp = [field["lp"] for field in data["fields"]]
+                    if before == ["?", "?"]:
+                        before = lp.copy()
+                elif kind == "lp":
+                    lp[data["player"]] = data["final"]
+                elif kind in ("warning", "error"):
+                    issue = issue or n
+                elif kind == "decision" and e.get("requestId") in submitted:
+                    value = data.get("value")
+                    request = events.get(e["requestId"], {}).get("data", {}).get("kind")
+                    if data.get("source") == "empty":
+                        counts["empty"] += 1
+                    elif is_pass(data, request):
+                        counts["passes"] += 1
+                    elif request in ("SelectChain", "SelectEffectYn"):
+                        counts["actions"] += 1
+                    elif request in ("SelectIdleCmd", "SelectBattleCmd") and value.get("action") in (
+                            "Activate", "Attack", "Summon", "SpSummon", "Repos", "SetMonster", "SetSpell"):
+                        counts["actions"] += 1
+                elif kind == "duel_end":
+                    result = data.get("result")
+                if is_fallback(e) and e.get("requestId"):
+                    fallbacks.add(e["requestId"])
+            if not turn or args.turn is not None and turn != args.turn:
+                continue
+            print(f"#{first} T{turn} player={player} BOT LP {before[0]}→{lp[0]} OPP LP {before[1]}→{lp[1]} "
+                  f"actions={counts['actions']} passes={counts['passes']} empty={counts['empty']} "
+                  f"fallbacks={len(fallbacks)} warnings={counts['warning']} errors={counts['error']}"
+                  + (f" firstIssue=#{issue}" if issue else "") + (f" result={result}" if result else ""))
+        return int(incomplete)
+
+    links = defaultdict(set)
+    preferences = defaultdict(set)
+    lifecycle = defaultdict(set)
     created = set()
     consumed = set()
     unused = {}
@@ -482,9 +606,17 @@ def main():
                     if card.get("cardRef"):
                         materials[card["cardRef"]] = location
             resolve_cards(data, names, materials)
+        if args.event is not None and isinstance(data, dict):
+            if data.get("relatedRequestId"):
+                links[data["relatedRequestId"]].add(n)
+            if data.get("selectionId"):
+                preferences[n].add(data["selectionId"])
         if e["type"] == "preselection":
             if data["stage"] == "create" and data.get("selectionId") == n:
                 created.add(n)
+                replaced = data.get("replaced") or data.get("preference", {}).get("replaced")
+                if args.event is not None and replaced:
+                    preferences[n].add(replaced)
             if data["stage"] in ("use", "match", "discard") and data["selectionId"] in created:
                 consumed.add(data["selectionId"])
             if data["stage"] == "clear":
@@ -492,13 +624,13 @@ def main():
                 cleared.update((data.get("material"), data.get("selectionId")))
                 for pending in data.get("pending", {}).values():
                     cleared.update(pending)
+                if args.event is not None:
+                    preferences[n].update(cleared & created)
                 remaining = sorted((cleared & created) - consumed)
                 if remaining:
                     unused[n] = remaining
-        if isinstance(data, dict) and data.get("relatedRequestId"):
-            links.setdefault(data["relatedRequestId"], set()).add(n)
-        if e["type"] in ("selection", "preselection") and data.get("selectionId") in created:
-            links.setdefault(e.get("requestId"), set()).add(data["selectionId"])
+        for selection in preferences.get(n, ()):
+            lifecycle[selection].add(n)
     chosen = set(events)
     if args.event is not None:
         chosen = set(range(args.event - args.context, args.event + args.context + 1))
@@ -506,29 +638,29 @@ def main():
         request = event.get("requestId")
         if not request and isinstance(event["data"], dict):
             request = event["data"].get("relatedRequestId")
-        if request:
-            chosen.update(e["seq"] for e in groups.get(request, []))
-            chosen.update(links.get(request, set()))
-            for related in list(chosen):
-                item = events.get(related, {})
-                if item.get("type") == "preselection":
-                    chosen.update(e["seq"] for e in groups.get(item.get("requestId"), []))
-            if request in events:
-                chosen.add(events[request]["data"]["snapshotId"])
+        # Follow only the requested preferences, not every other preference in a linked request.
+        focus = {args.event}
+        if request and not preferences.get(args.event):
+            focus.update(e["seq"] for e in groups.get(request, []))
+            focus.update(links[request])
+        related = focus.copy()
+        for n in focus:
+            for selection in preferences.get(n, ()):
+                related.update(lifecycle[selection])
+        chosen.update(related)
+        requests = {events[n].get("requestId") for n in related}
+        requests.add(request)
+        for number in requests:
+            if number in events and events[number]["type"] == "request":
+                chosen.update(e["seq"] for e in groups[number])
+                chosen.add(events[number]["data"]["snapshotId"])
     if args.warnings or args.passes or args.fallbacks or args.unused:
         matches = set()
         for n, e in events.items():
             data = e["data"]
-            decision = e["type"] == "decision"
             warn = e["type"] in ("warning", "error")
-            fallback = (decision and data.get("source") in ("default", "default_attack", "fallback", "forced_fallback") or
-                        warn and isinstance(data, dict) and data.get("code") in ("INVALID_SELECTION", "PRESELECT_MISS") or
-                        e["type"] == "preselection" and data.get("stage") == "discard" or
-                        e["type"] == "selection" and data.get("filled"))
-            passed = decision and data.get("source") != "empty" and isinstance(data.get("value"), dict) and (
-                data["value"].get("action") == "pass" or
-                events.get(e.get("requestId"), {}).get("data", {}).get("kind") == "SelectEffectYn" and data["value"]["value"] == 0)
-            if args.warnings and warn or args.fallbacks and fallback or args.passes and passed:
+            passed = e["type"] == "decision" and is_pass(data, events.get(e.get("requestId"), {}).get("data", {}).get("kind"))
+            if args.warnings and warn or args.fallbacks and is_fallback(e) or args.passes and passed:
                 matches.add(n)
                 matches.update(item["seq"] for item in groups.get(e.get("requestId"), []))
             if args.unused and n in unused:
@@ -559,7 +691,8 @@ def main():
             if data["snapshotId"] not in snapshots:
                 print(f"#{n} missing snapshot", file=sys.stderr)
                 incomplete = True
-            text = review(e, groups.get(n, []), rules, human and not (args.warnings or args.passes or args.fallbacks or args.event), names)
+            text = review(e, groups.get(n, []), rules, human and not (args.warnings or args.passes or args.fallbacks or args.event),
+                          names, detail=args.event is not None)
             if text and e.get("solving"):
                 text = f"[C{e['solving']} solving] {text}"
             elif text and data.get("chainIndex"):
@@ -599,6 +732,10 @@ def main():
             side = "BOT" if data["player"] == 0 else "OPP"
             amount = f" {data['amount']}" if "amount" in data else ""
             text = f"{side} {data['kind']}{amount} LP {data['before']}→{data['final']}"
+        elif kind == "hint" and data.get("hintType") in (6, 7):
+            side = "BOT" if data["player"] == 0 else "OPP"
+            change = "DescAdd" if data["hintType"] == 6 else "DescRemove"
+            text = f"{side} PlayerHint {change} desc={data['description']}"
         elif kind == "shuffle":
             side = "BOT" if data.get("player") == 0 else "OPP" if data.get("player") == 1 else ""
             if "zone" in data:
@@ -609,10 +746,18 @@ def main():
             else:
                 text = f"{side} {data['kind']}"
         elif kind == "preselection" and (data["stage"] == "discard" or args.event or args.fallbacks or args.warnings or args.unused):
-            text = f"unused {unused[n]}" if n in unused else compact(data)
+            if args.event and data.get("preference"):
+                pref = data["preference"]
+                text = compact({"stage": data["stage"], "selectionId": n, "kind": pref["kind"],
+                                "position": pref.get("position"), "material": pref.get("material"),
+                                "replaced": pref.get("replaced") or None, "expected": preference_value(pref, names)})
+            else:
+                text = compact(data)
+            if n in unused:
+                text = f"{text} unused={unused[n]}" if args.event else f"unused {unused[n]}"
         elif kind == "reason" and not human:
             text = compact(data)
-        elif kind == "selection" and (data.get("filled") or data.get("truncated")):
+        elif kind == "selection" and (args.event or data.get("filled") or data.get("truncated")):
             text = compact(data)
         elif not text and kind not in ("decision", "response", "selection", "preselection", "hint", "summon",
                                        "reason", "battle", "snapshot", "swap"):
@@ -630,15 +775,7 @@ def main():
                 if origin.get("rule"):
                     rule = origin["rule"]
                     text += " rule=" + rules.get(rule, f"#{rule}")
-                pref = origin["data"].get("preference", {})
-                key = pref.get("kind", "").lower()
-                expected = pref.get(key)
-                if key == "id" and expected is not None:
-                    expected = card_label(expected, names)
-                elif key == "ids" and expected:
-                    expected = [card_label(code, names) for code in expected]
-                elif key == "location":
-                    expected = LOCATIONS.get(expected, expected)
+                expected = preference_value(origin["data"].get("preference", {}), names)
                 if expected is not None:
                     text += " expected=" + compact(expected)
         if kind != "duel_start" and "{card:" in text:
