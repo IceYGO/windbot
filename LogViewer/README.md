@@ -83,7 +83,7 @@ Diagnostics and file counts go to stderr. Missing boundaries, broken numbering a
 | Option | Output |
 |---|---|
 | `--format human` | Default chronological view of turns, boards, actions, chains, warnings and results. Usually omits passes and candidate details. |
-| `--format llm` | Candidates, decision sources, accepted rules, meaningful passes and state changes. Repeated snapshots within a turn become deltas. |
+| `--format llm` | Candidates, decision sources, accepted rules, checks that returned false on a pass, and state changes. Repeated snapshots within a turn become deltas. |
 | `--format trace` | Re-encoded JSONL events in original order with original fields and sequence numbers. Use this to inspect full candidate lists, checks and responses. |
 | `--turn N` | Only turn N. Events before the first `turn` belong to turn 0. |
 | `--event N` | Event N and linked requests, decisions, preferences, responses and snapshots where available. The selected events can be nonconsecutive. |
@@ -97,6 +97,15 @@ Diagnostics and file counts go to stderr. Missing boundaries, broken numbering a
 The four category filters form a union. Event and turn filters narrow that union and can hide links across turns. Empty output can mean no matches. To follow a request, find its number and run `--format trace --event N` without the other filters. Use `--snapshot` separately.
 
 `#827` identifies a raw event. In a decision source, `executor #44` identifies a registered rule. A card suffix such as `@M2` means monster zone slot 2. `/desc=…` gives the effect description, `!` marks a mandatory candidate, `/direct` allows a direct attack and `(skipped)` marks a candidate withheld from the AI. In main, battle and chain prompts, the number before a candidate is its zero-based protocol index within the group. `Activate[0] Dragon Ravine@S5/desc=996240705` identifies the chosen effect. An `activation mismatch` flags different AI indexes for the accepted candidate and the candidate named by the response. Check `trace` for skipped entries and response status.
+
+### Reading a decision summary
+
+Both summaries open with the duel rule, the side going first, and the main, extra and side deck sizes. For example, `rule=5 first=BOT main=40 extra=15 side=0` shows that the bot went first. Shuffle events identify the action and zone, as in `BOT shuffles Hand`. LP changes show the previous and final values, as in `OPP Damage 1850 LP 5500→3650`.
+
+- `[C2 activating]` marks the construction of chain link 2, including costs and targeting. `[C2 solving]` marks its resolution. `[after C2]` marks a response prompt with two links already on the chain. The next link may never be created.
+- In the LLM view, `pass (no_executor_accepted rejected #52 EyeOfTimaeusEffect …)` means rule 52 returned false. With multiple candidates, `rejected[aiIndex=1]` identifies the second entry in the AI list. Blocked and unevaluated checks do not count as rejections. Look at `reason`, the snapshot or the source code to understand why. The `--passes` filter also shows these details.
+- In detailed requests, `hint=AddToHand(506)` identifies a selection to add to the hand. `SelectPlace` looks up its hint as a card ID, as in `hint=5318639 (旋风)`. A mask of `pos=5(FaceUpAttack|FaceUpDefence)` offers either face-up position. The chosen position follows the arrow. Unknown values remain numeric.
+- `PRESELECT_MISS` and `AUTO_FILL` follow `selectionId` back to the preference. For example, `request=#694 origin=#656 rule=#50 EternalSoulEffect … expected=毁灭之黑魔术师@GY2` means rule 50 created the preference during request 656 and request 694 consumed it. `expected` shows the original cards, IDs or zone. `filled` shows the cards added automatically. Missing origins or rules are omitted.
 
 ## Following a missed discard preference for Super Polymerization
 

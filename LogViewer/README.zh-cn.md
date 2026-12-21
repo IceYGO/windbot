@@ -83,7 +83,7 @@ python LogViewer/logviewer.py bin/Debug/Logs --format jsonl --cdb cards.cdb
 | 参数 | 输出内容 |
 |---|---|
 | `--format human` | 默认视图。按事件顺序展示回合、场面、操作、连锁、警告和结果，通常隐藏放弃响应和候选细节 |
-| `--format llm` | 展示操作候选、决策来源、接受的规则、有效放弃和关键状态变化。同回合内省略重复快照，完整场面可按编号回查 |
+| `--format llm` | 展示操作候选、决策来源、接受的规则、放弃时返回 false 的规则和关键状态变化。同回合内省略重复快照，完整场面可按编号回查 |
 | `--format trace` | 对筛选后的原始事件逐行重新编码为 JSON，保留字段、原始序号和事件顺序。适合检查全部候选、判断记录和响应值 |
 | `--turn N` | 仅输出回合 N。`turn` 首次出现前的初始化记录属于回合 0 |
 | `--event N` | 定位事件 N，并展开相关请求、决策、预选、响应和可关联的快照。输出中可能有不相邻的事件 |
@@ -97,6 +97,15 @@ python LogViewer/logviewer.py bin/Debug/Logs --format jsonl --cdb cards.cdb
 四个分类筛选取并集，再与事件范围及回合条件取交集。回合限制可能隐藏其他回合的关联事件。没有匹配时可以没有输出。要查完整的请求链，建议先筛选，再单独运行 `--format trace --event N`。不要同时指定 `--snapshot` 和其他筛选条件。
 
 摘要中 `#827` 是原始事件序号。在决策来源中，`executor #44` 的 44 是本局执行器注册序号。卡名后的 `@M2` 表示怪兽区索引 2，`/desc=…` 是效果描述，`!` 表示强制候选，`/direct` 表示可直接攻击，`(skipped)` 表示该候选未传给 AI。主阶段、战斗阶段和连锁候选前的数字是从 0 开始的组内协议索引。`Activate[0] 龙之溪谷@S5/desc=996240705` 标明选中的效果。`activation mismatch` 表示执行器接受的候选和响应所指候选的 AI 索引不同。可用 `trace` 核对跳过的候选和提交状态。
+
+### 读懂决策摘要
+
+两种摘要的首行都显示决斗规则、先手方及主牌组、额外牌组和副牌组的张数。例如 `rule=5 first=BOT main=40 extra=15 side=0` 表示机器人先手。洗牌行会标明动作和区域，如 `BOT shuffles Hand`。生命值按变化前后的顺序显示，如 `OPP Damage 1850 LP 5500→3650`。
+
+- `[C2 activating]` 表示正在建立连锁第 2 环，例如支付代价或选取对象。`[C2 solving]` 表示正在处理第 2 环。`[after C2]` 表示已有两环时收到的响应询问，此时尚未确定是否会建立下一环。
+- LLM 视图中，`pass (no_executor_accepted rejected #52 EyeOfTimaeusEffect …)` 表示规则 52 的条件返回了 false。多个候选时，`rejected[aiIndex=1]` 指向 AI 列表中的第 2 项。框架拦截和未执行的检查不算拒绝。具体原因需结合 `reason`、快照或源码判断。`--passes` 也会显示这些详情。
+- 请求详情中，`hint=AddToHand(506)` 表示加入手牌。`SelectPlace` 的提示按卡号查名，如 `hint=5318639 (旋风)`。`pos=5(FaceUpAttack|FaceUpDefence)` 表示可以选择表侧攻击或表侧守备，箭头后显示实际选择。无法解码时保留数值。
+- `PRESELECT_MISS` 和 `AUTO_FILL` 会沿 `selectionId` 回查预选。例如 `request=#694 origin=#656 rule=#50 EternalSoulEffect … expected=毁灭之黑魔术师@GY2` 表示规则 50 在请求 656 中创建了该偏好，请求 694 消费了它。`expected` 显示创建时的卡片、卡号列表或区域，`filled` 显示实际补选。缺少创建记录或规则时省略对应字段。
 
 ## 从超融合弃牌追查预选失配
 

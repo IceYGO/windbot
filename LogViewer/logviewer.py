@@ -12,11 +12,37 @@ from pathlib import Path
 
 ZONES = {"MonsterZone": "M", "SpellZone": "S", "Hand": "H", "Grave": "GY",
          "Deck": "D", "Extra": "EX", "Removed": "B"}
+LOCATIONS = {1: "Deck", 2: "Hand", 4: "MonsterZone", 8: "SpellZone", 16: "Grave",
+             32: "Removed", 64: "Extra", 128: "Overlay", 12: "Onfield", 256: "FieldZone", 512: "PendulumZone"}
+POSITIONS = {1: "FaceUpAttack", 2: "FaceDownAttack", 4: "FaceUpDefence", 8: "FaceDownDefence"}
+# Game/AI/HintMsg.cs and HINTMSG_FIELD_FIRST in GameBehavior.
+HINTS = {
+    500: "Release", 501: "Discard", 502: "Destroy", 503: "Remove", 504: "ToGrave",
+    505: "ReturnToHand", 506: "AddToHand", 507: "ToDeck", 508: "Summon", 509: "SpSummon",
+    510: "Set", 511: "FusionMaterial", 512: "SynchroMaterial", 513: "XyzMaterial",
+    514: "Faceup", 515: "Facedown", 516: "Attack", 517: "Defense", 518: "Equip", 519: "RemoveXyz",
+    520: "Control", 521: "DestroyReplace", 522: "FaceupAttack", 523: "FaceupDefense",
+    524: "FacedownAttack", 525: "FacedownDefense", 526: "Confirm", 527: "ToField", 528: "PosChange",
+    529: "Self", 530: "Oppo", 531: "Tribute", 532: "DeattachFrom", 533: "LinkMaterial",
+    549: "AttackTarget", 550: "Effect", 551: "Target", 552: "Coin", 553: "Dice", 554: "CardType",
+    555: "Option", 556: "ResolveEffect", 560: "Select", 561: "Position", 562: "Attribute",
+    563: "Race", 564: "Code", 565: "Number", 567: "LvRank", 568: "ResolveCard", 569: "Zone",
+    570: "DisableZone", 571: "ToZone", 572: "Counter", 573: "Disable", 574: "OperateCard",
+    575: "FieldFirst", 1056: "FUSION", 1057: "RITUAL", 1063: "SYNCHRO", 1073: "XYZ", 1074: "PENDULUM",
+}
+
+
+def position_label(mask):
+    if not isinstance(mask, int) or mask <= 0:
+        return str(mask)
+    labels = [name for bit, name in POSITIONS.items() if mask & bit]
+    if mask & ~15:
+        labels.append(hex(mask & ~15))
+    return f"{mask}({'|'.join(labels)})"
 
 
 def material_location(state, player, location, slot, index):
-    zone = {1: "Deck", 2: "Hand", 4: "MonsterZone", 8: "SpellZone", 16: "Grave",
-            32: "Removed", 64: "Extra"}.get(location & 127, "?")
+    zone = LOCATIONS.get(location & 127, "?")
     host = "?"
     if state and player in (0, 1) and zone not in ("Deck", "?"):
         field = state["fields"][player]
@@ -87,7 +113,7 @@ def scene(state, previous=None):
         cards = []
         for obj in field["field"]:
             card, stats = obj["card"], obj["stats"]
-            label = compact(card) + f" pos={card['pos']}"
+            label = compact(card) + f" pos={position_label(card['pos'])}"
             if stats:
                 label += f" {stats['Attack']}/{stats['Defense']}"
                 if stats["Disabled"]:
@@ -118,6 +144,13 @@ def review(request, group, rules, human, names):
     data = request["data"]
     kind = data["kind"]
     inputs = data["input"].copy()
+    hint = inputs.get("hint")
+    if kind == "SelectPlace" and hint:
+        inputs["hint"] = card_label(hint, names)
+    elif hint in HINTS:
+        inputs["hint"] = f"{HINTS[hint]}({hint})"
+    if kind == "SelectPosition" and "pos" in inputs:
+        inputs["pos"] = position_label(inputs["pos"])
     if inputs.get("cardId") and not inputs.get("card"):
         inputs["cardId"] = card_label(inputs["cardId"], names)
     options = {}
@@ -161,6 +194,8 @@ def review(request, group, rules, human, names):
     action = compact(response.get("value", "?"))
     if kind == "AnnounceCard":
         action = card_label(action, names)
+    elif kind == "SelectPosition":
+        action = position_label(response.get("value", "?"))
     card_response = response.get("value") if kind in ("SelectCard", "SelectTribute", "SelectUnselect") else None
     if card_response == -1:
         action = "finish" if kind == "SelectUnselect" and inputs.get("finishable") else "cancel"
@@ -188,6 +223,7 @@ def review(request, group, rules, human, names):
         choices = inputs.get("options", inputs.get("numbers", []))
         if 0 <= value["value"] < len(choices):
             action += " (" + str(choices[value["value"]]) + ")"
+    passed = action == "pass"
     if response.get("status") != "submitted":
         action += " [response missing/failed]"
     source = decision.get("source", "?")
@@ -203,9 +239,14 @@ def review(request, group, rules, human, names):
     for check in decision.get("checks", []):
         if check.get("result"):
             rule = check["rule"]
-            source += f" #{rule} {rules.get(rule) or ''}"
+            source += " " + rules.get(rule, f"#{rule}")
         elif check.get("blocked"):
             source += " " + check["blocked"]
+        elif passed and check.get("result") is False:
+            rule = check["rule"]
+            index = check.get("aiIndex", -1)
+            candidate = f"[aiIndex={index}]" if index >= 0 and len(data["candidates"]) > 1 else ""
+            source += f" rejected{candidate} " + rules.get(rule, f"#{rule}")
     choices = " ".join(group + compact(items) for group, items in options.items())
     return " ".join(filter(None, (kind, choices, compact(inputs), "→", action, f"({source})")))
 
@@ -502,7 +543,8 @@ def main():
                 matches.update(entry["seq"] for entry in groups.get(origin.get("requestId"), []))
         chosen &= matches
 
-    rules = {r["rule"]: rule_label(r) for r in events.get(1, {}).get("data", {}).get("rules", [])}
+    rules = {r["rule"]: f"#{r['rule']} {rule_label(r)}".rstrip()
+             for r in events.get(1, {}).get("data", {}).get("rules", [])}
     human = args.format == "human"
     previous = None
     for n, e in events.items():
@@ -518,6 +560,15 @@ def main():
                 print(f"#{n} missing snapshot", file=sys.stderr)
                 incomplete = True
             text = review(e, groups.get(n, []), rules, human and not (args.warnings or args.passes or args.fallbacks or args.event), names)
+            if text and e.get("solving"):
+                text = f"[C{e['solving']} solving] {text}"
+            elif text and data.get("chainIndex"):
+                # A response window follows the current link. It has no new link of its own yet.
+                index = data["chainIndex"]
+                if data["kind"] in ("SelectChain", "SelectEffectYn"):
+                    text = f"[after C{index}] {text}"
+                else:
+                    text = f"[C{index} activating] {text}"
         elif kind == "snapshot":
             if not human or args.event or events.get(n-1, {}).get("type") == "turn":
                 text = scene(data, None if human or args.event else previous)
@@ -537,20 +588,62 @@ def main():
             text = kind + " " + compact(data)
         elif kind == "duel_start":
             text = f"{data['duelId']} {data['executor']} {', '.join(filter(None, data['players']))}"
+            if "rule" in data:
+                text += f" rule={data['rule']}"
+            if "IsFirst" in data:
+                text += " first=" + ("BOT" if data["IsFirst"] else "OPP")
+            for zone in ("main", "extra", "side"):
+                if zone in data:
+                    text += f" {zone}={len(data[zone])}"
+        elif kind == "lp":
+            side = "BOT" if data["player"] == 0 else "OPP"
+            amount = f" {data['amount']}" if "amount" in data else ""
+            text = f"{side} {data['kind']}{amount} LP {data['before']}→{data['final']}"
+        elif kind == "shuffle":
+            side = "BOT" if data.get("player") == 0 else "OPP" if data.get("player") == 1 else ""
+            if "zone" in data:
+                text = f"{side} shuffles {data['zone']}"
+            elif "location" in data:
+                zone = LOCATIONS.get(data["location"], data["location"])
+                text = f"Shuffle {data['count']} set cards in {zone}"
+            else:
+                text = f"{side} {data['kind']}"
         elif kind == "preselection" and (data["stage"] == "discard" or args.event or args.fallbacks or args.warnings or args.unused):
             text = f"unused {unused[n]}" if n in unused else compact(data)
-        elif kind in ("reason", "shuffle") and not human:
+        elif kind == "reason" and not human:
             text = compact(data)
         elif kind == "selection" and (data.get("filled") or data.get("truncated")):
             text = compact(data)
         elif not text and kind not in ("decision", "response", "selection", "preselection", "hint", "summon",
-                                       "reason", "battle", "shuffle", "snapshot", "swap"):
+                                       "reason", "battle", "snapshot", "swap"):
             print(f"#{n} unknown event {kind}", file=sys.stderr)
             text = kind + " " + compact(data)
-        if text:
-            if kind != "duel_start" and "{card:" in text:
-                text = re.sub(r"\{card:([0-9]+)\}", lambda m: names.get(m[1], m[1]), text)
-            print(f"#{n} " + "".join(c if c.isprintable() else " " for c in text))
+        if not text:
+            continue
+        if isinstance(data, dict) and data.get("code") in ("PRESELECT_MISS", "AUTO_FILL"):
+            if e.get("requestId"):
+                text += f" request=#{e['requestId']}"
+            if data.get("selectionId") in created:
+                origin = events[data["selectionId"]]
+                if origin.get("requestId"):
+                    text += f" origin=#{origin['requestId']}"
+                if origin.get("rule"):
+                    rule = origin["rule"]
+                    text += " rule=" + rules.get(rule, f"#{rule}")
+                pref = origin["data"].get("preference", {})
+                key = pref.get("kind", "").lower()
+                expected = pref.get(key)
+                if key == "id" and expected is not None:
+                    expected = card_label(expected, names)
+                elif key == "ids" and expected:
+                    expected = [card_label(code, names) for code in expected]
+                elif key == "location":
+                    expected = LOCATIONS.get(expected, expected)
+                if expected is not None:
+                    text += " expected=" + compact(expected)
+        if kind != "duel_start" and "{card:" in text:
+            text = re.sub(r"\{card:([0-9]+)\}", lambda m: names.get(m[1], m[1]), text)
+        print(f"#{n} " + "".join(c if c.isprintable() else " " for c in text))
     return int(incomplete)
 
 
