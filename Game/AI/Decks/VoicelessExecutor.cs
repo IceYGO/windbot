@@ -114,11 +114,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Repos, DefaultMonsterRepos);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         private bool CanRitual()
         {
             if (!HasGuardian)

@@ -8345,11 +8345,6 @@ namespace WindBot.Game.AI.Decks
             return base.OnSelectLinkMaterial(cards, min, max);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override int OnSelectOption(IList<int> options)
         {
 

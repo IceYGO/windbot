@@ -95,11 +95,6 @@ namespace WindBot.Game.AI.Decks
                 (!Card.IsCode(CardId.Oppression, CardId.Mask) || !Bot.HasInSpellZone(Card.Id)) && DefaultSpellSet());
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         private bool HasPartner(int id)
         {
             return Bot.GetFaceupMonsters().Any(c => c.HasSetcode(0x103d) && !c.IsCode(id));

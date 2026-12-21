@@ -728,14 +728,6 @@ namespace WindBot.Game.AI.Decks
             return hasExtraOnField;
         }
 
-        /// <summary>
-        /// go first
-        /// </summary>
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override int OnSelectOption(IList<int> options)
         {
             // override for iris

@@ -227,11 +227,6 @@ namespace WindBot.Game.AI.Decks
                 AddExecutor(ExecutorType.Activate, id, FinalPendulumPlacement);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override void OnNewTurn()
         {
             if (Duel.Player == 0)

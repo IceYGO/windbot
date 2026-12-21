@@ -283,11 +283,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Repos, DefaultMonsterRepos);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override bool OnSelectYesNo(int desc)
         {
             return base.OnSelectYesNo(desc);

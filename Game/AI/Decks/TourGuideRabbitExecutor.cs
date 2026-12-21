@@ -157,11 +157,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpellSet, DefaultLimitedSpellSet);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override void OnNewTurn()
         {
             base.OnNewTurn();

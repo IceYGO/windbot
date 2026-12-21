@@ -144,11 +144,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpellSet, DefaultLimitedSpellSet);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         private bool CanTune(int tunerLevel, bool debris = false, ClientCard tribute = null)
         {
             // 调整尚未上场，按剩余等级只枚举非调整，排除孤火花即将解放的素材。

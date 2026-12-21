@@ -132,11 +132,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpellSet, DefaultLimitedSpellSet);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override IList<ClientCard> OnSelectCard(IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
         {
             ChainInfo solving = Duel.GetCurrentSolvingChainInfo();

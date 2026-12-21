@@ -1283,10 +1283,6 @@ namespace WindBot.Game.AI.Decks
             return base.OnPreBattleBetween(attacker, defender);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
         /*
         private bool GoblindberghSummon()
         {

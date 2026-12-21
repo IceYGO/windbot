@@ -4899,14 +4899,6 @@ namespace WindBot.Game.AI.Decks
 
         #region Lifecycle
 
-        /// <summary>
-        /// Always go first.
-        /// </summary>
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override void OnNewTurn()
         {
             summonCount = 1;

@@ -109,11 +109,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpellSet, () => !Card.IsCode(CardId.Offering) && DefaultLimitedSpellSet());
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         private bool Warwolf()
         {
             if (Card.Location == CardLocation.Grave)

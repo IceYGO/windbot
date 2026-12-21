@@ -121,11 +121,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpellSet, DefaultLimitedSpellSet);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         private bool Rabbit()
         {
             if (Card.IsDisabled())

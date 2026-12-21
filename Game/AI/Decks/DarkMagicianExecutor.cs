@@ -1577,11 +1577,6 @@ namespace WindBot.Game.AI.Decks
             AI.SelectCard(CardId.MagiciansRod, CardId.DarkMagician, CardId.ApprenticeLllusionMagician);
             return true;
         }
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         private bool VentriloauistsClaraAndLucikasp()
         {
             if (Bot.HasInSpellZone(CardId.LllusionMagic)) return false;
