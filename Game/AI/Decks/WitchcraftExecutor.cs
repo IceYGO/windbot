@@ -180,12 +180,6 @@ namespace WindBot.Game.AI.Decks
         bool MagiciansLeftHand_used = false;
         bool MagicianRightHand_used = false;
 
-        // go first
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         // reset the negated card in case of activated again
         public override void OnChainEnd()
         {

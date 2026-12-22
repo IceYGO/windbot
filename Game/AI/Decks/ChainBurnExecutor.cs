@@ -252,11 +252,6 @@ namespace WindBot.Game.AI.Decks
         int Ojama_count = 0;
         int HasAccuulatedFortune = 0;
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override void OnNewTurn()
         {
             if (Bot.HasInHand(CardId.SandaionTheTimelord) ||Bot.HasInHand(CardId.MichionTimelord))

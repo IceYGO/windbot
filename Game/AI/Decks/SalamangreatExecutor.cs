@@ -977,11 +977,6 @@ namespace WindBot.Game.AI.Decks
             base.OnNewTurn();
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public bool SpellSet()
         {
             if (Card.Id == CardId.Circle)

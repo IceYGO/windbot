@@ -231,6 +231,7 @@ namespace WindBot
                 Deck = query["deck"],
                 HostInfo = query["password"],
                 DeckFile = null,
+                DeckCode = query["deckcode"]?.Replace(' ', '+'),
             };
 
             if (string.IsNullOrWhiteSpace(info.Name))
@@ -260,6 +261,20 @@ namespace WindBot
                 if (!int.TryParse(query["hand"], out hand) || hand < 0 || hand > 3)
                     return new ApiResponse(HttpStatusCode.BadRequest, "`hand` parameter must be an integer from 0 to 3.");
                 info.Hand = hand;
+            }
+            if (query["seed"] != null)
+            {
+                int seed;
+                if (!int.TryParse(query["seed"], out seed) || seed <= 0)
+                    return new ApiResponse(HttpStatusCode.BadRequest, "`seed` parameter must be an integer from 1 to 2147483647.");
+                info.Seed = seed;
+            }
+            if (query["gofirst"] != null)
+            {
+                bool goFirst;
+                if (!bool.TryParse(query["gofirst"], out goFirst))
+                    return new ApiResponse(HttpStatusCode.BadRequest, "`gofirst` parameter must be true or false.");
+                info.GoFirst = goFirst;
             }
             if (query["chat"] != null)
             {

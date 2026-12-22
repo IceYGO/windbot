@@ -1238,14 +1238,6 @@ namespace WindBot.Game.AI.Decks
             return GetWelcomeOrBigWelcomeTarget(cards, welcomeId);
         }
 
-        /// <summary>
-        /// go first
-        /// </summary>
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-        
         public override bool OnSelectMonsterSummonOrSet(ClientCard card)
         {
             if (card.Attack > 0 && CheckCanDirectAttack()) return false;

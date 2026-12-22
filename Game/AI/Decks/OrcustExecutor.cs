@@ -200,12 +200,6 @@ namespace WindBot.Game.AI.Decks
             CardId.GhostBelleHauntedMansion
         };
 
-        public override bool OnSelectHand()
-        {
-            // go first
-            return true;
-        }
-
         public override void OnNewTurn()
         {
             NormalSummoned = false;

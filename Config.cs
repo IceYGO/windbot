@@ -27,12 +27,15 @@ namespace WindBot
             public const string Name = "WindBot";
             public const string Deck = null;
             public const string DeckFile = null;
+            public const string DeckCode = null;
             public const string Dialog = "default";
             public const string Host = "127.0.0.1";
             public const int Port = 7911;
             public const string HostInfo = "";
             public const int Version = 0x1362;
             public const int Hand = 0;
+            public const int Seed = 0;
+            public const bool GoFirst = false;
             public const bool Debug = false;
             public const bool Chat = true;
         }
@@ -48,12 +51,15 @@ namespace WindBot
         public static string Name { get; private set; }
         public static string Deck { get; private set; }
         public static string DeckFile { get; private set; }
+        public static string DeckCode { get; private set; }
         public static string Dialog { get; private set; }
         public static string Host { get; private set; }
         public static int Port { get; private set; }
         public static string HostInfo { get; private set; }
         public static int Version { get; private set; }
         public static int Hand { get; private set; }
+        public static int Seed { get; private set; }
+        public static bool GoFirst { get; private set; }
 
         public static bool Debug { get; internal set; }
         public static bool DebugPrintToConsole { get; private set; }
@@ -108,12 +114,15 @@ namespace WindBot
             Name = fields.GetString(nameof(Name), Defaults.Name);
             Deck = fields.GetString(nameof(Deck), Defaults.Deck);
             DeckFile = fields.GetString(nameof(DeckFile), Defaults.DeckFile);
+            DeckCode = fields.GetString(nameof(DeckCode), Defaults.DeckCode);
             Dialog = fields.GetString(nameof(Dialog), Defaults.Dialog);
             Host = fields.GetString(nameof(Host), Defaults.Host);
             Port = fields.GetInt(nameof(Port), Defaults.Port);
             HostInfo = fields.GetString(nameof(HostInfo), Defaults.HostInfo);
             Version = fields.GetInt(nameof(Version), Defaults.Version);
             Hand = fields.GetInt(nameof(Hand), Defaults.Hand);
+            Seed = ServerMode ? Defaults.Seed : fields.GetInt(nameof(Seed), Defaults.Seed);
+            GoFirst = fields.GetBool(nameof(GoFirst), Defaults.GoFirst);
             Debug = fields.GetBool(nameof(Debug), Defaults.Debug);
             DebugPrintToConsole = fields.GetBool(nameof(DebugPrintToConsole), true);
             string save = fields.GetString(nameof(DebugLogSave), nameof(DebugLogSaveMode.All));

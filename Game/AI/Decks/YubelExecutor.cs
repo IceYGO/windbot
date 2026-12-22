@@ -242,8 +242,6 @@ namespace WindBot.Game.AI.Decks
         bool throneSearched = false;     // after we chose the monster to search
         int throneDesiredPick = 0;       // preferred monster id to search
 
-        public override bool OnSelectHand() { return true; }
-
 
         private bool MonsterRepos()
         {

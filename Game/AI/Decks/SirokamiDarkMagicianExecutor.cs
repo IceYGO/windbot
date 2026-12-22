@@ -1820,11 +1820,6 @@ namespace WindBot.Game.AI.Decks
         //  覆盖
         // =====================================================================
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override CardPosition OnSelectPosition(int cardId, IList<CardPosition> positions)
         {
             // 师徒守备站场：2800/2300 不靠它打人，站着抽卡更稳
