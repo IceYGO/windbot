@@ -561,7 +561,7 @@ namespace WindBot.Game.AI.Decks
                         ClientCard target = cards.FirstOrDefault(card => card.IsCode(pair.Key));
                         if (target != null && pair.Value())
                         {
-                            SelectSTPlace(null, true);
+                            SelectSTPlace(avoidImpermanence: true);
                             return Util.CheckSelectCount(new List<ClientCard> { target }, cards, min, max);
                         }
                     }
@@ -609,14 +609,14 @@ namespace WindBot.Game.AI.Decks
                         if (checkPair.Value != null && !Bot.HasInHand(checkPair.Key) && !Bot.HasInGraveyard(checkPair.Key)
                             && !Bot.GetSpells().Any(card => card.IsCode(checkPair.Key) && card.IsFacedown()))
                         {
-                            SelectSTPlace(null, true);
+                            SelectSTPlace(avoidImpermanence: true);
                             return Util.CheckSelectCount(new List<ClientCard> { checkPair.Value }, cards, min, max);
                         }
                     }
                     if (welcomeCheck[CardId.BigWelcomeLabrynth] != null &&
                         !Bot.HasInHand(CardId.BigWelcomeLabrynth) && !Bot.GetSpells().Any(card => card.IsCode(CardId.BigWelcomeLabrynth) && card.IsFacedown()))
                     {
-                        SelectSTPlace(null, true);
+                        SelectSTPlace(avoidImpermanence: true);
                         return Util.CheckSelectCount(new List<ClientCard> { welcomeCheck[CardId.BigWelcomeLabrynth] }, cards, min, max);
                     }
 
@@ -628,7 +628,7 @@ namespace WindBot.Game.AI.Decks
                         ClientCard checkCard = cards.FirstOrDefault(card => card.IsCode(checkId));
                         if (checkCard != null)
                         {
-                            SelectSTPlace(null, true);
+                            SelectSTPlace(avoidImpermanence: true);
                             return Util.CheckSelectCount(new List<ClientCard> { checkCard }, cards, min, max);
                         }
                     }
@@ -1606,18 +1606,16 @@ namespace WindBot.Game.AI.Decks
         /// <summary>
         /// Select spell/trap's place randomly to avoid InfiniteImpermanence and so on.
         /// </summary>
-        /// <param name="card">Card to set(default current card)</param>
         /// <param name="avoidImpermanence">Whether need to avoid InfiniteImpermanence</param>
         /// <param name="avoidList">Whether need to avoid set in this place</param>
-        public void SelectSTPlace(ClientCard card = null, bool avoidImpermanence = false, List<int> avoidList = null)
+        private void SelectSTPlace(bool avoidImpermanence = false, List<int> avoidList = null)
         {
-            if (card == null) card = Card;
             List<int> list = new List<int>();
             for (int seq = 0; seq < 5; ++seq)
             {
                 if (Bot.SpellZone[seq] == null)
                 {
-                    if (card != null && card.Location == CardLocation.Hand && avoidImpermanence && infiniteImpermanenceNegatedColumns.Contains(seq)) continue;
+                    if (avoidImpermanence && infiniteImpermanenceNegatedColumns.Contains(seq)) continue;
                     if (avoidList != null && avoidList.Contains(seq)) continue;
                     list.Add(seq);
                 }
@@ -1789,7 +1787,7 @@ namespace WindBot.Game.AI.Decks
             if (Card.Location == CardLocation.Grave)
             {
                 activatedCardIdList.Add(Card.Id + 1);
-                SelectSTPlace(null, false);
+                SelectSTPlace();
                 return true;
             }
 
@@ -1881,7 +1879,7 @@ namespace WindBot.Game.AI.Decks
                         AI.SelectOption(1);
                         AI.SelectCard(pair.Key);
                         activatedCardIdList.Add(Card.Id);
-                        SelectSTPlace(setTarget, true);
+                        SelectSTPlace(avoidImpermanence: true);
                         return true;
                     }
                 }
@@ -2145,7 +2143,7 @@ namespace WindBot.Game.AI.Decks
                         AI.SelectNextCard(CardId.BigWelcomeLabrynth);
                         activatedCardIdList.Add(Card.Id);
                         furnitureActivating = true;
-                        SelectSTPlace(null, true);
+                        SelectSTPlace(avoidImpermanence: true);
                         return true;
                     }
                 }
@@ -2184,7 +2182,7 @@ namespace WindBot.Game.AI.Decks
                         } else {
                             AI.SelectNextCard(CardId.BigWelcomeLabrynth);
                         }
-                        SelectSTPlace(null, true);
+                        SelectSTPlace(avoidImpermanence: true);
                         return true;
                     }
                 }
@@ -2308,7 +2306,7 @@ namespace WindBot.Game.AI.Decks
                     if (CheckShouldNoMoreSpSummon(CardLocation.Grave) || GetEmptyMainMonsterZoneCount() + chainSummoningIdList.Count() <= 0) return false;
                     chainSummoningIdList.Add(Card.Id);
                 }
-                if (Card.IsCode(CardId.WelcomeLabrynth)) SelectSTPlace(Card, false);
+                if (Card.IsCode(CardId.WelcomeLabrynth)) SelectSTPlace();
                 activatedCardIdList.Add(Card.Id + 1);
                 return true;
             }
@@ -2432,7 +2430,7 @@ namespace WindBot.Game.AI.Decks
         public bool PotOfExtravaganceActivate()
         {
             if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
-            SelectSTPlace(Card, true);
+            SelectSTPlace(avoidImpermanence: true);
             activatedCardIdList.Add(Card.Id);
             AI.SelectOption(1);
             return true;
@@ -2686,7 +2684,7 @@ namespace WindBot.Game.AI.Decks
 
                 if (Card.Location == CardLocation.Hand)
                 {
-                    SelectSTPlace(Card, true);
+                    SelectSTPlace(avoidImpermanence: true);
                 }
                 AI.SelectCard(negateTarget);
                 currentDestroyCardList.Add(negateTarget);
@@ -4096,7 +4094,7 @@ namespace WindBot.Game.AI.Decks
                         return true;
                     } else
                     {
-                        SelectSTPlace(Card, false, avoidList);
+                        SelectSTPlace(avoidList: avoidList);
                         return true;
                     }
                 } else
@@ -4124,7 +4122,7 @@ namespace WindBot.Game.AI.Decks
             if (Card.IsCode(CardId.PotOfExtravagance, CardId.TransactionRollback, CardId.WelcomeLabrynth) && Bot.HasInHand(CardId.UnchainedSoulOfSharvara)
                 && !activatedCardIdList.Contains(CardId.UnchainedSoulOfSharvara))
             {
-                SelectSTPlace(Card, false);
+                SelectSTPlace();
                 return true;
             }
             // set to activate by cooclock
@@ -4133,13 +4131,13 @@ namespace WindBot.Game.AI.Decks
             if (!Card.IsCode(CardId.BigWelcomeLabrynth, CardId.WelcomeLabrynth, _CardId.InfiniteImpermanence, _CardId.DimensionalBarrier)) return false;
             if (haveLabrynth)
             {
-                SelectSTPlace(Card, true);
+                SelectSTPlace(avoidImpermanence: true);
                 return true;
             }
             if (!Card.IsCode(CardId.BigWelcomeLabrynth, CardId.WelcomeLabrynth)) return false;
             if (!summoned && Bot.Hand.Any(card => card.IsMonster() && card.Level <= 4 && card.HasSetcode(SetcodeLabrynth)))
             {
-                SelectSTPlace(Card, true);
+                SelectSTPlace(avoidImpermanence: true);
                 return true;
             }
 
