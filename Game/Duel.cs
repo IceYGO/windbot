@@ -116,6 +116,7 @@ namespace WindBot.Game
 
         public void AddCard(CardLocation loc, ClientCard card, int player, int seq, int pos, int id)
         {
+            card.Duel = this;
             card.Location = loc;
             card.Sequence = seq;
             card.Position = pos;

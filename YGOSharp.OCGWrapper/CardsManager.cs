@@ -8,11 +8,19 @@ namespace YGOSharp.OCGWrapper
     {
         private static IDictionary<int, Card> _cards;
 
+        internal static SqliteConnection CreateConnection(string databaseFullPath)
+        {
+            // The bundled provider treats unquoted commas, semicolons and equals signs as separators.
+            if (databaseFullPath.Contains("\""))
+                throw new System.ArgumentException("Double quotes are not supported in database paths.", nameof(databaseFullPath));
+            return new SqliteConnection("Data Source=\"" + databaseFullPath + "\";FailIfMissing=True");
+        }
+
         internal static void Init(string databaseFullPath)
         {
             _cards = new Dictionary<int, Card>();
 
-            using (SqliteConnection connection = new SqliteConnection("Data Source=" + databaseFullPath))
+            using (SqliteConnection connection = CreateConnection(databaseFullPath))
             {
                 connection.Open();
 

@@ -1,188 +1,193 @@
-﻿using YGOSharp.OCGWrapper.Enums;
-using System.Collections.Generic;
-using WindBot;
-using WindBot.Game;
-using WindBot.Game.AI;
+﻿using System.Collections.Generic;
+using System.Linq;
+using YGOSharp.OCGWrapper.Enums;
 
 namespace WindBot.Game.AI.Decks
 {
-    // NOT FINISHED YET
-    [Deck("CyberDragon", "AI_CyberDragon", "NotFinished")]
+    [Deck("CyberDragon", "AI_CyberDragon")]
     public class CyberDragonExecutor : DefaultExecutor
     {
-        bool PowerBondUsed = false;
-
         public class CardId
         {
-            public const int CyberLaserDragon = 4162088;
-            public const int CyberBarrierDragon = 68774379;
-            public const int CyberDragon = 70095154;
-            public const int CyberDragonDrei = 59281922;
-            public const int CyberPhoenix = 3370104;
-            public const int ArmoredCybern = 67159705;
-            public const int ProtoCyberDragon = 26439287;
-            public const int CyberKirin = 76986005;
-            public const int CyberDragonCore = 23893227;
-            public const int CyberValley = 3657444;
-            public const int Raigeki = 12580477;
-            public const int DarkHole = 53129443;
-            public const int DifferentDimensionCapsule = 11961740;
-            public const int Polymerization = 24094653;
-            public const int PowerBond = 37630732;
-            public const int EvolutionBurst = 52875873;
-            public const int PhotonGeneratorUnit = 66607691;
-            public const int DeFusion = 95286165;
-            public const int BottomlessTrapHole = 29401950;
-            public const int MirrorForce = 44095762;
-            public const int AttackReflectorUnit = 91989718;
-            public const int CyberneticHiddenTechnology = 92773018;
-            public const int CallOfTheHaunted = 97077563;
-            public const int SevenToolsOfTheBandit = 3819470;
-            public const int CyberTwinDragon = 74157028;
-            public const int CyberEndDragon = 1546123;
-            public const int CyberDragonNova = 58069384;
+            public const int Dragon = 70095154;
+            public const int Core = 23893227;
+            public const int Herz = 56364287;
+            public const int Nachster = 1142880;
+            public const int Soldier = 46659709;
+            public const int Jizukiru = 63941210;
+            public const int Drei = 59281922;
+            public const int Emergency = 60600126;
+            public const int Repair = 86686671;
+            public const int Revsystem = 33041277;
+            public const int Duplication = 63995093;
+            public const int Overload = 3659803;
+            public const int Bond = 37630732;
+            public const int Duster = 18144507;
+            public const int Reborn = 83764718;
+            public const int Overflow = 82428674;
+            public const int Hole = 53129443;
+            public const int Nova = 58069384;
+            public const int Infinity = 10443957;
+            public const int Rampage = 84058253;
+            public const int Fortress = 79229522;
+            public const int Megafleet = 87116928;
+            public const int Twin = 74157028;
+            public const int End = 1546123;
         }
 
         public CyberDragonExecutor(GameAI ai, Duel duel)
             : base(ai, duel)
         {
-            AddExecutor(ExecutorType.SpellSet, CardId.DeFusion);
-
-            AddExecutor(ExecutorType.Activate, CardId.DifferentDimensionCapsule, Capsule);
-            AddExecutor(ExecutorType.Activate, CardId.Raigeki, DefaultRaigeki);
-            AddExecutor(ExecutorType.Activate, CardId.Polymerization, PolymerizationEffect);
-            AddExecutor(ExecutorType.Activate, CardId.PowerBond, PowerBondEffect);
-            AddExecutor(ExecutorType.Activate, CardId.EvolutionBurst, EvolutionBurstEffect);
-            AddExecutor(ExecutorType.Activate, CardId.DarkHole, DefaultDarkHole);
-            AddExecutor(ExecutorType.Activate, CardId.PhotonGeneratorUnit);
-            AddExecutor(ExecutorType.Activate, CardId.DeFusion, DeFusionEffect);
-
-            AddExecutor(ExecutorType.Activate, CardId.BottomlessTrapHole, DefaultBottomlessTrapHole);
-            AddExecutor(ExecutorType.Activate, CardId.MirrorForce, DefaultUniqueTrap);
-            AddExecutor(ExecutorType.Activate, CardId.AttackReflectorUnit);
-            AddExecutor(ExecutorType.Activate, CardId.SevenToolsOfTheBandit, DefaultTrap);
-            AddExecutor(ExecutorType.Activate, CardId.CallOfTheHaunted, DefaultCallOfTheHaunted);
-
-            AddExecutor(ExecutorType.SummonOrSet, CardId.CyberDragonDrei, NoCyberDragonSpsummon);
-            AddExecutor(ExecutorType.SummonOrSet, CardId.CyberPhoenix, NoCyberDragonSpsummon);
-            AddExecutor(ExecutorType.Summon, CardId.CyberValley, NoCyberDragonSpsummon);
-            AddExecutor(ExecutorType.MonsterSet, CardId.CyberDragonCore, NoCyberDragonSpsummon);
-            AddExecutor(ExecutorType.MonsterSet, CardId.ArmoredCybern, ArmoredCybernSet);
-            AddExecutor(ExecutorType.SummonOrSet, CardId.ProtoCyberDragon, ProtoCyberDragonSummon);
-            AddExecutor(ExecutorType.Summon, CardId.CyberKirin, CyberKirinSummon);
-
-            AddExecutor(ExecutorType.SpSummon, CardId.CyberDragon);
-            AddExecutor(ExecutorType.SpSummon, CardId.CyberEndDragon);
-            AddExecutor(ExecutorType.SpSummon, CardId.CyberTwinDragon);
-            AddExecutor(ExecutorType.SpSummon, CardId.CyberBarrierDragon);
-            AddExecutor(ExecutorType.SpSummon, CardId.CyberLaserDragon);
-
-            AddExecutor(ExecutorType.Activate, CardId.CyberBarrierDragon);
-            AddExecutor(ExecutorType.Activate, CardId.CyberLaserDragon);
-            AddExecutor(ExecutorType.Activate, CardId.CyberDragonDrei);
-            AddExecutor(ExecutorType.Activate, CardId.CyberPhoenix);
-            AddExecutor(ExecutorType.Activate, CardId.CyberKirin);
-            AddExecutor(ExecutorType.Activate, CardId.ArmoredCybern, ArmoredCybernEffect);
-            AddExecutor(ExecutorType.Activate, CardId.CyberValley);
-
+            AddExecutor(ExecutorType.Activate, CardId.Infinity, InfinityEffect);
+            AddExecutor(ExecutorType.Activate, CardId.Overflow, () => Card.Location == CardLocation.Grave || Enemy.GetFieldCount() > 0 && (Duel.Player == 0 || Enemy.GetMonsterCount() > 0));
+            AddExecutor(ExecutorType.Activate, CardId.Duster, DefaultHarpiesFeatherDusterFirst);
+            AddExecutor(ExecutorType.Activate, CardId.Hole, DefaultDarkHole);
+            AddExecutor(ExecutorType.SpSummon, CardId.Jizukiru, () => (Bot.HasInHandOrHasInMonstersZone(new[] { CardId.Dragon, CardId.Core, CardId.Herz, CardId.Drei, CardId.Nachster }) ||
+                Bot.HasInHand(CardId.Emergency) || Bot.HasInMonstersZone(CardId.Infinity)) && DefaultKaijuSpsummon());
+            AddExecutor(ExecutorType.SpSummon, CardId.Dragon);
+            AddExecutor(ExecutorType.Activate, CardId.Core, () => Card.Location == CardLocation.Grave);
+            AddExecutor(ExecutorType.Activate, CardId.Emergency, () => Card.Location != CardLocation.Grave);
+            AddExecutor(ExecutorType.Summon, CardId.Core);
+            AddExecutor(ExecutorType.Activate, CardId.Herz);
+            AddExecutor(ExecutorType.Activate, CardId.Drei, () =>
+            {
+                // Drei applies the restriction as a cost, even if the level change is negated.
+                if (Card.Location == CardLocation.MonsterZone)
+                    resolvedEffectIdList.Add(CardId.Drei);
+                return true;
+            });
+            AddExecutor(ExecutorType.Activate, CardId.Nachster, () => Card.Location == CardLocation.MonsterZone);
+            AddExecutor(ExecutorType.Activate, CardId.Duplication);
+            AddExecutor(ExecutorType.SpSummon, CardId.Megafleet, () => Enemy.GetMonstersExtraZoneCount() > 0);
+            AddExecutor(ExecutorType.SpSummon, CardId.Fortress, () => Enemy.GetMonsters().Any(c => c.IsFaceup() && c.HasRace(CardRace.Machine)));
+            AddExecutor(ExecutorType.Activate, CardId.Nova, () => Card.Location == CardLocation.Grave || ActivateDescription == Util.GetStringId(CardId.Nova, 0));
+            AddExecutor(ExecutorType.SpSummon, CardId.Infinity);
+            AddExecutor(ExecutorType.SpSummon, CardId.Nova);
+            AddExecutor(ExecutorType.Activate, CardId.Repair);
+            AddExecutor(ExecutorType.Activate, CardId.Soldier, SoldierEffect);
+            AddExecutor(ExecutorType.Activate, CardId.Nachster, NachsterEffect);
+            AddExecutor(ExecutorType.Activate, CardId.Revsystem);
+            AddExecutor(ExecutorType.Summon, CardId.Nachster);
+            AddExecutor(ExecutorType.Summon, CardId.Drei);
+            AddExecutor(ExecutorType.Summon, CardId.Herz);
+            AddExecutor(ExecutorType.Activate, CardId.Reborn, () =>
+            {
+                int[] priority = { CardId.Infinity, CardId.Nova, CardId.Rampage, CardId.Dragon, CardId.Soldier };
+                if (!resolvedEffectIdList.Any(id => id == CardId.Drei || id == CardId.Nachster || id == CardId.Herz))
+                    return DefaultMonsterReborn(priority);
+                List<ClientCard> machines = Bot.GetGraveyardMonsters().Concat(Enemy.GetGraveyardMonsters())
+                    .Where(c => c.HasRace(CardRace.Machine) && c.IsCanRevive() && (c.IsCode(priority) || c.Attack >= 1800))
+                    .OrderByDescending(c => c.IsCode(CardId.Infinity, CardId.Nova)).ThenByDescending(c => c.IsCode(CardId.Rampage))
+                    .ThenByDescending(c => c.Attack).ToList();
+                if (machines.Count == 0)
+                    return false;
+                AI.SelectCard(machines);
+                return true;
+            });
+            AddExecutor(ExecutorType.Activate, CardId.Rampage, () => Util.GetBestEnemySpell(canBeTarget: true) != null ||
+                CurrentTiming == -1 && ActivateDescription == 0 && Duel.MainPhase.CanBattlePhase);
+            AddExecutor(ExecutorType.Activate, CardId.Bond, () => Duel.MainPhase.CanBattlePhase && Bot.LifePoints > 2100);
+            AddExecutor(ExecutorType.Activate, CardId.Overload, () => Bot.Graveyard.Count(c => c.IsCode(CardId.Dragon, CardId.Core, CardId.Herz, CardId.Nachster, CardId.Drei)) >= 2 ||
+                !Bot.HasInMonstersZone(new[] { CardId.Infinity, CardId.Rampage }));
             AddExecutor(ExecutorType.SpellSet, DefaultSpellSet);
             AddExecutor(ExecutorType.Repos, DefaultMonsterRepos);
         }
 
-        private bool CyberDragonInHand()  { return Bot.HasInHand(CardId.CyberDragon); }
-        private bool CyberDragonInGraveyard()  { return Bot.HasInGraveyard(CardId.CyberDragon); }
-        private bool CyberDragonInMonsterZone() { return Bot.HasInMonstersZone(CardId.CyberDragon); }
-        private bool CyberDragonIsBanished() { return Bot.HasInBanished(CardId.CyberDragon); }
-
-        private bool Capsule()
+        public override void OnChainSolved(int chainIndex)
         {
-            IList<int> SelectedCard = new List<int>();
-            SelectedCard.Add(CardId.PowerBond);
-            SelectedCard.Add(CardId.DarkHole);
-            SelectedCard.Add(CardId.Raigeki);
-            AI.SelectCard(SelectedCard);
-            return true;
+            ChainInfo info = Duel.GetCurrentSolvingChainInfo();
+            if (info != null && info.ActivatePlayer == 0 && info.HasLocation(CardLocation.MonsterZone) &&
+                info.IsActivateCode(CardId.Nachster, CardId.Herz) && !Duel.IsCurrentSolvingChainNegated())
+                resolvedEffectIdList.Add(info.ActivateId);
+            base.OnChainSolved(chainIndex);
         }
 
-        private bool PolymerizationEffect()
+        public override bool OnSelectHand()
         {
-            if (Bot.MonsterZone.GetCardCount(CardId.CyberDragon) + Bot.MonsterZone.GetCardCount(CardId.ProtoCyberDragon) + Bot.MonsterZone.GetCardCount(CardId.CyberDragonDrei) + Bot.Hand.GetCardCount(CardId.CyberDragon) >= 3)
-                AI.SelectCard(CardId.CyberEndDragon);
-            else
-                AI.SelectCard(CardId.CyberTwinDragon);
-            return true;
+            return false;
         }
 
-        private bool PowerBondEffect()
+        public override CardPosition OnSelectPosition(int cardId, IList<CardPosition> positions)
         {
-            PowerBondUsed = true;
-            if (Bot.MonsterZone.GetCardCount(CardId.CyberDragon) + Bot.MonsterZone.GetCardCount(CardId.ProtoCyberDragon) + Bot.Hand.GetCardCount(CardId.CyberDragon) + Bot.Graveyard.GetCardCount(CardId.CyberDragon) + Bot.Hand.GetCardCount(CardId.CyberDragonCore) + Bot.Graveyard.GetCardCount(CardId.CyberDragonCore) + Bot.Graveyard.GetCardCount(CardId.CyberDragonDrei) + Bot.MonsterZone.GetCardCount(CardId.CyberDragonDrei) >= 3)
-                AI.SelectCard(CardId.CyberEndDragon);
-            else
-                AI.SelectCard(CardId.CyberTwinDragon);
-            return true;
+            // 两只接触融合怪兽的印刷攻击力为零，出场后才按素材数量计算。
+            if ((cardId == CardId.Megafleet || cardId == CardId.Fortress) && positions.Contains(CardPosition.FaceUpAttack))
+                return CardPosition.FaceUpAttack;
+            return base.OnSelectPosition(cardId, positions);
         }
 
-        private bool EvolutionBurstEffect()
+        private bool InfinityEffect()
         {
-            ClientCard bestMy = Bot.GetMonsters().GetHighestAttackMonster();
-            if (bestMy == null || !Util.IsOneEnemyBetterThanValue(bestMy.Attack, false))
+            if (Duel.CurrentChain.Count > 0)
+                return Duel.LastChainPlayer == 1;
+            ClientCard target = Enemy.GetMonsters().Where(c => c.IsAttack() && c.IsFaceup() && !c.IsShouldNotBeTarget() &&
+                !c.IsShouldNotBeMonsterTarget())
+                .OrderByDescending(c => c.Attack).FirstOrDefault();
+            if (target == null)
                 return false;
-            else
-                AI.SelectCard(Enemy.MonsterZone.GetHighestAttackMonster());
+            AI.SelectCard(target);
             return true;
         }
 
-        private bool NoCyberDragonSpsummon()
-        {
-            if (CyberDragonInHand() && (Bot.GetMonsterCount() == 0 && Enemy.GetMonsterCount() != 0))
-                return false;
-            return true;
-        }
-
-        private bool ArmoredCybernSet()
-        {
-            if (CyberDragonInHand() && (Bot.GetMonsterCount() == 0 && Enemy.GetMonsterCount() != 0) || (Bot.HasInHand(CardId.CyberDragonDrei) || Bot.HasInHand(CardId.CyberPhoenix)) && !Util.IsOneEnemyBetterThanValue(1800,true))
-                return false;
-            return true;
-        }
-
-        private bool ProtoCyberDragonSummon()
-        {
-            if (Bot.Hand.GetCardCount(CardId.CyberDragon) + Bot.MonsterZone.GetCardCount(CardId.CyberDragon) + Bot.MonsterZone.GetCardCount(CardId.CyberDragonCore) >= 1 && Bot.HasInHand(CardId.Polymerization) || Bot.Hand.GetCardCount(CardId.CyberDragon) + Bot.MonsterZone.GetCardCount(CardId.CyberDragon) + Bot.Graveyard.GetCardCount(CardId.CyberDragon) + Bot.Graveyard.GetCardCount(CardId.CyberDragonCore) >= 1 && Bot.HasInHand(CardId.PowerBond))
-                return true;
-            if (CyberDragonInHand() && (Bot.GetMonsterCount() == 0 && Enemy.GetMonsterCount() != 0) || (Bot.HasInHand(CardId.CyberDragonDrei) || Bot.HasInHand(CardId.CyberPhoenix)) && !Util.IsOneEnemyBetterThanValue(1800, true))
-                return false;
-            return true;
-        }
-
-        private bool CyberKirinSummon()
-        {
-            return PowerBondUsed;
-        }
-
-        private bool ArmoredCybernEffect()
+        private bool SoldierEffect()
         {
             if (Card.Location == CardLocation.Hand)
-                return true;
-            else if (Card.Location == CardLocation.SpellZone)
-            {
-                if (Util.IsOneEnemyBetterThanValue(Bot.GetMonsters().GetHighestAttackMonster().Attack, true))
-                    if (ActivateDescription == Util.GetStringId(CardId.ArmoredCybern, 2))
-                        return true;
-                return false;
-            }
-            return false;
+                AI.SelectCard(CardId.Herz, CardId.Dragon, CardId.Drei, CardId.Jizukiru, CardId.Nachster, CardId.Core, CardId.Soldier);
+            return true;
         }
 
-        private bool DeFusionEffect()
+        private bool NachsterEffect()
         {
-            if (Duel.Phase == DuelPhase.Battle)
+            if (Card.Location != CardLocation.Hand || (!Bot.HasInHand(new[] { CardId.Herz, CardId.Dragon, CardId.Soldier }) &&
+                !Bot.Graveyard.Any(c => c.Attack == 2100 || c.Defense == 2100) && !Bot.HasInHand(CardId.Duplication)))
+                return false;
+            AI.SelectCard(CardId.Herz, CardId.Dragon, CardId.Soldier, CardId.Drei, CardId.Jizukiru, CardId.Nachster, CardId.Core);
+            return true;
+        }
+
+        public override IList<ClientCard> OnSelectCard(IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
+        {
+            ClientCard source = Duel.GetCurrentChainCard();
+            if (source != null && source.Controller == 0 && source.IsCode(CardId.Infinity) && hint == HintMsg.RemoveXyz)
+                return cards.OrderByDescending(c => c.IsCode(CardId.Herz, CardId.Nova)).ThenByDescending(c => c.Controller == 0).Take(min).ToList();
+            if (source != null && source.Controller == 0 && source.IsCode(CardId.Nachster) && hint == HintMsg.SpSummon)
+                return cards.OrderByDescending(c => c.IsCode(CardId.Infinity, CardId.Nova)).ThenByDescending(c => c.IsCode(CardId.Rampage)).Take(min).ToList();
+            if (source != null && source.Controller == 0 && source.IsCode(CardId.Rampage) && hint == HintMsg.Destroy)
+                return cards.Where(c => c.Controller == 1).OrderByDescending(c => c.IsFacedown()).Take(max).ToList();
+
+            ChainInfo info = Duel.GetCurrentSolvingChainInfo();
+            if (info != null && info.ActivatePlayer == 0)
             {
-                if (!Bot.HasAttackingMonster())
-                    return true;
+                if (info.IsActivateCode(CardId.Emergency, CardId.Repair) && hint == HintMsg.AddToHand)
+                {
+                    int search = info.IsActivateCode(CardId.Repair) ? (Bot.HasInHand(CardId.Soldier) ? CardId.Herz : CardId.Soldier) :
+                        Bot.HasInHandOrHasInMonstersZone(CardId.Core) ? CardId.Herz : CardId.Core;
+                    return cards.OrderByDescending(c => c.IsCode(search)).ThenByDescending(c => c.IsCode(CardId.Nachster))
+                        .ThenByDescending(c => c.IsCode(CardId.Dragon)).Take(min).ToList();
+                }
+                if (info.IsActivateCode(CardId.Core) && hint == HintMsg.AddToHand)
+                {
+                    int search = Bot.HasInGraveyard(CardId.Herz) && !Bot.HasInHand(CardId.Soldier) ? CardId.Repair :
+                        Bot.HasInHand(CardId.Emergency) || Bot.HasInHand(CardId.Duplication) ? CardId.Overflow : CardId.Emergency;
+                    return cards.OrderByDescending(c => c.IsCode(search)).ThenByDescending(c => c.IsCode(CardId.Revsystem)).Take(min).ToList();
+                }
+                if (info.IsActivateCode(CardId.Duplication) && hint == HintMsg.SpSummon)
+                    return cards.Take(max).ToList();
+                if (info.IsActivateCode(CardId.Rampage) && hint == HintMsg.ToGrave)
+                    return cards.OrderByDescending(c => c.IsCode(CardId.Herz)).ThenByDescending(c => c.IsCode(CardId.Core)).Take(max).ToList();
+                if (info.IsActivateCode(CardId.Overflow) && hint == HintMsg.Remove)
+                    return cards.OrderByDescending(c => c.Location == CardLocation.Grave).GroupBy(c => c.Level)
+                        .Select(g => g.First()).Take(max).ToList();
+                if (info.IsActivateCode(CardId.Overflow) && hint == HintMsg.Destroy)
+                    return cards.OrderByDescending(c => c == Util.GetBestEnemyCard()).ThenByDescending(c => c.Attack).Take(min).ToList();
+                if (info.IsActivateCode(CardId.Bond, CardId.Overload, CardId.Nova) && hint == HintMsg.SpSummon)
+                    return cards.OrderByDescending(c => c.IsCode(info.HasLocation(CardLocation.Grave) ? CardId.End : CardId.Rampage))
+                        .ThenByDescending(c => c.Attack).Take(min).ToList();
+                if (info.IsActivateCode(CardId.Bond, CardId.Overload) && hint == HintMsg.FusionMaterial)
+                    return cards.OrderByDescending(c => c.Location == CardLocation.Grave).ThenBy(c => c.Attack).Take(min).ToList();
             }
-            return false;
+            if (info == null && source == null && hint == HintMsg.FusionMaterial)
+                return cards.OrderByDescending(c => c.Controller).ThenBy(c => c.Attack).Take(min).ToList();
+            return base.OnSelectCard(cards, min, max, hint, cancelable);
         }
     }
 }

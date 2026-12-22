@@ -200,12 +200,6 @@ namespace WindBot.Game.AI.Decks
             CardId.GhostBelleHauntedMansion
         };
 
-        public override bool OnSelectHand()
-        {
-            // go first
-            return true;
-        }
-
         public override void OnNewTurn()
         {
             NormalSummoned = false;
@@ -565,7 +559,7 @@ namespace WindBot.Game.AI.Decks
                 if (c != null)
                 {
                     selected.Add(c);
-                    if (selected.Count == 2 && Util.GetBotAvailZonesFromExtraDeck(selected) == 0)
+                    if (selected.Count == 2 && Util.GetBotAvailZonesFromExtraDeck(selected, CardType.Link) == 0)
                         selected.Remove(c);
                 }
             }
@@ -625,12 +619,10 @@ namespace WindBot.Game.AI.Decks
 
         private bool KnightmarePhoenixSummon()
         {
-            if (!KnightmareMermaidSummon())
-                return false;
             if (!Bot.HasInExtra(CardId.KnightmareMermaid))
                 return false;
 
-            int[] firstMats = new[] {
+            int[] mats = new[] {
                 CardId.JetSynchron,
                 CardId.CrystronNeedlefiber,
                 CardId.SkyStrikerMechaHornetDronesToken,
@@ -639,18 +631,10 @@ namespace WindBot.Game.AI.Decks
                 CardId.SkyStrikerAceKagari,
                 CardId.ArmageddonKnight,
                 CardId.TrickstarCandina,
-                CardId.TrickstarCarobein
-            };
-            if (Bot.MonsterZone.GetMatchingCardsCount(card => card.IsCode(firstMats)) >= 2)
-            {
-                AI.SelectMaterials(firstMats);
-                return true;
-            }
-            int[] secondMats = new[] {
+                CardId.TrickstarCarobein,
                 CardId.OrcustCymbalSkeleton,
                 CardId.OrcustHarpHorror,
                 CardId.DestrudoTheLostDragonsFrisson,
-                CardId.JetSynchron,
                 CardId.AshBlossomJoyousSpring,
                 CardId.GhostBelleHauntedMansion,
                 CardId.ThePhantomKnightsofSilentBoots,
@@ -658,30 +642,23 @@ namespace WindBot.Game.AI.Decks
                 CardId.MaxxC,
                 CardId.SalamangreatAlmiraj
             };
-            int[] mats = firstMats.Concat(secondMats).ToArray();
-            if (Bot.MonsterZone.GetMatchingCardsCount(card => card.IsCode(mats)) >= 2)
-            {
-                AI.SelectMaterials(mats);
-                return true;
-            }
-            return false;
+            if (Bot.GetFaceupMonsters().Where(card => card.IsCode(mats)).Select(card => card.CurrentCode).Distinct().Count() < 2)
+                return false;
+            if (!KnightmareMermaidSummon())
+                return false;
+            AI.SelectMaterials(mats);
+            return true;
         }
 
         private bool KnightmarePhoenixEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
-            int costcount = Bot.Hand.GetMatchingCardsCount(card => card.IsCode(HandCosts));
-            ClientCard target = Enemy.SpellZone.GetFloodgate();
-            ClientCard anytarget = Enemy.SpellZone.GetFirstMatchingCard(card => !card.OwnTargets.Any(cont => cont.IsCode(CardId.TrickstarLightStage)));
-            if ((costcount > 1 && anytarget != null) || (Bot.GetHandCount() > 1 && target != null))
-            {
-                AI.SelectCard(HandCosts);
-                if (target == null)
-                    target = anytarget;
-                AI.SelectNextCard(target);
-                return true;
-            }
-            return false;
+            if (Bot.Hand.Count < 2)
+                return false;
+            List<ClientCard> targets = DefaultKnightmareTargets(Card.Id);
+            ClientCard target = targets.GetFloodgate();
+            if (target == null && Bot.Hand.Count(c => c.IsCode(HandCosts)) > 1)
+                target = targets.FirstOrDefault(c => !c.OwnTargets.Any(t => t.IsCode(CardId.TrickstarLightStage)));
+            return DefaultKnightmareEffect(target, () => AI.SelectCard(HandCosts));
         }
 
         private bool KnightmareMermaidSummon()
@@ -952,7 +929,7 @@ namespace WindBot.Game.AI.Decks
                 if (c != null)
                 {
                     selected.Add(c);
-                    if (selected.Count == 2 && Util.GetBotAvailZonesFromExtraDeck(selected) == 0)
+                    if (selected.Count == 2 && Util.GetBotAvailZonesFromExtraDeck(selected, CardType.Link) == 0)
                         selected.Remove(c);
                 }
             }
@@ -990,8 +967,7 @@ namespace WindBot.Game.AI.Decks
             mats.Sort(CardContainer.CompareCardAttack);
             mats.Reverse();
 
-            List<ClientCard> selected = Util.GetLinkMaterials(mats, 4, 3, 4)
-                .FirstOrDefault(materials => Util.GetBotAvailZonesFromExtraDeck(materials) > 0);
+            List<ClientCard> selected = Util.GetLinkMaterials(mats, 4, 3, 4).FirstOrDefault();
             if (selected != null)
             {
                 AI.SelectMaterials(selected);

@@ -115,12 +115,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Repos, MonsterRepos);
         }
 
-        public override bool OnSelectHand()
-        {
-            // go first
-            return true;
-        }
-
         public override void OnNewTurn()
         {
             // reset
@@ -477,7 +471,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Duel.LastChainPlayer == 0)
                 return false;
-            ClientCard target = Util.GetBestEnemyCard(true);
+            ClientCard target = Util.GetBestEnemyCard(true, true);
             if (target == null)
                 return false;
             AI.SelectCard(
@@ -571,7 +565,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool MonsterRebornEffect()
         {
-            AI.SelectCard(
+            return DefaultMonsterReborn(new[] {
                 CardId.Ratpier,
                 CardId.Whiptail,
                 CardId.InvokedMechaba,
@@ -580,8 +574,7 @@ namespace WindBot.Game.AI.Decks
                 CardId.Tigermortar,
                 CardId.Chakanine,
                 CardId.Broadbull
-                );
-            return true;
+            });
         }
 
         private bool MonsterRepos()

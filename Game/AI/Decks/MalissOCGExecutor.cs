@@ -730,12 +730,8 @@ namespace WindBot.Game.AI.Decks
                                 || (Bot.HasInExtra(CardId.Link_Decoder) && Bot.GetMonsters().Any(i => i.Level <= 4 && i.HasRace(CardRace.Cyberse)) && Count.CheckCard(CardId.Dimension_Shifter))
                                 || (Bot.HasInExtra(CardId.Haggard_Lizardose)
                                     && !Count.CheckCard(CardId.Dimension_Shifter)
-                                        && Count.CheckCard(CardId.Artifact_Lancea)
-                                            && Bot.GetMonsters()
-                                                .Where(i => i.IsFaceup() && (!i.HasType(CardType.Link) || i.LinkCount < 2)).ToList()
-                                                .GroupBy(i => i.Id)
-                                                .Select(i => i.First())
-                                                .Count() >= 2)
+                                    && Count.CheckCard(CardId.Artifact_Lancea)
+                                    && GetLizardoseMaterials(Bot.GetFaceupMonsters()) != null)
                             )
                         )
                             return Util.CheckSelectCount(cards.Where(i => i.IsCode(CardId.Wizard_Ignister)).ToList(), cards, min, max);
@@ -1230,42 +1226,37 @@ namespace WindBot.Game.AI.Decks
         {
             return Bot.Graveyard.Any(i => i.HasType(CardType.Monster) && i.Attack <= 2000);
         }
+        private List<ClientCard> GetLizardoseMaterials(IList<ClientCard> candidates)
+        {
+            // 同名怪兽占据的区域不同，可能只有其中一张能腾出连接端。
+            return Util.GetLinkMaterials(candidates, 2, 2, 2, c => !c.HasType(CardType.Link) || c.LinkCount < 2)
+                .FirstOrDefault(pair => pair[0].CurrentCode != pair[1].CurrentCode);
+        }
+
         private bool SP_Haggard_Lizardose()
         {
-            List<ClientCard> cards = Bot.GetFaceupMonsters().Where(i => !i.HasType(CardType.Link) || i.LinkCount < 2)
-                .GroupBy(i => i.Id)
-                .Select(i => i.First())
-                .ToList();
-            List<ClientCard> selectedMaterials = Util.GetLinkMaterials(cards, 2, 2, 2).FirstOrDefault();
-            if (selectedMaterials == null)
-                return false;
-            if (!Count.CheckCard(CardId.Dimension_Shifter) && Count.CheckCard(CardId.Artifact_Lancea) && cards.Any(i => i.HasSetcode(SetCode.Maliss) && Count.CheckCardRemoved(i.Id)))
+            List<ClientCard> cards = Bot.GetFaceupMonsters();
+            bool banishInstead = !Count.CheckCard(CardId.Dimension_Shifter) && Count.CheckCard(CardId.Artifact_Lancea);
+            if (banishInstead && cards.Any(i => (!i.HasType(CardType.Link) || i.LinkCount < 2)
+                && i.HasSetcode(SetCode.Maliss) && Count.CheckCardRemoved(i.Id)))
             {
-                List<ClientCard> materials = cards.Where(i => Count.CheckCardRemoved(i.Id) && i.HasSetcode(SetCode.Maliss)).ToList();
-                materials.AddRange(cards.Where(i => !Count.CheckCardRemoved(i.Id) && i.HasSetcode(SetCode.Maliss)));
-                materials.AddRange(cards.Where(i => ! i.HasSetcode(SetCode.Maliss)));
-                selectedMaterials = Util.GetLinkMaterials(materials, 2, 2, 2).FirstOrDefault();
-                if (selectedMaterials == null) return false;
-                AI.SelectMaterials(selectedMaterials);
-                return true;
+                cards = cards.OrderByDescending(i => i.HasSetcode(SetCode.Maliss) && Count.CheckCardRemoved(i.Id))
+                    .ThenByDescending(i => i.HasSetcode(SetCode.Maliss)).ToList();
             }
-            if (Bot.HasInExtra(CardId.Splash_Mage))
-                return false;
-            bool chk = false;
-            if (!Count.CheckCard(CardId.Dimension_Shifter) && Count.CheckCard(CardId.Artifact_Lancea))
-                chk = Bot.Graveyard.Any(i => i.HasType(CardType.Monster) && i.BaseAttack <= 2000 && Count.CheckCardRemoved(i.Id) && Count.CheckCard(i.Id) && i.HasSetcode(SetCode.Maliss));
             else
-                chk = Bot.GetMonsters().Any(i => i.HasType(CardType.Monster) && Count.CheckCardRemoved(i.Id) && i.BaseAttack <= 2000 && i.HasSetcode(SetCode.Maliss))
-                    || Bot.Graveyard.Any(i => i.HasType(CardType.Monster) && Count.CheckCardRemoved(i.Id) && i.BaseAttack <= 2000 && i.HasSetcode(SetCode.Maliss));
-            if (chk)
             {
-                List<ClientCard> materials = cards.Where(i => i.BaseAttack <= 2000 && Count.CheckCardRemoved(i.Id) && i.HasSetcode(SetCode.Maliss)).ToList();
-                materials.AddRange(cards.Where(i => !materials.Contains(i)));
-                selectedMaterials = Util.GetLinkMaterials(materials, 2, 2, 2).FirstOrDefault();
-                if (selectedMaterials == null) return false;
-                AI.SelectMaterials(selectedMaterials);
+                if (Bot.HasInExtra(CardId.Splash_Mage))
+                    return false;
+                bool hasTarget = banishInstead
+                    ? Bot.Graveyard.Any(i => i.HasType(CardType.Monster) && i.BaseAttack <= 2000 && Count.CheckCardRemoved(i.Id) && Count.CheckCard(i.Id) && i.HasSetcode(SetCode.Maliss))
+                    : Bot.GetMonsters().Concat(Bot.Graveyard).Any(i => i.HasType(CardType.Monster) && i.BaseAttack <= 2000 && Count.CheckCardRemoved(i.Id) && i.HasSetcode(SetCode.Maliss));
+                if (!hasTarget) return false;
+                cards = cards.OrderByDescending(i => i.BaseAttack <= 2000 && Count.CheckCardRemoved(i.Id) && i.HasSetcode(SetCode.Maliss)).ToList();
             }
-            return chk;
+            List<ClientCard> materials = GetLizardoseMaterials(cards);
+            if (materials == null) return false;
+            AI.SelectMaterials(materials);
+            return true;
         }
         private bool SP_Maliss_Red_Ransom()
         {

@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using WindBot;
 using WindBot.Game;
 using WindBot.Game.AI;
@@ -162,54 +163,10 @@ namespace WindBot.Game.AI.Decks
             if (tributeId == -1)
                 return false;
 
-            int needId = -1;
-            if (!Bot.HasInMonstersZone(CardId.DragunityPhalanx) &&
-                !Bot.HasInGraveyard(CardId.DragunityPhalanx))
-                needId = CardId.DragunityPhalanx;
-            else if (Bot.GetMonsterCount() == 0)
-                needId = CardId.DragunityDux;
-            else
-            {
-                /*bool hasRealMonster = false;
-                foreach (ClientCard card in Bot.GetMonsters())
-                {
-                    if (!card.IsCode(CardId.AssaultBeast))
-                    {
-                        hasRealMonster = true;
-                        break;
-                    }
-                }
-                if (!hasRealMonster || Util.GetProblematicCard() != null)*/
-                needId = CardId.DragunityDux;
-            }
-
-            if (needId == -1)
-                return false;
-
-            int option;
-
-            if (tributeId == CardId.DragunityPhalanx)
-                needId = CardId.DragunityDux;
-
-            int remaining = 3;
-            foreach (ClientCard card in Bot.Hand)
-                if (card.IsCode(needId))
-                    remaining--;
-            foreach (ClientCard card in Bot.Graveyard)
-                if (card.IsCode(needId))
-                    remaining--;
-            foreach (ClientCard card in Bot.Banished)
-                if (card.IsCode(needId))
-                    remaining--;
-            if (remaining <= 0)
-                return false;
-
-            if (needId == CardId.DragunityPhalanx)
-                option = 2;
-            else
-                option = 1;
-
-            if (ActivateDescription != Util.GetStringId(CardId.DragonRavine, option))
+            bool sendPhalanx = tributeId != CardId.DragunityPhalanx &&
+                !Bot.HasInMonstersZone(CardId.DragunityPhalanx) && !Bot.HasInGraveyard(CardId.DragunityPhalanx);
+            int needId = sendPhalanx ? CardId.DragunityPhalanx : CardId.DragunityDux;
+            if (!Bot.HasInDeck(needId) || ActivateDescription != Util.GetStringId(CardId.DragonRavine, sendPhalanx ? 2 : 1))
                 return false;
 
             AI.SelectCard(tributeId);
@@ -350,8 +307,15 @@ namespace WindBot.Game.AI.Decks
 
         private bool ScrapDragonEffect()
         {
-            ClientCard invincible = Util.GetProblematicEnemyCard(3000);
-            if (invincible == null && !Util.IsOneEnemyBetterThanValue(2800 - 1, false))
+            List<ClientCard> monsters = Enemy.GetFaceupMonsters()
+                .Where(c => !c.IsShouldNotBeTarget() && !c.IsShouldNotBeMonsterTarget()).ToList();
+            ClientCard destroyCard = monsters.GetFloodgate()
+                ?? Enemy.GetSpells().Where(c => !c.IsShouldNotBeTarget() && !c.IsShouldNotBeMonsterTarget()).GetFloodgate()
+                ?? monsters.GetDangerousMonster()
+                ?? monsters.GetInvincibleMonster()
+                ?? monsters.FirstOrDefault(c => c.IsAttack() && c.Attack >= 3000)
+                ?? monsters.Where(c => c.IsAttack() && c.Attack >= 2800).OrderByDescending(c => c.Attack).FirstOrDefault();
+            if (destroyCard == null)
                 return false;
 
             int tributeId = -1;
@@ -369,25 +333,12 @@ namespace WindBot.Game.AI.Decks
                 tributeId = CardId.AssaultModeActivate;
             else if (Bot.HasInSpellZone(CardId.DragonRavine))
                 tributeId = CardId.DragonRavine;
-
-            List<ClientCard> monsters = Enemy.GetMonsters();
-            monsters.Sort(CardContainer.CompareCardAttack);
-
-            ClientCard destroyCard = invincible;
-            if (destroyCard == null)
-            {
-                for (int i = monsters.Count - 1; i >= 0; --i)
-                {
-                    if (monsters[i].IsAttack())
-                    {
-                        destroyCard = monsters[i];
-                        break;
-                    }
-                }
-            }
-
-            if (destroyCard == null)
-                return false;
+            else if (Bot.HasInSpellZone(CardId.StarlightRoad))
+                tributeId = CardId.StarlightRoad;
+            else if (Bot.HasInSpellZone(CardId.DimensionalPrison))
+                tributeId = CardId.DimensionalPrison;
+            else
+                tributeId = CardId.ScrapDragon;
 
             AI.SelectCard(tributeId);
             AI.SelectNextCard(destroyCard);

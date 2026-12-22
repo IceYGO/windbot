@@ -107,11 +107,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, OtherMonsterEffect);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override bool OnPreBattleBetween(ClientCard attacker, ClientCard defender)
         {
             if (!defender.IsMonsterHasPreventActivationEffectInBattle())
@@ -148,7 +143,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool SurfaceEffect()
         {
-            AI.SelectCard(
+            int[] targets = {
                 CardId.ToadallyAwesome,
                 CardId.HeraldOfTheArcLight,
                 CardId.SwapFrog,
@@ -157,7 +152,10 @@ namespace WindBot.Game.AI.Decks
                 CardId.DupeFrog,
                 CardId.Ronintoadin,
                 CardId.GraydleSlimeJr
-                );
+            };
+            if (Card.IsCode(CardId.MonsterReborn))
+                return DefaultMonsterReborn(targets);
+            AI.SelectCard(targets);
             return true;
         }
 

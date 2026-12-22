@@ -1,33 +1,20 @@
-﻿using System;
-
-namespace WindBot
+﻿namespace WindBot
 {
     public class WindBotInfo
     {
-        public string Name { get; set; }
-        public string Deck { get; set; }
-        public string DeckFile { get; set; }
-        public string Dialog { get; set; }
-        public string Host { get; set; }
-        public int Port { get; set; }
-        public string HostInfo { get; set; }
-        public int Version { get; set; }
-        public int Hand { get; set; }
-        public bool Debug { get; set; }
-        public bool Chat { get; set; }
-        public WindBotInfo()
-        {
-            Name = "WindBot";
-            Deck = null;
-            DeckFile = null;
-            Dialog = "default";
-            Host = "127.0.0.1";
-            Port = 7911;
-            HostInfo = "";
-            Version = 0x1362;
-            Hand = 0;
-            Debug = false;
-            Chat = true;
-        }
+        public string Name { get; set; } = Config.Name;
+        public string Deck { get; set; } = Config.Deck;
+        public string DeckFile { get; set; } = Config.DeckFile;
+        public string DeckCode { get; set; } = Config.DeckCode;
+        public string Dialog { get; set; } = Config.Dialog;
+        public string Host { get; set; } = Config.Host;
+        public int Port { get; set; } = Config.Port;
+        public string HostInfo { get; set; } = Config.HostInfo;
+        public int Version { get; set; } = Config.Version;
+        public int Hand { get; set; } = Config.Hand;
+        public int Seed { get; set; } = Config.Seed;
+        public bool GoFirst { get; set; } = Config.GoFirst;
+        public bool Debug { get; set; } = Config.Debug;
+        public bool Chat { get; set; } = Config.Chat;
     }
 }

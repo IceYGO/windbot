@@ -211,10 +211,6 @@ namespace WindBot.Game.AI.Decks
             to_deck = false;
             base.OnNewTurn();
         }
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
         private bool MonsterRepos()
         {
             if (Card.IsFacedown())
@@ -801,41 +797,13 @@ namespace WindBot.Game.AI.Decks
         }
         private bool UnicornFunction()
         {
-            List<ClientCard> Enemycards = GetZoneCards(CardLocation.Onfield,Enemy);
-            if (Bot.Hand.Count == 0 || Enemycards.Count(card => card != null && !card.IsShouldNotBeTarget()) == 0)
-            {
-                if (to_deck) to_deck = false;
-                return false;
-            }
-            int tributeId = -1;
-            if (Bot.HasInHand(CardId.PsyFrameDriver))
-            {tributeId = CardId.PsyFrameDriver;}
-            else if (Bot.HasInHand(CardId.PsyFramegearGamma))
-            {tributeId = CardId.PsyFramegearGamma;}
-            else if (Bot.HasInHand(CardId.Benkei))
-            {tributeId = CardId.Benkei;}
-            else if (Bot.HasInHand(CardId.HauntedMansion))
-            {tributeId = CardId.HauntedMansion;}
-            else if (Bot.HasInHand(CardId.EffectVeiler))
-            {tributeId = CardId.EffectVeiler;}
-            else if (Bot.HasInHand(CardId.SnowRabbit))
-            {tributeId = CardId.SnowRabbit;}
-            else if (Bot.HasInHand(CardId.JoyousSpring))
-            {tributeId = CardId.JoyousSpring;}
-            else if (Bot.HasInHand(CardId.Booster))
-            {tributeId = CardId.Booster;}
-            else if (Bot.HasInHand(CardId.Wagon))
-            {tributeId = CardId.Wagon;}
-            else if (Bot.HasInHand(CardId.Scales))
-            {tributeId = CardId.Scales;}
-            else if (Bot.HasInHand(CardId.LockBird))
-            {tributeId = CardId.LockBird;}
-            else if (Bot.HasInHand(CardId.MaxxG))
-            {tributeId = CardId.MaxxG;}
-            if (to_deck) to_deck = false;
-            AI.SelectCard(tributeId);
-            return true;
+            to_deck = false;
+            ClientCard target = DefaultKnightmareUnicornTarget();
+            return DefaultKnightmareEffect(target, () => AI.SelectCard(CardId.PsyFrameDriver, CardId.PsyFramegearGamma,
+                CardId.Benkei, CardId.HauntedMansion, CardId.EffectVeiler, CardId.SnowRabbit, CardId.JoyousSpring,
+                CardId.Booster, CardId.Wagon, CardId.Scales, CardId.LockBird, CardId.MaxxG));
         }
+
         private bool BoosterEquipFunction()
         {
             if (Card.Location != CardLocation.Hand || activate_Booster)
@@ -1168,32 +1136,16 @@ namespace WindBot.Game.AI.Decks
         }
         private bool IPFunction()
         {
-            if (Duel.LastChainPlayer == 0) return false;
-            if (Bot.HasInExtra(CardId.Unicorn))
-            {
-                List<ClientCard> material = new List<ClientCard>();
-                List<ClientCard> cards = GetZoneCards(CardLocation.MonsterZone,Bot).Where(card => card != null && card != Card && card.IsFaceup() && !FinalCards(card.Id) && card.Id != CardId.IP && card.Id != CardId.Scarecrow).ToList();
-                List<ClientCard> Enemycards = GetZoneCards(CardLocation.MonsterZone,Enemy);
-                if (activate_Sarutobi) Enemycards = GetZoneCards(CardLocation.Onfield,Enemy);
-                if (Bot.Hand.Count == 0 || Enemycards.Count(card => card != null && !card.IsShouldNotBeTarget()) == 0 || cards.Count == 0) return false;
-                bool linkchk = false;
-                foreach (var card in cards)
-                {
-                    if (card != null && (card.Id != CardId.Elf || (card.Id == CardId.Elf && !summon_Elf)))
-                    {
-                        material.Add(card);
-                        linkchk = true;
-                        break;
-                    }
-                }
-                AI.SelectCard(CardId.Unicorn);
-                material.Insert(0,Card);
-                AI.SelectMaterials(material);
-                if (!to_deck) to_deck = true;
-                return linkchk;
-            }
-            return false;
+            if (Duel.LastChainPlayer == 0)
+                return false;
+            ClientCard target = DefaultKnightmareUnicornTarget(filter: c => activate_Sarutobi || c.Location == CardLocation.MonsterZone);
+            if (!DefaultKnightmareUnicornWithIP(target, c => !FinalCards(c.Id) && !c.IsCode(CardId.IP, CardId.Scarecrow) &&
+                (!c.IsCode(CardId.Elf) || !summon_Elf)))
+                return false;
+            to_deck = true;
+            return true;
         }
+
         private bool SarutobiFunction()
         {
             List<ClientCard> Enemycards = GetZoneCards(CardLocation.SpellZone,Enemy);

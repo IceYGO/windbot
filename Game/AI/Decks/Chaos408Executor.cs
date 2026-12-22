@@ -98,13 +98,15 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.MonsterSet, CardId.Sangan);
             AddExecutor(ExecutorType.MonsterSet, CardId.Marshmallon);
             AddExecutor(ExecutorType.MonsterSet, CardId.SpiritReaper);
+            AddExecutor(ExecutorType.Summon, CardId.ExiledForce, () =>
+                !Util.IsTurn1OrMain2() && Enemy.GetMonsterCount() == 0);
             AddExecutor(ExecutorType.Repos, MonsterRepos);
             AddExecutor(ExecutorType.SpellSet, DefaultSpellSet);
         }
 
         public override bool OnSelectHand()
         {
-            return true;
+            return false;
         }
 
         public override IList<ClientCard> OnSelectCard(
@@ -371,6 +373,12 @@ namespace WindBot.Game.AI.Decks
             }
         }
 
+        public override bool OnPreBattleBetween(ClientCard attacker, ClientCard defender)
+        {
+            return DefaultPreBattleBetween(attacker, defender,
+                attacker.IsCode(CardId.DDWarriorLady));
+        }
+
         public override bool OnSelectMonsterSummonOrSet(ClientCard card)
         {
             if (Duel.Turn == 1 && Enemy.GetMonsterCount() == 0 &&
@@ -578,7 +586,7 @@ namespace WindBot.Game.AI.Decks
                     c.Location == CardLocation.MonsterZone &&
                     c.IsFaceup() &&
                     c.Defense >= 1000 &&
-                    !c.HasType(CardType.Link) &&
+                    !c.HasType(CardType.Link | CardType.Token) &&
                     !c.IsShouldNotBeTarget() &&
                     !c.IsShouldNotBeSpellTrapTarget() &&
                     !IsCardAlreadyHandledInCurrentChain(c))
@@ -591,7 +599,8 @@ namespace WindBot.Game.AI.Decks
 
             ClientCard attacker = Enemy.BattlingMonster;
             if (ShouldStopAttack(attacker) && attacker.IsFaceup() &&
-                !attacker.HasType(CardType.Link) &&
+                !attacker.HasType(CardType.Link | CardType.Token) &&
+                !attacker.IsShouldNotBeTarget() && !attacker.IsShouldNotBeSpellTrapTarget() &&
                 !IsCardAlreadyHandledInCurrentChain(attacker))
             {
                 AI.SelectCard(attacker);
@@ -612,7 +621,7 @@ namespace WindBot.Game.AI.Decks
                     c.Controller == 1 &&
                     c.IsFloodgate() &&
                     c.IsFaceup() &&
-                    !c.HasType(CardType.Link) &&
+                    !c.HasType(CardType.Link | CardType.Token) &&
                     !c.IsShouldNotBeTarget() &&
                     !c.IsShouldNotBeSpellTrapTarget() &&
                     !IsCardAlreadyHandledInCurrentChain(c));
@@ -623,7 +632,7 @@ namespace WindBot.Game.AI.Decks
                 threat = Util.GetProblematicEnemyMonster(0, true);
                 if (threat != null &&
                     (!threat.IsFaceup() ||
-                    threat.HasType(CardType.Link) ||
+                    threat.HasType(CardType.Link | CardType.Token) ||
                     threat.IsShouldNotBeTarget() ||
                     threat.IsShouldNotBeSpellTrapTarget() ||
                     IsCardAlreadyHandledInCurrentChain(threat)))
@@ -1055,16 +1064,18 @@ namespace WindBot.Game.AI.Decks
         }
 
         // 雷帝扎博尔格：优先解放能产生收益或已经失去价值的怪兽
-        private bool ZaborgSummon()
+        public override IList<ClientCard> OnSelectTribute(
+            IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
         {
-            ClientCard target = Enemy.GetMonsters()
-                .Where(c => !c.IsShouldNotBeTarget() && !c.IsShouldNotBeMonsterTarget())
-                .OrderByDescending(c => c.IsFaceup())
-                .ThenByDescending(c => c.GetDefensePower())
-                .FirstOrDefault();
-            if (target == null) return false;
+            if (min == 1 && max == 1 && cards.Count > 0)
+                return new[] { GetZaborgTribute(cards) };
 
-            ClientCard tribute = Bot.GetMonsters()
+            return base.OnSelectTribute(cards, min, max, hint, cancelable);
+        }
+
+        private ClientCard GetZaborgTribute(IEnumerable<ClientCard> cards)
+        {
+            return cards
                 .OrderBy(c =>
                 {
                     if (c.IsCode(CardId.Sangan)) return 0;
@@ -1085,6 +1096,18 @@ namespace WindBot.Game.AI.Decks
                 })
                 .ThenBy(c => c.GetDefensePower())
                 .FirstOrDefault();
+        }
+
+        private bool ZaborgSummon()
+        {
+            ClientCard target = Enemy.GetMonsters()
+                .Where(c => !c.IsShouldNotBeTarget() && !c.IsShouldNotBeMonsterTarget())
+                .OrderByDescending(c => c.IsFaceup())
+                .ThenByDescending(c => c.GetDefensePower())
+                .FirstOrDefault();
+            if (target == null) return false;
+
+            ClientCard tribute = GetZaborgTribute(Bot.GetMonsters());
             if (tribute == null) return false;
 
             bool worthwhile = tribute.IsCode(CardId.Sangan) ||
@@ -1093,10 +1116,7 @@ namespace WindBot.Game.AI.Decks
                 tribute.IsCode(CardId.BreakerTheMagicalWarrior) && tribute.Attack <= 1600 ||
                 target.IsMonsterDangerous() ||
                 target.GetDefensePower() >= Math.Max(1800, tribute.GetDefensePower());
-            if (!worthwhile) return false;
-
-            AI.SelectCard(tribute);
-            return true;
+            return worthwhile;
         }
 
         // 流氓佣兵部队：有可取对象且对方怪兽压场时召唤

@@ -11,6 +11,7 @@ namespace WindBot.Game
         public IList<ClientCard> SpellSetableCards { get; private set; }
         public IList<ClientCard> ActivableCards { get; private set; }
         public IList<int> ActivableDescs { get; private set; }
+        public IList<int> ActivableIndexes { get; private set; }
         public bool CanBattlePhase { get; set; }
         public bool CanEndPhase { get; set; }
 
@@ -23,6 +24,7 @@ namespace WindBot.Game
             SpellSetableCards = new List<ClientCard>();
             ActivableCards = new List<ClientCard>();
             ActivableDescs = new List<int>();
+            ActivableIndexes = new List<int>();
         }
     }
 }

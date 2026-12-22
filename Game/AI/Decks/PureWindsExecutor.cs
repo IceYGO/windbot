@@ -372,18 +372,9 @@ namespace WindBot.Game.AI.Decks
         }
         private bool Reborneff()
         {
-            if (Bot.HasInGraveyard(KeepSynchro2))
-            {
-                AI.SelectCard(KeepSynchro2);
-                return true;
-            }
-            if (!Util.IsOneEnemyBetter(true)) return false;
-            if (!Bot.HasInGraveyard(reborn))
-            {
-                return false;
-            }
-            AI.SelectCard(reborn);
-            return true;
+            return DefaultMonsterReborn(Util.IsOneEnemyBetter(true)
+                ? KeepSynchro2.Concat(reborn).ToList()
+                : KeepSynchro2);
         }
 
         private bool SpeedroidRedEyedDiceset()
@@ -1064,11 +1055,6 @@ namespace WindBot.Game.AI.Decks
             if (Card.IsFacedown())
                 return false;
             return DefaultMonsterRepos();
-        }
-        public override bool OnSelectHand()
-        {
-            // go first
-            return true;
         }
         public override bool OnPreBattleBetween(ClientCard attacker, ClientCard defender)
         {

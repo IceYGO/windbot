@@ -112,12 +112,6 @@ namespace WindBot.Game.AI.Decks
 
         private bool BeastOLionUsed = false;
         private bool RedEyesFusionUsed = false;
-        public override bool OnSelectHand()
-        {
-            // go first
-            return true;
-        }
-
         public override void OnNewTurn()
         {
             BeastOLionUsed = false;

@@ -7,6 +7,24 @@ namespace WindBot.Game.AI
 {
     public static class CardExtension
     {
+        private static class CardId
+        {
+            public const int WitchcrafterHaine = 84523092;
+            public const int BlueEyesWhiteDragon = 89631139;
+            public const int BlueEyesAlternativeWhiteDragon = 38517737;
+            public const int TrueLight = 62089826;
+            public const int SprightElf = 27381364;
+            public const int DarkMagicianTheDragonKnight = 41721210;
+            public const int XyzVeil = 96457619;
+            public const int ZwTornadoBringer = 81471108;
+            public const int MekkKnightCrusadiaAvramax = 21887175;
+            public const int K9ZeroZeroLupus = 91025875;
+            public const int EnhancedMetalmorph = 89812483;
+            public const int LoThePrayersOfTheVoicelessVoice = 25801745;
+            public const int BarrierOfTheVoicelessVoice = 98477480;
+            public const int MudragonOfTheSwamp = 54757758;
+        }
+
         /// <summary>
         /// Is this monster is invincible to battle?
         /// </summary>
@@ -55,12 +73,52 @@ namespace WindBot.Game.AI
         }
 
         /// <summary>
-        /// Is this card shouldn't be tried to be selected as target?
+        /// Should the bot avoid selecting this card as an effect target?
         /// </summary>
         public static bool IsShouldNotBeTarget(this ClientCard card)
         {
+            if (card.Controller == 1 && card.Duel != null)
+            {
+                ClientField enemy = card.Duel.Fields[1];
+                if (card.Location == CardLocation.SpellZone && enemy.HasInMonstersZone(CardId.DarkMagicianTheDragonKnight, notDisabled: true, faceUp: true))
+                    return true;
+                if (card.Location == CardLocation.MonsterZone)
+                {
+                    if (card.IsFaceup() && card.HasAttribute(CardAttribute.Light) &&
+                        enemy.HasInSpellZone(CardId.BarrierOfTheVoicelessVoice, notDisabled: true, faceUp: true) &&
+                        enemy.MonsterZone.Any(ritual => ritual != null && ritual.IsFaceup() && ritual.HasType(CardType.Ritual) && ritual.HasAttribute(CardAttribute.Light) &&
+                            (enemy.HasInSpellZone(CardId.LoThePrayersOfTheVoicelessVoice, faceUp: true) ||
+                             enemy.MonsterZone.Any(lo => lo != null && lo != ritual && lo.IsFaceup() && lo.IsCode(CardId.LoThePrayersOfTheVoicelessVoice)))))
+                        return true;
+                    if (card.IsFaceup() && (card.IsCode(CardId.BlueEyesWhiteDragon) ||
+                        card.IsCode(CardId.BlueEyesAlternativeWhiteDragon) && !card.IsDisabled()) &&
+                        enemy.HasInSpellZone(CardId.TrueLight, notDisabled: true, faceUp: true))
+                        return true;
+                    foreach (ClientCard protector in enemy.MonsterZone)
+                    {
+                        if (protector == null || protector == card || !protector.IsFaceup() || protector.IsDisabled())
+                            continue;
+                        if (protector.IsCode(CardId.WitchcrafterHaine) && card.IsFaceup() && card.HasRace(CardRace.SpellCaster))
+                            return true;
+                        if (protector.IsCode(CardId.SprightElf) && (protector.GetLinkedZones() & (1 << card.Sequence)) != 0)
+                            return true;
+                    }
+                }
+            }
+            if (card.Location == CardLocation.MonsterZone && card.IsFaceup() && card.Duel != null &&
+                card.Duel.Fields[1].MonsterZone.Any(c => c != null && c.IsCode(CardId.MudragonOfTheSwamp) &&
+                    c.IsFaceup() && !c.IsDisabled() && (c == card || (c.Attribute & card.Attribute) != 0)))
+                return true;
+            if (card.Location == CardLocation.MonsterZone && card.HasXyzMaterial() && card.Duel != null &&
+                card.Duel.Fields.Any(field => field.HasInSpellZone(CardId.XyzVeil, true, true)))
+                return true;
+            if (card.EquipCards.Any(e => e.Controller == 1 && e.IsCode(CardId.ZwTornadoBringer) && e.IsFaceup() && !e.IsDisabled()))
+                return true;
+            if (card.IsCode(CardId.MekkKnightCrusadiaAvramax) && card.Location == CardLocation.MonsterZone && card.LastLocation == CardLocation.Extra &&
+                card.IsSpecialSummoned && card.IsFaceup() && !card.IsDisabled())
+                return true;
             return card.IsFaceup() && !card.IsDisabled() && !card.HasType(CardType.Normal)
-                && (Enum.IsDefined(typeof(ShouldNotBeTarget), card.Id) || card.Overlays.Any(code => code == 91025875));
+                && (Enum.IsDefined(typeof(ShouldNotBeTarget), card.Id) || card.Overlays.Any(code => code == CardId.K9ZeroZeroLupus));
         }
 
         /// <summary>
@@ -69,7 +127,7 @@ namespace WindBot.Game.AI
         public static bool IsShouldNotBeMonsterTarget(this ClientCard card)
         {
             return card.IsFaceup() && !card.IsDisabled() && Enum.IsDefined(typeof(ShouldNotBeMonsterTarget), card.Id)
-                || card.EquipCards.Any(c => c.IsCode(89812483) && !c.IsDisabled());
+                || card.EquipCards.Any(c => c.IsCode(CardId.EnhancedMetalmorph) && !c.IsDisabled());
         }
 
         /// <summary>
@@ -78,7 +136,7 @@ namespace WindBot.Game.AI
         public static bool IsShouldNotBeSpellTrapTarget(this ClientCard card)
         {
             return card.IsFaceup() && !card.IsDisabled() && Enum.IsDefined(typeof(ShouldNotBeSpellTrapTarget), card.Id)
-                || card.EquipCards.Any(c => c.IsCode(89812483) && !c.IsDisabled());
+                || card.EquipCards.Any(c => c.IsCode(CardId.EnhancedMetalmorph) && !c.IsDisabled());
         }
 
         /// <summary>

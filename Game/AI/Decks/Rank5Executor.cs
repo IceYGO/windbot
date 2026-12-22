@@ -114,6 +114,26 @@ namespace WindBot.Game.AI.Decks
             IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
         {
             ClientCard currentChainCard = Duel.GetCurrentChainCard();
+            // 超量组件可以代替取除素材，此时直接收到破坏目标的请求。
+            if (currentChainCard != null && currentChainCard.Controller == 0 && currentChainCard.IsCode(CardId.Number61Volcasaurus) &&
+                min == 1 && max == 1 && cards.Count > 0)
+            {
+                if (hint == HintMsg.RemoveXyz)
+                    return cards.OrderByDescending(c => c.IsCode(CardId.CyberDragon)).Take(1).ToList();
+                if (hint == HintMsg.Destroy)
+                {
+                    ClientCard preferred = GetVolcasaurusTarget(cards);
+                    return cards.OrderByDescending(c => c == preferred)
+                        .ThenBy(c => c.IsShouldNotBeTarget() || c.IsShouldNotBeMonsterTarget())
+                        .ThenByDescending(c => c.BaseAttack).Take(1).ToList();
+                }
+            }
+            // 吸收怪兽也使用超量素材提示，普通预选会被素材回调跳过并残留到下一次取除素材。
+            if (currentChainCard != null && currentChainCard.Controller == 0 && currentChainCard.IsCode(CardId.CyberDragonInfinity) &&
+                hint == HintMsg.XyzMaterial && min == 1 && max == 1)
+                return cards.OrderByDescending(c => c.Controller == 1)
+                    .ThenBy(c => c.IsShouldNotBeTarget() || c.IsShouldNotBeMonsterTarget())
+                    .ThenByDescending(c => c.Controller == 1 ? c.Attack : -c.Attack).Take(1).ToList();
             if (currentChainCard != null &&
                 currentChainCard.Controller == 0 &&
                 currentChainCard.IsCode(CardId.TirasKeeperOfGenesis) &&
@@ -288,24 +308,9 @@ namespace WindBot.Game.AI.Decks
         private bool CyberDragonInfinityEffect()
         {
             if (Duel.CurrentChain.Count > 0)
-            {
                 return Duel.LastChainPlayer == 1;
-            }
-            else
-            {
-                ClientCard bestmonster = null;
-                foreach (ClientCard monster in Enemy.GetMonsters())
-                {
-                    if (monster.IsAttack() && (bestmonster == null || monster.Attack >= bestmonster.Attack))
-                        bestmonster = monster;
-                }
-                if (bestmonster != null)
-                {
-                    AI.SelectCard(bestmonster);
-                    return true;
-                }
-            }
-            return false;
+            return Enemy.GetFaceupMonsters().Any(c => c.IsAttack() && !c.HasType(CardType.Token) &&
+                !c.IsShouldNotBeTarget() && !c.IsShouldNotBeMonsterTarget());
         }
 
         private bool Number61VolcasaurusSummon()
@@ -313,31 +318,33 @@ namespace WindBot.Game.AI.Decks
             return Util.IsOneEnemyBetterThanValue(2000, false);
         }
 
+        private ClientCard GetVolcasaurusTarget(IEnumerable<ClientCard> cards)
+        {
+            List<ClientCard> targets = cards.Where(c => c.IsFaceup() && !c.IsShouldNotBeTarget() && !c.IsShouldNotBeMonsterTarget()).ToList();
+            return targets.GetFloodgate() ?? targets.GetDangerousMonster() ?? targets.GetInvincibleMonster()
+                ?? targets.FirstOrDefault(c => c.IsAttack() && c.Attack >= 2000);
+        }
+
         private bool Number61VolcasaurusEffect()
         {
-            ClientCard target = Util.GetProblematicEnemyMonster(2000);
-            if (target != null)
-            {
-                AI.SelectCard(CardId.CyberDragon);
-                AI.SelectNextCard(target);
-                Number61VolcasaurusUsed = true;
-                return true;
-            }
-            return false;
+            if (GetVolcasaurusTarget(Enemy.GetMonsters()) == null)
+                return false;
+            Number61VolcasaurusUsed = true;
+            return true;
         }
 
         private bool GaiaDragonTheThunderChargerSummon()
         {
             if (Number61VolcasaurusUsed && Bot.HasInMonstersZone(CardId.Number61Volcasaurus))
             {
-                AI.SelectCard(CardId.Number61Volcasaurus);
+                AI.SelectMaterials(CardId.Number61Volcasaurus);
                 return true;
             }
             foreach (ClientCard monster in Bot.GetMonsters())
             {
                 if (monster.HasType(CardType.Xyz) && !monster.HasXyzMaterial())
                 {
-                    AI.SelectCard(monster);
+                    AI.SelectMaterials(monster);
                     return true;
                 }
             }
@@ -353,16 +360,19 @@ namespace WindBot.Game.AI.Decks
                 CardId.CyberDragonNova,
                 CardId.TirasKeeperOfGenesis,
                 CardId.SharkFortress,
-                CardId.Number61Volcasaurus
+                CardId.Number61Volcasaurus,
+                CardId.GaiaDragonTheThunderCharger
                 );
             return true;
         }
 
         private bool XyzUnitEffect()
         {
+            if (Card.EquipTarget != null)
+                return !Card.EquipTarget.HasXyzMaterial();
             foreach (ClientCard monster in Bot.GetMonsters())
             {
-                if (monster.HasType(CardType.Xyz))
+                if (monster.IsFaceup() && monster.HasType(CardType.Xyz) && !monster.IsShouldNotBeTarget())
                 {
                     AI.SelectCard(monster);
                     return true;

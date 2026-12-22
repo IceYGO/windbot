@@ -40,6 +40,9 @@ namespace WindBot.Game.AI.Decks
             public const int DimensionalPrison = 70342110; // 次元幽闭
             public const int SolemnJudgment = 41420027; // 神之宣告
             public const int SolemnWarning = 84749824; // 神之警告
+            public const int TrapDustshoot = 64697231; // 滑槽
+            public const int StardustDragon = 44508094; // 星尘龙
+            public const int GachiGachiGantetsu = 10002346; // 硬邦邦岩铁
             public const int CyberDragon = 70095154; // 电子龙
             public const int DragonKnightDracoEquiste = 14017402; // 波动龙骑士
             public const int ChimeratechOverdragon = 64599569; // 嵌合超载龙
@@ -60,11 +63,15 @@ namespace WindBot.Game.AI.Decks
         public HeroBeat1103Executor(GameAI ai, Duel duel)
             : base(ai, duel)
         {
+            AddExecutor(ExecutorType.Activate, CardId.TrapDustshoot);
             AddExecutor(ExecutorType.Activate, CardId.GorzTheEmissaryOfDarkness);
-            AddExecutor(ExecutorType.Activate, CardId.Honest, DefaultHonestEffect);
+            AddExecutor(ExecutorType.Activate, CardId.Honest, () => DefaultHonestEffect() ||
+                Card.Location == CardLocation.Hand && Bot.BattlingMonster != null && Bot.BattlingMonster.IsAttack() &&
+                Enemy.BattlingMonster != null && Enemy.BattlingMonster.IsAttack() && Enemy.BattlingMonster.Attack > 0 &&
+                Bot.BattlingMonster.Attack == Enemy.BattlingMonster.Attack && !DefaultCheckWhetherCardIsNegated(Card));
             AddExecutor(ExecutorType.Activate, CardId.ThunderKingRaiOh, ThunderKingRaiOhActivate);
 
-            AddExecutor(ExecutorType.Activate, CardId.DarkHole, DefaultDarkHole);
+            AddExecutor(ExecutorType.Activate, CardId.DarkHole, DarkHoleActivate);
             AddExecutor(ExecutorType.Activate, CardId.EEmergencyCall, SearchHeroActivate);
             AddExecutor(ExecutorType.Activate, CardId.ReinforcementOfTheArmy, SearchHeroActivate);
             AddExecutor(ExecutorType.Activate, CardId.MonsterReborn, MonsterRebornActivate);
@@ -72,6 +79,8 @@ namespace WindBot.Game.AI.Decks
 
             AddExecutor(ExecutorType.SpSummon, CardId.ElementalHEROBubbleman, BubblemanSpSummon);
 
+            AddExecutor(ExecutorType.Summon, CardId.ElementalHERONeosAlius, () => NeosAliusSummon() &&
+                Bot.HasInHandOrInSpellZone(CardId.GeminiSpark));
             AddExecutor(ExecutorType.Summon, CardId.ElementalHEROStratos);
             AddExecutor(ExecutorType.Summon, CardId.ThunderKingRaiOh);
             AddExecutor(ExecutorType.Summon, CardId.ElementalHERONeosAlius, NeosAliusSummon);
@@ -84,28 +93,41 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.ElementalHERONovaMaster);
             AddExecutor(ExecutorType.Activate, CardId.ElementalHEROTheShining, ElementalHEROTheShiningActivate);
             AddExecutor(ExecutorType.Activate, CardId.ElementalHEROGaia);
+            AddExecutor(ExecutorType.Activate, CardId.TrishulaDragonOfTheIceBarrier, () => !DefaultCheckWhetherCardIsNegated(Card));
+            AddExecutor(ExecutorType.Activate, CardId.BrionacDragonOfTheIceBarrier, DefaultBrionacEffect);
             AddExecutor(ExecutorType.Activate, CardId.Number39Utopia, Number39UtopiaActivate);
             AddExecutor(ExecutorType.Activate, CardId.EvigishkiMerrowgeist);
 
             AddExecutor(ExecutorType.SpSummon, CardId.ChimeratechFortressDragon);
+            AddExecutor(ExecutorType.SpSummon, CardId.TrishulaDragonOfTheIceBarrier, () =>
+            {
+                if (Enemy.GetFieldCount() == 0 && (Enemy.Graveyard.Count == 0 || Enemy.Hand.Count == 0))
+                    return false;
+                List<ClientCard> materials = DefaultGetPreferredSynchroMaterials(nonTunerCount: 2);
+                if (materials == null)
+                    return false;
+                AI.SelectMaterials(materials);
+                return true;
+            });
+            AddExecutor(ExecutorType.SpSummon, CardId.BrionacDragonOfTheIceBarrier, DefaultBrionacSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.GemKnightPearl, GemKnightPearlSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.EvigishkiMerrowgeist, EvigishkiMerrowgeistSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.Number39Utopia, Number39UtopiaSummon);
 
             AddExecutor(ExecutorType.Activate, CardId.MysticalSpaceTyphoon, DefaultMysticalSpaceTyphoon);
             AddExecutor(ExecutorType.Activate, CardId.BookOfMoon, BookOfMoonActivate);
-            AddExecutor(ExecutorType.Activate, CardId.ForbiddenLance, ForbiddenLanceActivate);
+            AddExecutor(ExecutorType.Activate, CardId.ForbiddenLance, DefaultForbiddenLance);
             AddExecutor(ExecutorType.Activate, CardId.PotOfDuality, PotOfDualityActivate);
 
             AddExecutor(ExecutorType.Activate, CardId.HeroBlast, HeroBlastActivate);
             AddExecutor(ExecutorType.Activate, CardId.BottomlessTrapHole, DefaultBottomlessTrapHole);
             AddExecutor(ExecutorType.Activate, CardId.MirrorForce, MirrorForceActivate);
-            AddExecutor(ExecutorType.Activate, CardId.DimensionalPrison, DefaultTrap);
+            AddExecutor(ExecutorType.Activate, CardId.DimensionalPrison, () => Duel.LastChainPlayer != 0 && !IsCardAlreadyHandledInCurrentChain(Enemy.BattlingMonster));
             AddExecutor(ExecutorType.Activate, CardId.TorrentialTribute, DefaultTorrentialTribute);
             AddExecutor(ExecutorType.Activate, CardId.GeminiSpark, GeminiSparkActivate);
             AddExecutor(ExecutorType.Activate, CardId.SuperPolymerization, SuperPolymerizationActivate);
 
-            AddExecutor(ExecutorType.Activate, CardId.SolemnJudgment, DefaultSolemnJudgment);
+            AddExecutor(ExecutorType.Activate, CardId.SolemnJudgment, DefaultConservativeSolemnJudgment);
             AddExecutor(ExecutorType.Activate, CardId.SolemnWarning, DefaultSolemnWarning);
 
             AddExecutor(ExecutorType.SpellSet, DefaultSpellSet);
@@ -115,6 +137,13 @@ namespace WindBot.Game.AI.Decks
         public override IList<ClientCard> OnSelectCard(
             IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
         {
+            ChainInfo solving = Duel.GetCurrentSolvingChainInfo();
+            if (solving != null && solving.ActivatePlayer == 0 && solving.IsActivateCode(CardId.HeroBlast) &&
+                hint == HintMsg.Destroy && min == 1 && max == 1 && cards.Count > 0)
+                return cards.OrderBy(IsCardAlreadyHandledInCurrentChain)
+                    .ThenByDescending(c => c.IsMonsterDangerous())
+                    .ThenByDescending(c => c.Attack).Take(1).ToList();
+
             ClientCard currentChainCard = Duel.GetCurrentChainCard();
             if (currentChainCard != null &&
                 currentChainCard.Controller == 0 &&
@@ -134,11 +163,6 @@ namespace WindBot.Game.AI.Decks
             return base.OnSelectCard(cards, min, max, hint, cancelable);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override bool OnPreBattleBetween(ClientCard attacker, ClientCard defender)
         {
             if (!defender.IsMonsterHasPreventActivationEffectInBattle() &&
@@ -146,6 +170,13 @@ namespace WindBot.Game.AI.Decks
                 Bot.HasInHand(CardId.Honest))
             {
                 attacker.RealPower += defender.Attack;
+            }
+            else if (DefaultCanWinBattleWithForbiddenLance(attacker.Attack, defender) &&
+                Bot.Hand.Concat(Bot.GetSpells()).Any(c => c.IsCode(CardId.ForbiddenLance) &&
+                    (c.Location == CardLocation.Hand ? !DefaultSpellMustSetFirst() && Bot.GetSpellCountWithoutField() < 5 : c.IsFacedown()) &&
+                    !DefaultSpellWillBeNegated(c)))
+            {
+                defender.RealPower -= 800;
             }
             return base.OnPreBattleBetween(attacker, defender);
         }
@@ -157,29 +188,8 @@ namespace WindBot.Game.AI.Decks
 
         private List<int> GetHeroSearchPriority()
         {
-            List<int> priority = new List<int>();
-            bool hasStratos = Bot.HasInDeck(CardId.ElementalHEROStratos);
-            bool hasNeosAlius = Bot.HasInDeck(CardId.ElementalHERONeosAlius);
-            bool hasBubbleman = Bot.HasInDeck(CardId.ElementalHEROBubbleman);
-
-            if (hasStratos &&
-                !Bot.HasInHand(CardId.ElementalHEROStratos) &&
-                !Bot.HasInMonstersZone(CardId.ElementalHEROStratos))
-                priority.Add(CardId.ElementalHEROStratos);
-            if (hasNeosAlius &&
-                !Bot.HasInHand(CardId.ElementalHERONeosAlius) &&
-                !Bot.HasInMonstersZone(CardId.ElementalHERONeosAlius))
-                priority.Add(CardId.ElementalHERONeosAlius);
-            if (hasBubbleman && !Bot.HasInHand(CardId.ElementalHEROBubbleman))
-                priority.Add(CardId.ElementalHEROBubbleman);
-
-            if (hasNeosAlius && !priority.Contains(CardId.ElementalHERONeosAlius))
-                priority.Add(CardId.ElementalHERONeosAlius);
-            if (hasBubbleman && !priority.Contains(CardId.ElementalHEROBubbleman))
-                priority.Add(CardId.ElementalHEROBubbleman);
-            if (hasStratos && !priority.Contains(CardId.ElementalHEROStratos))
-                priority.Add(CardId.ElementalHEROStratos);
-            return priority;
+            return new[] { CardId.ElementalHEROStratos, CardId.ElementalHERONeosAlius, CardId.ElementalHEROBubbleman }
+                .Where(id => Bot.HasInDeck(id)).ToList();
         }
 
         private bool TryGetFusion(IList<ClientCard> materials, bool requireEnemyMaterial,
@@ -333,12 +343,47 @@ namespace WindBot.Game.AI.Decks
                     summonedCard.Attack >= Card.Attack);
         }
 
+        private bool DarkHoleActivate()
+        {
+            if (Enemy.HasInMonstersZone(CardId.StardustDragon, true, false, true))
+                return false;
+            // 岩铁能用素材代破，不能为了拔一层素材清掉自己的场。
+            List<ClientCard> targets = Enemy.GetMonsters().Where(c => !c.IsCode(CardId.GachiGachiGantetsu) ||
+                !c.HasXyzMaterial() || c.IsDisabled()).ToList();
+            int ownCount = Bot.GetMonsterCount();
+            if (targets.Count == 0 || targets.Count < ownCount)
+                return false;
+            if (targets.Count > 1 && targets.Count > ownCount)
+                return true;
+            if (targets.Count == 1 && targets[0].IsFacedown())
+                return ownCount == 0 && Duel.Turn > 1;
+            int power = Util.GetBestAttack(Bot);
+            if (Duel.MainPhase.SummonableCards.Any(c => c.IsCode(CardId.ThunderKingRaiOh, CardId.ElementalHERONeosAlius)))
+                power = Math.Max(power, 1900);
+            return targets.Any(c => c.IsFaceup() && (c.IsFloodgate() || c.IsMonsterDangerous() || c.GetDefensePower() >= power));
+        }
+
+        private bool SearchBlocked()
+        {
+            return Bot.HasInMonstersZone(CardId.ThunderKingRaiOh, true, false, true) ||
+                Enemy.HasInMonstersZone(CardId.ThunderKingRaiOh, true, false, true);
+        }
+
         private bool SearchHeroActivate()
         {
+            if (SearchBlocked())
+                return false;
             List<int> priority = GetHeroSearchPriority();
             if (priority.Count == 0)
                 return false;
-            AI.SelectCard(priority);
+            if (Bot.HasInHandOrInSpellZone(CardId.GeminiSpark) && !Bot.HasInHandOrHasInMonstersZone(CardId.ElementalHERONeosAlius) &&
+                priority.Contains(CardId.ElementalHERONeosAlius))
+                AI.SelectCard(CardId.ElementalHERONeosAlius);
+            else if (Bot.HasInHand(CardId.ElementalHEROStratos) || Bot.HasInHand(CardId.ElementalHERONeosAlius) ||
+                priority[0] == CardId.ElementalHEROBubbleman && Bot.GetMonsterCount() == 0 && Bot.Hand.Count > 1)
+                return false;
+            else
+                AI.SelectCard(priority);
             return true;
         }
 
@@ -352,7 +397,7 @@ namespace WindBot.Game.AI.Decks
         {
             List<ClientCard> enemySpells = Enemy.GetSpells();
             ClientCard floodgate = Enemy.SpellZone.GetFloodgate();
-            List<int> searchPriority = GetHeroSearchPriority();
+            List<int> searchPriority = SearchBlocked() ? new List<int>() : GetHeroSearchPriority();
             int otherHeroCount = Bot.GetMonsters().Count(card =>
                 !card.Equals(Card) && card.IsFaceup() && card.HasSetcode(HeroSetcode));
             if (otherHeroCount > 0 && enemySpells.Count > 0 &&
@@ -443,79 +488,51 @@ namespace WindBot.Game.AI.Decks
 
         private bool GeminiSparkActivate()
         {
-            ClientCard targetedNeosAlius = Duel.LastChainPlayer == 1
-                ? Duel.LastChainTargets.FirstOrDefault(card =>
-                    card.Controller == 0 &&
-                    card.Location == CardLocation.MonsterZone &&
-                    card.IsFaceup() &&
-                    card.IsCode(CardId.ElementalHERONeosAlius))
-                : null;
+            if (Duel.LastChainPlayer == 0 || Bot.Deck.Count == 0 || Enemy.HasInMonstersZone(CardId.StardustDragon, true, false, true))
+                return false;
+            ClientCard cost = Bot.GetFaceupMonsters().Where(c => c.IsCode(CardId.ElementalHERONeosAlius))
+                .OrderByDescending(c => Util.IsChainTarget(c)).FirstOrDefault();
+            if (cost == null)
+                return false;
 
-            ClientCard target = Util.GetProblematicEnemyCard(0, true);
-            if (target != null &&
-                (target.IsShouldNotBeSpellTrapTarget() ||
-                    IsCardAlreadyHandledInCurrentChain(target)))
-            {
-                target = null;
-            }
-
-            bool hasOtherNeosAlius = targetedNeosAlius != null &&
-                Bot.GetMonsters().Any(card =>
-                    card != targetedNeosAlius &&
-                    card.IsCode(CardId.ElementalHERONeosAlius));
-            if (target == null && targetedNeosAlius != null && !hasOtherNeosAlius)
-            {
-                ClientCard lastChainCard = Util.GetLastChainCard();
-                if (lastChainCard != null &&
-                    lastChainCard.Controller == 1 &&
-                    (lastChainCard.Location == CardLocation.MonsterZone ||
-                        lastChainCard.Location == CardLocation.SpellZone) &&
-                    (lastChainCard.HasType(CardType.Continuous) ||
-                        lastChainCard.HasType(CardType.Equip)) &&
-                    !lastChainCard.IsShouldNotBeTarget() &&
-                    !lastChainCard.IsShouldNotBeSpellTrapTarget() &&
-                    !IsCardAlreadyHandledInCurrentChain(lastChainCard))
-                {
-                    target = lastChainCard;
-                }
-                else
-                {
-                    target = Enemy.GetMonsters()
-                        .Concat(Enemy.GetSpells())
-                        .Where(card =>
-                            card != lastChainCard &&
-                            !card.IsShouldNotBeTarget() &&
-                            !card.IsShouldNotBeSpellTrapTarget() &&
-                            !IsCardAlreadyHandledInCurrentChain(card))
-                        .OrderByDescending(card =>
-                            card.IsFloodgate() || card.IsMonsterDangerous())
-                        .ThenByDescending(card => card.IsFaceup())
-                        .ThenByDescending(card => card.GetDefensePower())
-                        .FirstOrDefault();
-                }
-            }
-
+            ClientCard chain = Duel.GetCurrentChainCard();
+            bool threatened = Util.IsChainTarget(cost) || Util.IsChainTarget(Card) ||
+                chain != null && (chain.IsCode(CardId.DarkHole, CardId.BottomlessTrapHole, CardId.TorrentialTribute) ||
+                    cost.IsAttack() && chain.IsCode(CardId.MirrorForce, _CardId.QuakingMirrorForce,
+                        _CardId.DrowningMirrorForce, _CardId.StormingMirrorForce, _CardId.BlazingMirrorForce));
+            ClientCard target = Enemy.GetMonsters().Concat(Enemy.GetSpells())
+                .Where(c => !c.IsShouldNotBeTarget() && !c.IsShouldNotBeSpellTrapTarget() && !IsCardAlreadyHandledInCurrentChain(c) &&
+                    (c.IsMonster() || c.IsFacedown() || c.HasType(CardType.Continuous | CardType.Equip | CardType.Field)) &&
+                    !(c.IsCode(CardId.GachiGachiGantetsu) && c.HasXyzMaterial() && !c.IsDisabled()))
+                .OrderByDescending(c => c.IsFloodgate() || c.IsMonsterDangerous())
+                .ThenByDescending(c => c.GetDefensePower()).FirstOrDefault();
             if (target == null)
                 return false;
 
-            if (targetedNeosAlius != null)
-                AI.SelectCard(targetedNeosAlius);
-            else
-                AI.SelectCard(CardId.ElementalHERONeosAlius);
+            bool disrupt = Duel.Player == 1 && Duel.Phase == DuelPhase.Main1 && Enemy.GetFaceupMonsters().Count >= 2;
+            if (!threatened && !target.IsFloodgate() && !target.IsMonsterDangerous() &&
+                !(target.IsFaceup() && target.IsMonster() && (target.GetDefensePower() >= cost.Attack || disrupt)))
+                return false;
+            AI.SelectCard(cost);
             AI.SelectNextCard(target);
             return true;
         }
 
         private bool MiracleFusionActivate()
         {
-            // 奇迹融合只能使用自己场上和墓地的素材，不能使用已经除外的怪兽。
-            IList<ClientCard> materials = Bot.Graveyard
-                .Concat(Bot.GetMonsters())
-                .ToList();
             int fusionId;
             IList<ClientCard> fusionMaterials;
-            if (!TryGetFusion(materials, false, out fusionId, out fusionMaterials))
-                return false;
+            // 留下能攻击或支付二重电光的怪兽，只有墓地凑不齐素材时才考虑动用场上资源。
+            if (!TryGetFusion(Bot.Graveyard, false, out fusionId, out fusionMaterials))
+            {
+                List<ClientCard> materials = Bot.Graveyard.Concat(Bot.GetMonsters()).ToList();
+                if (!TryGetFusion(materials, false, out fusionId, out fusionMaterials))
+                    return false;
+                if (!Util.IsOneEnemyBetter() && !fusionMaterials.Any(c => c.IsCode(CardId.ElementalHEROBubbleman)) &&
+                    (fusionMaterials.All(c => c.Location == CardLocation.MonsterZone) || Util.IsTurn1OrMain2() ||
+                    Enemy.LifePoints > 3200 && Enemy.GetMonsterCount() == 0))
+                    return false;
+            }
 
             AI.SelectCard(fusionId);
             AI.SelectMaterials(fusionMaterials);
@@ -524,7 +541,12 @@ namespace WindBot.Game.AI.Decks
 
         private bool SuperPolymerizationActivate()
         {
+            if (Duel.LastChainPlayer == 0)
+                return false;
             ClientCard problem = Util.GetProblematicEnemyMonster();
+            if (problem == null && (Util.IsChainTarget(Card) || Bot.GetFaceupMonsters().Any(c => IsElementalHero(c) && Util.IsChainTarget(c)) ||
+                Duel.Player == 1 && Duel.Phase == DuelPhase.Main1 && Enemy.GetFaceupMonsters().Count >= 2))
+                problem = Util.GetBestEnemyMonster(true);
             if (problem == null ||
                 IsCardAlreadyHandledInCurrentChain(problem))
             {
@@ -544,13 +566,31 @@ namespace WindBot.Game.AI.Decks
             }
 
             AI.SelectCard(
+                CardId.GorzTheEmissaryOfDarkness,
+                CardId.SuperPolymerization,
                 CardId.PotOfDuality,
                 CardId.EEmergencyCall,
                 CardId.ReinforcementOfTheArmy,
-                CardId.ElementalHEROBubbleman,
                 CardId.HeroBlast,
                 CardId.BottomlessTrapHole,
-                CardId.DimensionalPrison);
+                CardId.DimensionalPrison,
+                CardId.MysticalSpaceTyphoon,
+                CardId.ElementalHEROBubbleman,
+                CardId.TrapDustshoot,
+                CardId.GeminiSpark,
+                CardId.ThunderKingRaiOh,
+                CardId.ElementalHERONeosAlius,
+                CardId.ForbiddenLance,
+                CardId.BookOfMoon,
+                CardId.MirrorForce,
+                CardId.TorrentialTribute,
+                CardId.SolemnWarning,
+                CardId.SolemnJudgment,
+                CardId.Honest,
+                CardId.ElementalHEROStratos,
+                CardId.DarkHole,
+                CardId.MiracleFusion,
+                CardId.MonsterReborn);
             AI.SelectNextCard(fusionId);
             AI.SelectMaterials(fusionMaterials);
             return true;
@@ -617,7 +657,8 @@ namespace WindBot.Game.AI.Decks
                 .OrderByDescending(card =>
                     card.Attack + (card.IsCode(CardId.ElementalHEROStratos) ? 1500 : 0))
                 .ToList();
-            if (targets.Count == 0)
+            if (targets.Count == 0 || targets[0].Attack < 1800 && !targets[0].IsCode(CardId.ElementalHEROStratos) &&
+                (Util.IsTurn1OrMain2() || targets[0].Attack < Enemy.LifePoints))
                 return false;
 
             AI.SelectCard(targets);
@@ -627,6 +668,8 @@ namespace WindBot.Game.AI.Decks
         private bool PotOfDualityActivate()
         {
             List<int> priority = new List<int>();
+            if (Enemy.Hand.Count >= 4 && !Bot.HasInHandOrInSpellZone(CardId.TrapDustshoot))
+                priority.Add(CardId.TrapDustshoot);
             if (Enemy.SpellZone.GetFloodgate() != null)
                 priority.Add(CardId.MysticalSpaceTyphoon);
             if (Util.IsOneEnemyBetter())
@@ -635,7 +678,14 @@ namespace WindBot.Game.AI.Decks
                 priority.Add(CardId.BookOfMoon);
                 priority.Add(CardId.DimensionalPrison);
             }
-            priority.AddRange(GetHeroSearchPriority());
+            if (!Bot.Hand.Any(IsElementalHero) && !Bot.HasInHand(CardId.ThunderKingRaiOh))
+                priority.AddRange(GetHeroSearchPriority().Where(id => id != CardId.ElementalHEROBubbleman));
+            if (Bot.HasInHandOrHasInMonstersZone(CardId.ElementalHERONeosAlius))
+                priority.Add(CardId.GeminiSpark);
+            if (Bot.Graveyard.Any(IsElementalHero) && !Bot.HasInHand(CardId.MiracleFusion))
+                priority.Add(CardId.MiracleFusion);
+            priority.Add(CardId.MonsterReborn);
+            priority.Add(CardId.Honest);
             priority.AddRange(new[]
             {
                 CardId.EEmergencyCall,
@@ -666,80 +716,22 @@ namespace WindBot.Game.AI.Decks
             return true;
         }
 
-        private bool ForbiddenLanceActivate()
-        {
-            ClientCard lastChainCard = Util.GetLastChainCard();
-            if (lastChainCard != null && lastChainCard.Controller == 1 &&
-                (lastChainCard.IsSpell() || lastChainCard.IsTrap()))
-            {
-                ClientCard protectedMonster = Duel.ChainTargets.FirstOrDefault(card =>
-                    card.Controller == 0 &&
-                    card.Location == CardLocation.MonsterZone &&
-                    card.IsFaceup());
-                if (protectedMonster == null &&
-                    lastChainCard.IsCode(
-                        CardId.DarkHole,
-                        CardId.BottomlessTrapHole,
-                        CardId.MirrorForce,
-                        CardId.TorrentialTribute))
-                {
-                    protectedMonster = Bot.GetMonsters()
-                        .Where(card => card.IsFaceup())
-                        .OrderByDescending(card => card.Attack)
-                        .FirstOrDefault();
-                }
-                if (protectedMonster != null)
-                {
-                    AI.SelectCard(protectedMonster);
-                    return true;
-                }
-            }
-
-            if (Duel.Phase == DuelPhase.BattleStep || Duel.Phase == DuelPhase.Damage)
-            {
-                if (Bot.BattlingMonster != null &&
-                    Enemy.BattlingMonster != null &&
-                    Enemy.BattlingMonster.IsAttack() &&
-                    Enemy.BattlingMonster.Attack >= Bot.BattlingMonster.GetDefensePower() &&
-                    Enemy.BattlingMonster.Attack - 800 < Bot.BattlingMonster.GetDefensePower() &&
-                    !Enemy.BattlingMonster.IsShouldNotBeTarget() &&
-                    !Enemy.BattlingMonster.IsShouldNotBeSpellTrapTarget())
-                {
-                    AI.SelectCard(Enemy.BattlingMonster);
-                    return true;
-                }
-            }
-            return false;
-        }
-
         private bool HeroBlastActivate()
         {
-            ClientCard target = Enemy.GetMonsters()
-                .Where(card =>
-                    card.IsFaceup() &&
-                    card.Attack <= 1900 &&
-                    !IsCardAlreadyHandledInCurrentChain(card))
-                .OrderByDescending(card => card.IsMonsterDangerous())
-                .ThenByDescending(card => card.Attack)
-                .FirstOrDefault();
-
-            if (target == null && Bot.HasInHandOrHasInMonstersZone(CardId.ElementalHERONeosAlius))
+            // 英雄爆破结算时才选破坏对象，避免抢走二重电光的目标导致无法抽牌。
+            if (Duel.LastChainPlayer == 0 || Duel.CurrentChainInfo.Any(info => info.ActivatePlayer == 0 && info.IsActivateCode(CardId.GeminiSpark)))
                 return false;
-
+            bool destroy = Enemy.GetFaceupMonsters().Any(c => c.Attack <= 1900 && !IsCardAlreadyHandledInCurrentChain(c));
+            if (!destroy && !Util.IsChainTarget(Card) &&
+                (Bot.HasInHandOrHasInMonstersZone(CardId.ElementalHERONeosAlius) || Duel.Player != 0 || Duel.Phase != DuelPhase.Main1))
+                return false;
             AI.SelectCard(CardId.ElementalHERONeosAlius);
-
-            if (target != null)
-            {
-                AI.SelectNextCard(target);
-                return true;
-            }
-
-            return (Duel.Player == 0 && Duel.Phase >= DuelPhase.Main1) || Duel.Phase == DuelPhase.End;
+            return true;
         }
 
         private bool MirrorForceActivate()
         {
-            if (!DefaultTrap())
+            if (Duel.LastChainPlayer == 0 || !DefaultTrap())
                 return false;
 
             int attackerCount = Enemy.GetMonsters().Count(card => card.IsAttack());

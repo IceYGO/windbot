@@ -1,5 +1,6 @@
 ﻿using YGOSharp.OCGWrapper.Enums;
 using System.Collections.Generic;
+using System.Linq;
 using WindBot;
 using WindBot.Game;
 using WindBot.Game.AI;
@@ -63,6 +64,7 @@ namespace WindBot.Game.AI.Decks
             //counter
             AddExecutor(ExecutorType.GoToBattlePhase, GoToBattlePhase);
             AddExecutor(ExecutorType.Activate, CardId.StarlightRoad, PreventFeatherDustereff);
+            AddExecutor(ExecutorType.Activate, CardId.StardustDragon, DefaultStardustDragonEffect);
             AddExecutor(ExecutorType.Activate, CardId.TheHugeRevolutionIsOver, PreventFeatherDustereff);
             AddExecutor(ExecutorType.Activate, _CardId.GhostBelle, DefaultGhostBelleAndHauntedMansion);
             AddExecutor(ExecutorType.Activate, _CardId.CalledByTheGrave, DefaultCalledByTheGrave);
@@ -80,12 +82,19 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.SkillDrain, SkillDraineff);
             AddExecutor(ExecutorType.Activate, CardId.Metaverse, Metaverseeff);
             //sp
-            AddExecutor(ExecutorType.SpSummon, CardId.BorrelswordDragon, BorrelswordDragonsp);
+            AddExecutor(ExecutorType.Activate, CardId.BorreloadDragon, DefaultBorreloadDragonEffect);
             AddExecutor(ExecutorType.Activate, CardId.BorrelswordDragon, BorrelswordDragoneff);           
             AddExecutor(ExecutorType.SpSummon, CardId.MissusRadiant, MissusRadiantsp);
             AddExecutor(ExecutorType.Activate, CardId.MissusRadiant, MissusRadianteff);
             AddExecutor(ExecutorType.Activate, CardId.Linkuriboh, Linkuriboheff);
             AddExecutor(ExecutorType.SpSummon, CardId.Linkuriboh, Linkuribohsp);
+            AddExecutor(ExecutorType.SpSummon, CardId.LinkSpider, LinkSpidersp);
+            AddExecutor(ExecutorType.SpSummon, CardId.KnightmarePhoenix, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.Activate, CardId.KnightmarePhoenix, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.SpSummon, CardId.KnightmareCerberus, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.Activate, CardId.KnightmareCerberus, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.SpSummon, CardId.KnightmareUnicorn, KnightmareEffAndSS);
+            AddExecutor(ExecutorType.Activate, CardId.KnightmareUnicorn, KnightmareEffAndSS);
             //first           
             AddExecutor(ExecutorType.Activate, CardId.HarpieFeatherDuster, DefaultHarpiesFeatherDusterFirst);
             AddExecutor(ExecutorType.Activate, CardId.FossilDig, FossilDigeff);           
@@ -112,6 +121,9 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpellSet, CardId.Metaverse);
             AddExecutor(ExecutorType.SpellSet, SpellSeteff);
             AddExecutor(ExecutorType.Activate, CardId.CardOfDemise, CardOfDemiseeff);
+            AddExecutor(ExecutorType.SpSummon, CardId.BorreloadDragon, BorreloadDragonSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.BorrelswordDragon, BorrelSummon);
+
             AddExecutor(ExecutorType.Repos, MonsterRepos);
         }
         bool summon_used = false;
@@ -406,35 +418,22 @@ namespace WindBot.Game.AI.Decks
             return true;
         }
 
-        private bool BorrelswordDragonsp()
+        private bool KnightmareEffAndSS()
         {
-           
-            if (!Bot.HasInMonstersZone(CardId.MissusRadiant))
-                return false;
-            IList<ClientCard> material_list = new List<ClientCard>();
-            foreach (ClientCard m in Bot.GetMonsters())
-            {
-                if (m.IsCode(CardId.MissusRadiant))
-                {
-                    material_list.Add(m);
-                    break;
-                }
-            }
-            foreach (ClientCard m in Bot.GetMonsters())
-            {
-                if (m.IsCode(CardId.Linkuriboh, CardId.LinkSpider))
-                {
-                    material_list.Add(m);
-                    if (material_list.Count == 3)
-                        break;
-                }
-            }
-            if (material_list.Count == 3)
-            {
-                AI.SelectMaterials(material_list);
-                return true;
-            }
-            return false;
+            return DefaultKnightmare(c => c.IsCode(CardId.MissusRadiant, CardId.LinkSpider, CardId.Linkuriboh,
+                CardId.KnightmarePhoenix, CardId.KnightmareCerberus) || c.HasType(CardType.Token) && c.Level == 1,
+                CardId.PotOfDuality, CardId.CardOfDemise, CardId.Scapegoat);
+        }
+
+        private bool BorreloadDragonSummon()
+        {
+            return Util.GetProblematicEnemyMonster(3000) != null && BorrelSummon();
+        }
+
+        private bool BorrelSummon()
+        {
+            return DefaultBorrelFallbackSummon(c => c.IsCode(CardId.MissusRadiant, CardId.LinkSpider, CardId.Linkuriboh,
+                CardId.KnightmarePhoenix, CardId.KnightmareCerberus));
         }
 
         private bool BorrelswordDragoneff()
@@ -474,35 +473,18 @@ namespace WindBot.Game.AI.Decks
         }
         private bool EaterOfMillionssp()
         {
-            if (Bot.MonsterZone[1] == null)
-                AI.SelectPlace(Zones.z1);
-            else
-                AI.SelectPlace(Zones.z3);
-            if (Enemy.HasInMonstersZone(CardId.KnightmareGryphon, true)) return false;         
-            if (Util.GetProblematicEnemyMonster() == null && Bot.ExtraDeck.Count < 5) return false;
-            if (Bot.GetMonstersInMainZone().Count >= 5) return false;
-            if (Util.IsTurn1OrMain2()) return false;
+            if (Enemy.HasInMonstersZone(CardId.KnightmareGryphon, true) || Util.IsTurn1OrMain2())
+                return false;
+            if (Bot.ExtraDeck.Count < 5 || Bot.GetMonstersInMainZone().Count >= 5)
+                return false;
+
+            // 先除外没有主动展开路线的额外怪兽，保留星光大道和替罪羊的展开目标。
+            var materials = Bot.ExtraDeck.OrderByDescending(c => c.IsCode(CardId.TopologicBomberDragon,
+                CardId.TopologicTrisbaena, CardId.KnightmareGryphon, CardId.SummonSorceress, CardId.CrystronNeedlefiber))
+                .ThenBy(c => c.IsCode(CardId.StardustDragon)).Take(5).ToList();
+            AI.SelectPlace(Bot.MonsterZone[1] == null ? Zones.z1 : Zones.z3);
             AI.SelectPosition(CardPosition.FaceUpAttack);
-            IList<ClientCard> material_list = new List<ClientCard>();
-            if(Bot.HasInExtra(CardId.BorreloadDragon))
-            {
-                AI.SelectMaterials(new[] {
-                    CardId.TopologicBomberDragon,
-                    CardId.TopologicTrisbaena,
-                    CardId.KnightmareGryphon,
-                    CardId.SummonSorceress,
-                    CardId.BorreloadDragon
-                }, HintMsg.Remove);
-            }
-            else 
-            {               
-                foreach(ClientCard m in Bot.ExtraDeck)
-                {
-                    if (material_list.Count == 5) break;
-                    material_list.Add(m);
-                }
-                AI.SelectMaterials(material_list, HintMsg.Remove);
-            }
+            AI.SelectMaterials(materials, HintMsg.Remove);
             return true;
         }
 
@@ -539,6 +521,15 @@ namespace WindBot.Game.AI.Decks
            {              
                 CardId.MissusRadiant,
             });
+            return true;
+        }
+
+        private bool LinkSpidersp()
+        {
+            ClientCard sheep = Bot.GetFaceupMonsters().FirstOrDefault(c => c.HasType(CardType.Token) && c.Level == 1);
+            if (sheep == null)
+                return false;
+            AI.SelectMaterials(sheep);
             return true;
         }
 
@@ -713,6 +704,11 @@ namespace WindBot.Game.AI.Decks
 
         public override bool OnPreBattleBetween(ClientCard attacker, ClientCard defender)
         {
+            if (DefaultCanTakeWithBorreload(attacker, defender))
+            {
+                attacker.RealPower = defender.RealPower + 1;
+                return true;
+            }
             if(attacker.IsCode(CardId.PacifisThePhantasmCity+1) && defender.IsCode(CardId.EaterOfMillions))
             {
                 if (attacker.RealPower >= defender.RealPower) return true;
@@ -740,11 +736,6 @@ namespace WindBot.Game.AI.Decks
                 if (attacker.IsCode(CardId.EaterOfMillions)) return attacker;
             }
             return null;
-        }
-
-        public override bool OnSelectHand()
-        {
-            return true;
         }
 
         

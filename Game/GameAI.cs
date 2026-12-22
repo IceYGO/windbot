@@ -6,6 +6,14 @@ using YGOSharp.OCGWrapper.Enums;
 
 namespace WindBot.Game
 {
+    public enum DeckError
+    {
+        File, // Deck file not found or unreadable
+        Oversized, // Deck exceeds the standard size limits, do not block execution
+        Card, // Specific card error
+        Illegal, // Other server-side deck error
+    }
+
     public class GameAI
     {
         public GameClient Game { get; private set; }
@@ -52,9 +60,12 @@ namespace WindBot.Game
             _dialogs.SendSorry();
         }
 
-        public void OnDeckError(string card)
+        public void OnDeckError(DeckError error, string card = null)
         {
-            _dialogs.SendDeckSorry(card);
+            _dialogs.SendDeckSorry(error, card);
+            if (error == DeckError.Oversized)
+                return;
+
             Thread.Sleep(1000);
             _dialogs.SendSurrender();
             Game.Connection.Close();
@@ -99,7 +110,7 @@ namespace WindBot.Game
         /// <returns>True if the AI should begin first, false otherwise.</returns>
         public bool OnSelectHand()
         {
-            return Executor.OnSelectHand();
+            return Game.GoFirst || Executor.OnSelectHand();
         }
 
         /// <summary>
@@ -124,8 +135,7 @@ namespace WindBot.Game
         /// </summary>
         public void OnNewPhase()
         {
-            _pendingAttacker = null;
-            _pendingAttackTarget = null;
+            ClearPendingAttack();
             _attackersWithInvalidPreselectedTarget.Clear();
             ClearSelections();
             _selectingPendulumSummon = false;
@@ -155,9 +165,14 @@ namespace WindBot.Game
         /// </summary>
         public void OnAttack()
         {
+            ClearPendingAttack();
+            _attackersWithInvalidPreselectedTarget.Clear();
+        }
+
+        private void ClearPendingAttack()
+        {
             _pendingAttacker = null;
             _pendingAttackTarget = null;
-            _attackersWithInvalidPreselectedTarget.Clear();
         }
 
         /// <summary>
@@ -268,8 +283,7 @@ namespace WindBot.Game
         /// <returns>A new BattlePhaseAction containing the action to do.</returns>
         public BattlePhaseAction OnSelectBattleCmd(BattlePhase battle)
         {
-            _pendingAttacker = null;
-            _pendingAttackTarget = null;
+            ClearPendingAttack();
 
             foreach (CardExecutor exec in Executor.Executors)
             {
@@ -287,7 +301,7 @@ namespace WindBot.Game
                     if (ShouldExecute(exec, card, ExecutorType.Activate, battle.ActivableDescs[i]))
                     {
                         _dialogs.SendChaining(card.Name);
-                        return new BattlePhaseAction(BattlePhaseAction.BattleAction.Activate, card.ActionIndex);
+                        return new BattlePhaseAction(BattlePhaseAction.BattleAction.Activate, battle.ActivableIndexes[i]);
                     }
                 }
             }
@@ -346,8 +360,7 @@ namespace WindBot.Game
 
             Logger.DebugWriteLine("No monster to attack, but can't leave battle phase.", true);
             BattlePhaseAction fallbackAction = Attack(battle.AttackableCards[0], (defenders.Count == 0) ? null : defenders[0]);
-            _pendingAttacker = null; // don't fall into the preselected attack target logic which can cancel the attack and cause an infinite loop
-            _pendingAttackTarget = null;
+            ClearPendingAttack(); // A forced attack must not loop through cancellation.
             return fallbackAction;
         }
 
@@ -377,23 +390,30 @@ namespace WindBot.Game
             // Some scripts also use this HintMsg so check _pendingAttacker.
             if (hint == HintMsg.AttackTarget && _pendingAttacker != null)
             {
+                ClientCard attacker = _pendingAttacker;
+                if ((_pendingAttackTarget == null || !cards.Contains(_pendingAttackTarget)) && cards.Count > 0)
+                {
+                    // TODO: Avoid this by redefining the attack logic.
+                    // The actual target list can be narrower than the visible field, especially after a replay.
+                    ClearPendingAttack();
+                    attacker.CanDirectAttack = false;
+                    List<ClientCard> defenders = cards.ToList();
+                    defenders.Sort(CardContainer.CompareDefensePower);
+                    defenders.Reverse();
+                    Executor.OnSelectAttackTarget(attacker, defenders);
+                }
                 if (_pendingAttackTarget != null && cards.Contains(_pendingAttackTarget))
                 {
                     var target = new List<ClientCard> { _pendingAttackTarget };
+                    ClearPendingAttack();
                     return target;
                 }
-                else
+                ClearPendingAttack();
+                if (cancelable)
                 {
-                    // TODO: Avoid this by redefining the attack logic.
-                    Logger.DebugWriteLine("The preselected attack target is not in the list of legal targets.", true);
-                    if (cancelable)
-                    {
-                        _attackersWithInvalidPreselectedTarget.Add(_pendingAttacker);
-                        _pendingAttacker = null;
-                        _pendingAttackTarget = null;
-                        return new List<ClientCard>();
-                    }
-                    // else: use default selection below, which will attack the monster we don't want.
+                    if (Duel.Fields[0].BattlingMonster != attacker)
+                        _attackersWithInvalidPreselectedTarget.Add(attacker);
+                    return new List<ClientCard>();
                 }
             }
 
@@ -446,22 +466,60 @@ namespace WindBot.Game
 
             // If we selected a card, use this card.
             if (selector != null)
-                return selector.Select(cards, min, max);
-
-            // Always select the first available cards and choose the minimum.
-            IList<ClientCard> selected = new List<ClientCard>();
-            if (cards.Count >= min)
-            {
-                for (int i = 0; i < min; ++i)
-                    selected.Add(cards[i]);
-            }
+                return selector.Select(cards, min, max, hint);
 
             if (hint == HintMsg.AttackTarget && cancelable)
                 Logger.DebugWriteLine("Attack target selection not covered by _pendingAttacker.", true);
 
-            return selected;
+            if (min == 0 || cards.Count < min)
+                return new List<ClientCard>();
+            return OrderFallbackCards(cards, hint).Take(min).ToList();
         }
 
+        /// <summary>
+        /// Orders candidates for fallback selection when no cards were preselected or too few matched.
+        /// Apply this ordering only after matching preselected cards so it cannot change which copies match.
+        /// </summary>
+        /// <param name="cards">Candidates in their original order.</param>
+        /// <param name="hint">The selection hint used to prioritize candidates by controller and location.</param>
+        /// <returns>All candidates in priority order. Ties and unhandled hints preserve the original order.</returns>
+        internal static IEnumerable<ClientCard> OrderFallbackCards(IEnumerable<ClientCard> cards, int hint)
+        {
+            switch (hint)
+            {
+                case HintMsg.Destroy:
+                case HintMsg.Disable:
+                case HintMsg.Remove:
+                case HintMsg.ToGrave:
+                case HintMsg.ToDeck:
+                case HintMsg.ReturnToHand:
+                case HintMsg.Release:
+                case HintMsg.FusionMaterial:
+                case HintMsg.SynchroMaterial:
+                case HintMsg.XyzMaterial:
+                case HintMsg.LinkMaterial:
+                    return cards.OrderByDescending(card => card.Controller == 1 && card.IsOnField());
+                case HintMsg.SpSummon:
+                case HintMsg.AddToHand:
+                    return cards.OrderByDescending(card => card.Location == CardLocation.Deck);
+                default:
+                    return cards;
+            }
+        }
+
+        /// <summary>
+        /// Validates the card selection returned by the executor. Ensures the selection meets the required constraints.
+        /// </summary>
+        /// <param name="selected">List of selected cards.</param>
+        /// <param name="cards">List of activable cards.</param>
+        /// <param name="min">Minimum number of cards that must be selected.</param>
+        /// <param name="max">Maximum number of cards that can be selected.</param>
+        /// <param name="cancelable">
+        /// Indicates if the selection can be canceled.
+        /// When min is nonzero, true allows an empty selection to finish or cancel the selection process.
+        /// When min is zero, both true and false allow an empty selection, which usually means finishing the selection process.
+        /// </param>
+        /// <returns>Validated list of selected cards or null if invalid.</returns>
         private IList<ClientCard> ValidateCardSelection(IList<ClientCard> selected, IList<ClientCard> cards, int min, int max, bool cancelable)
         {
             if (selected == null)
@@ -607,7 +665,7 @@ namespace WindBot.Game
                     if (ShouldExecute(exec, card, ExecutorType.Activate, main.ActivableDescs[i]))
                     {
                         _dialogs.SendActivate(card.Name);
-                        return new MainPhaseAction(MainPhaseAction.MainAction.Activate, card.ActionActivateIndex[main.ActivableDescs[i]]);
+                        return new MainPhaseAction(MainPhaseAction.MainAction.Activate, main.ActivableIndexes[i]);
                     }
                 }
                 foreach (ClientCard card in main.MonsterSetableCards)
@@ -889,7 +947,7 @@ namespace WindBot.Game
                 if (m_materialSelector != null)
                 {
                     CardSelector selector = m_materialSelector;
-                    selected = selector.Select(cards, min, max);
+                    selected = selector.Select(cards, min, max, hint);
                 }
                 else
                 {
@@ -918,7 +976,7 @@ namespace WindBot.Game
                         orderedCards.Add(card);
                 }
             }
-            foreach (ClientCard card in cards)
+            foreach (ClientCard card in OrderFallbackCards(cards, hint))
             {
                 if (!orderedCards.Contains(card))
                     orderedCards.Add(card);
@@ -1170,7 +1228,24 @@ namespace WindBot.Game
         /// <returns>True for yes, false for no.</returns>
         public bool OnSelectBattleReplay()
         {
-            return Executor.OnSelectBattleReplay();
+            ClearPendingAttack();
+            ClientField bot = Duel.Fields[0];
+            ClientField enemy = Duel.Fields[1];
+            ClientCard attacker = bot.BattlingMonster;
+            enemy.BattlingMonster = null;
+            enemy.UnderAttack = false;
+            if (attacker == null || attacker.Controller != 0 || !bot.MonsterZone.Contains(attacker) || attacker.IsFacedown())
+                return false;
+
+            // TODO: Prompt 30 omits direct attack eligibility, and the previous flag may be stale after the field changes.
+            // Assume direct attacks are unavailable while defenders remain. This can miss a legal direct attack, but avoids committing to an unfavorable battle before prompt 31.
+            attacker.CanDirectAttack = enemy.GetMonsterCount() == 0;
+            attacker.IsLastAttacker = !bot.GetMonsters().Any(c => c != attacker && !c.Attacked &&
+                (c.IsAttack() || c.IsMonsterAttackWhileInDefPos()));
+            bool replay = Executor.OnSelectBattleReplay();
+            if (!replay)
+                ClearPendingAttack();
+            return replay;
         }
 
         /// <summary>
@@ -1178,8 +1253,11 @@ namespace WindBot.Game
         /// </summary>
         public bool OnSelectBattleDirectAttack()
         {
+            ClientCard attacker = _pendingAttacker ?? Duel.Fields[0].BattlingMonster;
+            if (attacker != null)
+                attacker.CanDirectAttack = true;
             bool preselectedAnswer = _pendingAttackTarget == null;
-            return Executor.OnSelectBattleDirectAttack(_pendingAttacker, preselectedAnswer);
+            return Executor.OnSelectBattleDirectAttack(attacker, preselectedAnswer);
         }
 
         /// <summary>

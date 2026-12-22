@@ -5,7 +5,7 @@ WindBot is a C# duel bot for [YGOPro](https://github.com/Fluorohydride/ygopro). 
 ## Usage
 
 1. Build `WindBot.sln` with Visual Studio/MSBuild or Mono.
-2. Place `cards.cdb` next to the compiled `WindBot.exe`.
+2. Place `cards.cdb` in the working directory or set `DbPath`.
 3. Start a YGOPro host.
 4. Run WindBot with options in `Key=Value` format, for example:
    ```text
@@ -16,41 +16,148 @@ WindBot is a C# duel bot for [YGOPro](https://github.com/Fluorohydride/ygopro). 
 
 Contributor guidance for creating and modifying deck AIs is available in `AGENTS.md`.
 
-## Command-line options
+## Options
 
 - `Name`: The bot's nickname.
 - `Deck`: The built-in deck AI to use. Leave this empty to select a random deck with the `Normal` level. Deck names are defined by the executors in `Game/AI/Decks`.
-- `DeckFile`: The `.ydk` deck file to use. It is selected automatically by `Deck`, but can be overridden. Cards not supported by the selected deck AI may not be used correctly.
-- `Dialog`: The dialog set to use. Available dialog files are in `Dialogs`.
+- `DeckFile`: Override the bot's deck with a custom `.ydk` file.
+- `DeckCode`: Override the bot's deck with a Base64-encoded deck list. See [Overriding the deck](#overriding-the-deck) for the format.
+- `Dialog`: A JSON file name in the `Dialogs` directory, such as `cirno.zh-CN`.
 - `Host`: The host name or IP address of the YGOPro server.
 - `Port`: The server port.
 - `HostInfo`: The room password.
-- `Version`: The YGOPro protocol version.
-- `Hand`: For testing your deck, forces the bot's rock-paper-scissors choice: `1` for Scissors, `2` for Rock, or `3` for Paper. The default behavior is random for most deck AIs.
-- `Chat`: Set to `False` to disable bot chat. The default is `True`.
-- `Debug`: Set to `True` to print detailed card-movement logs. The default is `False`.
-- `Config`: Loads additional options from a configuration file. Command-line options take precedence.
-- `DbPath`: Specifies the path to `cards.cdb`. The default is `cards.cdb`. The program also looks for `cards.cdb` in the parent directory of the working directory, which is the typical location for YGOPro.
-- `ServerMode` and `ServerPort`: Enable the HTTP server mode and set its port. The default port is `2399`.
+- `Version`: The protocol version WindBot reports when joining a YGOPro room. WindBot only supports the latest YGOPro protocol, and changing this value does not change how it parses packets.
+- `Hand`: For testing your deck, forces the bot's rock-paper-scissors choice: `1` for Scissors, `2` for Rock, or `3` for Paper. The default is `0`, meaning random for most deck AIs.
+- `Seed` sets the seed for all random choices made by WindBot. Use a nonzero signed 32-bit integer such as `Seed=42` for a repeatable sequence. The default, `0`, enables automatic seeding. In server mode, WindBot ignores this option on the command line and in configuration files. Do not give both bots in the same duel the same fixed seed. They may make identical rock-paper-scissors choices every round and tie indefinitely. Opposite seeds such as `42` and `-42` also produce the same sequence due to the limit of C# API.
+- `GoFirst` makes the bot choose to go first whenever it has the choice. Set it to `True` to bypass the deck AI's decision. The default is `False`.
+- `Chat`: Set to `False` to disable bot chat.
+- `Debug`: Set to `True` to print detailed card-movement logs.
+- `UsePreErrataEffects`: Set to `True` if the server uses pre-errata card effects.
+- `Config`: Selects the user configuration file. This option is only read from the command line.
+- `DbPath`: Lists candidate YGOPro database files. See the `Database paths` section below.
+- `ServerMode`: Set to `True` to run WindBot in server mode, providing an HTTP interface to run the bots. `serve` is a command-line shortcut for `ServerMode=True`.
+- `ServerAddress`: The HTTP listen address in server mode. The default is `127.0.0.1` (IPv4 loopback).
+- `ServerPort`: The HTTP listen port in server mode. The default is `2399`.
+
+## Configuration
+
+WindBot uses the first available value for each option in the following order.
+
+1. **HTTP request (server mode only).** Pass each option as a query parameter in the `/runbot` request. Some options cannot be set this way.
+2. **Command line.** Pass each option as a separate argument, as in `Name=WindBot Deck=Blue-Eyes`.
+3. **User configuration.** WindBot reads `WindBot.user.conf` from the working directory unless you specify another file on the command line with `Config=path/to/file.conf`. Write one `Key=Value` pair per line. WindBot ignores blank lines and lines starting with `#`.
+4. **Application configuration.** WindBot reads the XML `appSettings` section of `WindBot.exe.config`. Package maintainers can customize this file to match their distribution. Keep personal settings in the user configuration file because updates may overwrite `WindBot.exe.config`.
+
+## Database paths
+
+Separate database files in `DbPath` with semicolons. WindBot resolves relative paths from the working directory and uses the first existing file.
+
+- **YGOPro** — The default `DbPath` value in `WindBot.exe.config` is `cards.cdb;../cards.cdb`. WindBot searches the working directory first, then the parent directory, which is typically the YGOPro installation directory.
+- **YGOPro2** — To search the parent YGOPro2 directory's `cdb` folder, set `DbPath=cards.cdb;../cdb/cards.cdb` in `WindBot.user.conf`.
+
+## Overriding the deck
+
+`Deck` selects the AI. Each AI's executor typically specifies a default deck file built for its strategy. **Most users should set only `Deck` and leave `DeckFile` and `DeckCode` unset.**
+
+Most executors only play cards they were explicitly programmed to use. They won't summon monsters or activate cards or effects they don't recognize. WindBot does not use the file name or contents of `DeckFile` to find a matching executor.
+
+To change the cards the selected AI plays, set `DeckFile` or `DeckCode`. If both are set, `DeckCode` takes precedence. An invalid code causes deck loading to fail without falling back to a file.
+
+### DeckFile
+
+WindBot prepends `Decks/` only to bare file names. It resolves relative paths from the working directory and uses absolute paths directly. The examples below assume a working directory of `C:\WindBot`.
+
+| Path type | Option | File WindBot opens |
+| --- | --- | --- |
+| Bare file name | `DeckFile=Custom.ydk` | `C:\WindBot\Decks\Custom.ydk` |
+| Relative path containing `/` or `\` | `DeckFile=./Custom.ydk` | `C:\WindBot\Custom.ydk` |
+| Absolute path | `DeckFile=D:\YGOPro\deck\Custom.ydk` | `D:\YGOPro\deck\Custom.ydk` |
+
+WindBot appends `.ydk` if you omit it in any of these forms.
+
+### DeckCode
+
+Use standard Base64 to encode the binary YGOPro `UpdateDeck` payload. Omit the packet length and message ID. Write every value as a little-endian 32-bit signed integer in the following order.
+
+| Field | Values |
+| --- | --- |
+| Main and extra deck count (`N`) | Total number of cards in both decks |
+| Side deck count (`S`) | Number of side deck cards, or `0` for an empty side deck |
+| Main and extra deck IDs | `N` card IDs, main deck first, then extra deck |
+| Side deck IDs | `S` card IDs |
+
+Repeat each card ID once per copy. The decoded payload must contain exactly `8 + 4 × (N + S)` bytes. As with a `.ydk` file, WindBot uses the local card database to identify extra deck cards and skips unknown IDs.
+
+For a small encoding example, take one main deck card (`89631139`), one extra deck card (`23995346`) and one side deck card (`14558127`). Encoding the five integers `2, 1, 89631139, 23995346, 14558127` gives the following option.
+
+```text
+DeckCode=AgAAAAEAAACjqVcF0iNuAa8j3gA=
+```
 
 ## Server mode
 
-Server mode exposes an HTTP endpoint that starts a bot for each valid request. Example:
+Server mode exposes an HTTP endpoint that starts a bot for each valid request.
+
+Start the HTTP server with the default settings:
 
 ```text
-http://127.0.0.1:2399/?name=%E2%91%A8&deck=Blue-Eyes&host=127.0.0.1&port=7911&dialog=cirno.zh-CN
+WindBot.exe serve
 ```
 
-Query parameter names are lowercase. Supported parameters are `name`, `deck`, `host`, `port`, `dialog`, `version`, `password`, `hand`, `debug`, and `chat`. The `name`, `host`, and `port` parameters are required. `deckfile` is not supported.
-
-The HTTP listener binds to all interfaces. On Windows, run with sufficient privileges or reserve the URL for the selected port (using `2399` here):
+You can set `ServerAddress` and `ServerPort` on the command line, or in a configuration file. Command-line options take precedence.
 
 ```text
-netsh http add urlacl url=http://+:2399/ user=Everyone
+WindBot.exe serve ServerAddress=127.0.0.1 ServerPort=8080
 ```
 
-## Known issue
+**Use `GET /runbot` to start a bot.** HTTP 200 means the worker thread started. Connecting to the game server happens asynchronously. This example uses the default port:
 
+```text
+http://127.0.0.1:2399/runbot?name=%E2%91%A8&deck=Blue-Eyes&host=127.0.0.1&port=7911&password=example&dialog=cirno.zh-CN
+```
+
+Query parameter names are lowercase. Each request must supply `name`, `deck`, `host`, `port`, and `password`.
+
+Optional parameters include `deckcode`, `dialog`, `version`, `hand`, `seed`, `gofirst`, `debug`, and `chat`. The server does not accept `deckfile`.
+
+To override the selected AI's default deck, URL-encode the [DeckCode](#deckcode) value (especially `+` as `%2B`) and pass it as `deckcode`. The worker checks the code when loading the deck, so HTTP 200 does not guarantee a valid code.
+
+Use `gofirst=true` or `gofirst=false` to override the server setting for one bot.
+
+Append `&seed=42` to set the random seed for this bot alone. HTTP requests accept seeds from `1` to `2147483647`. Omit `seed` for automatic seeding.
+
+Use different seeds for opposing bots in the same duel. Identical seeds can cause an endless series of ties in rock-paper-scissors.
+
+The bot launch API returns UTF-8 JSON with a boolean `success` and a human-readable `message`. For example, a successful request returns HTTP 200 with this body:
+
+```json
+{"success":true,"message":"Bot started."}
+```
+
+A missing name returns HTTP 400 with this body:
+
+```json
+{"success":false,"message":"`name` parameter is missing."}
+```
+
+**Use `GET /bots.json` to list available bots.** If `bots.json` exists next to `WindBot.exe`, the server returns its contents unchanged. Otherwise, it lists registered decks with level `Normal`, using the default nickname and dialog. A response with one deck looks like this:
+
+```json
+{"windbots":[{"name":"WindBot","deck":"Blue-Eyes","dialog":"default"}]}
+```
+
+The service has no authentication. Only expose it to trusted callers. On Windows, the service account may need a URL reservation matching the configured prefix.
+
+```text
+netsh http add urlacl url=http://127.0.0.1:2399/ user=Everyone
+```
+
+In order to maintain compatibility, the original `GET /` endpoint remains available, equivalent to `GET /runbot`. Set `ServerAddress` to `+` to listen on all network interfaces, which is the previous behavior.
+
+## Known issues
+
+- WindBot does not read the effect text of its own cards. Most executors only summon or activate cards they are explicitly programmed to use. `DoEverythingExecutor` and `LuckyExecutor` try to use every card, but they cannot reliably decide when or how to play each one.
+- WindBot only recognizes opposing cards it is explicitly programmed to handle. For other cards, it can only base its decisions on basic stats such as ATK.
 - When a chain contains multiple activations that rely on preselected `AI.SelectCard` choices, a later activation may consume the wrong selection.
 
 ## TODO list
@@ -61,13 +168,29 @@ netsh http add urlacl url=http://+:2399/ user=Everyone
 - Keep the known-card enums up to date.
 - Add more executors for commonly used cards.
 
+## Included source code
+
+### Mono.Data.Sqlite
+
+WindBot uses Mono.Data.Sqlite to read the card database of YGOPro. The provider source was extracted from the [official Mono repository](https://github.com/mono/mono/tree/main/mcs/class/Mono.Data.Sqlite) with a few local changes. See the [Mono.Data.Sqlite README](ThirdParty/Mono.Data.Sqlite/README.md) for details.
+
+### YGOSharp
+
+[YGOSharp](https://github.com/IceYGO/ygosharp) is a C# server that hosts YGOPro duels using the `ocgcore` library. Upstream development has effectively stopped since March 2020.
+
+WindBot acts as a YGOPro client and reuses selected parts of YGOSharp to communicate with duel servers and read card data. These sources have been substantially modified for WindBot.
+
+- [YGOSharp.Network](YGOSharp.Network/) handles TCP connections, packet framing and protocol message types.
+- [YGOSharp.OCGWrapper](YGOSharp.OCGWrapper/) loads card data from `cards.cdb` and provides card models.
+- [YGOSharp.OCGWrapper.Enums](YGOSharp.OCGWrapper.Enums/) defines constants for duel messages, card properties and game state.
+
 ## Related projects
 
 ### BotWrapper
 
 `BotWrapper` is a lightweight launcher for YGOPro's built-in bot mode. It converts the arguments supplied by YGOPro into WindBot options, supports random bot selection, and starts `WindBot.exe`.
 
-`BotWrapper/bot.conf` is in the format that YGOPro expects for its bot mode.
+`BotWrapper/bot.conf` is in the format that YGOPro expects for its bot mode. See the [bot.conf format and quoting rules](BotWrapper/README.md#botconf-format) when adding or editing bots.
 
 ### Template generator
 
@@ -76,3 +199,9 @@ The [WindBot template generator](https://mercury233.me/windbot/gen.html) creates
 ### WindBot Arena
 
 [WindBot Arena](https://github.com/mercury233/windbot-arena) is a self-hosted automated duel experimentation console for running regression tests, deck challenges, smoke tests, and win-rate rankings with WindBot.
+
+## License
+
+WindBot is distributed under the [MIT License](LICENSE). The included YGOSharp code is also [MIT-licensed](https://github.com/IceYGO/ygosharp/blob/master/LICENSE).
+
+Mono.Data.Sqlite includes public domain and MIT-licensed code. See its [license notices](ThirdParty/Mono.Data.Sqlite/README.md#license-notices) for details. The [bundled SQLite DLLs](ThirdParty/sqlite/README.md) are in the [public domain](https://www.sqlite.org/copyright.html).

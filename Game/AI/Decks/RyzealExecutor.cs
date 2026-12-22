@@ -3266,7 +3266,7 @@ namespace WindBot.Game.AI.Decks
                 if (illegalList.Count() > 1)
                 {
                     List<ClientCard> materialList = illegalList.Take(2).ToList();
-                    if (Util.GetBotAvailZonesFromExtraDeck(materialList) > 0)
+                    if (Util.GetBotAvailZonesFromExtraDeck(materialList, CardType.Link) > 0)
                     {
                         AI.SelectMaterials(materialList);
                         return true;
@@ -3290,7 +3290,7 @@ namespace WindBot.Game.AI.Decks
                     if (enemyOwnerMonsters.Count() > 1)
                     {
                         List<ClientCard> materialList = enemyOwnerMonsters.Take(2).ToList();
-                        if (Util.GetBotAvailZonesFromExtraDeck(materialList) > 0)
+                        if (Util.GetBotAvailZonesFromExtraDeck(materialList, CardType.Link) > 0)
                         {
                             AI.SelectMaterials(materialList);
                             return true;

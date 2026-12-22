@@ -52,6 +52,7 @@ namespace WindBot.Game.AI.Decks
 
         private const int LightswornSetcode = 0x38;
         private const int MillDeckCountThreshold = 5;
+        private const int MinervaTheExaltedDeckCost = 6; // 堆墓三张，最多再抽三张。
 
         private bool _clownUsed;
         private bool _minervaTheExaltedUsed;
@@ -111,6 +112,8 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Summon, CardId.PerformageTrickClown, Level4ExtenderSummon);
             AddExecutor(ExecutorType.Summon, CardId.ThousandBlades, Level4ExtenderSummon);
 
+            AddExecutor(ExecutorType.GoToBattlePhase, () =>
+                Enemy.GetMonsterCount() == 0 && Util.GetTotalAttackingMonsterAttack(0) >= Enemy.LifePoints);
             AddExecutor(ExecutorType.SpSummon, CardId.EvilswarmExcitonKnight, EvilswarmExcitonKnightSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.TrishulaDragonOfTheIceBarrier, TrishulaSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.Number101SilentHonorARK, Number101SilentHonorARKSummon);
@@ -132,11 +135,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.MonsterSet, CardId.Raiden);
 
             AddExecutor(ExecutorType.Repos, DefaultMonsterRepos);
-        }
-
-        public override bool OnSelectHand()
-        {
-            return true;
         }
 
         public override void OnNewTurn()
@@ -186,7 +184,7 @@ namespace WindBot.Game.AI.Decks
                     solvingChain.IsActivateCode(CardId.Ryko) && hint == HintMsg.Destroy ||
                     solvingChain.IsActivateCode(CardId.TrishulaDragonOfTheIceBarrier) && hint == HintMsg.Remove)
                 {
-                    List<ClientCard> targets = GetEnemyTargetPriority(cards);
+                    List<ClientCard> targets = GetEnemyTargetPriority(cards, false);
                     if (targets.Count > 0)
                         return Util.CheckSelectCount(targets, cards, min, max);
                 }
@@ -257,16 +255,33 @@ namespace WindBot.Game.AI.Decks
                 .Any(card => IsLightsworn(card) && card.Level <= 4);
         }
 
-        // 卡组数量不足时不应继续堆墓
-        private bool ShouldMillCards()
+        private int GetMillReserve(bool triggersGaroth = false, IList<ClientCard> materials = null)
         {
-            return Bot.Deck.Count > MillDeckCountThreshold;
+            List<ClientCard> monsters = Bot.GetFaceupMonsters()
+                .Where(card => !card.IsDisabled() && (materials == null || !materials.Contains(card)))
+                .ToList();
+            // 每次场上其他光道怪兽的效果堆墓，加洛斯必发堆两张，最多再抽两张。裁决之龙不属于光道。
+            int garothCost = 4 * monsters.Count(card => card.IsCode(CardId.Garoth));
+            int reserve = triggersGaroth ? garothCost : 0;
+            if (Duel.Player == 0 && (Duel.Phase == DuelPhase.Main1 || Duel.Phase == DuelPhase.Main2))
+                reserve += monsters.Sum(card =>
+                    card.IsCode(CardId.JudgmentDragon) ? 4 :
+                    card.IsCode(CardId.Lumina, CardId.Lyla, CardId.Michael) ? 3 + garothCost :
+                    card.IsCode(CardId.Raiden, CardId.Minerva) ? 2 + garothCost : 0);
+            return reserve;
         }
 
-        private List<ClientCard> GetEnemyTargetPriority(IEnumerable<ClientCard> candidates)
+        private bool ShouldMillCards(int count = 3, bool triggersGaroth = false, IList<ClientCard> materials = null)
+        {
+            int reserve = GetMillReserve(triggersGaroth, materials);
+            return Bot.Deck.Count > Math.Max(MillDeckCountThreshold, reserve + count);
+        }
+
+        private List<ClientCard> GetEnemyTargetPriority(IEnumerable<ClientCard> candidates, bool targeted = true)
         {
             List<ClientCard> available = candidates
-                .Where(card => card != null && card.Controller == 1)
+                .Where(card => card != null && card.Controller == 1 &&
+                    (!targeted || !card.IsShouldNotBeTarget() && !card.IsShouldNotBeMonsterTarget()))
                 .ToList();
             List<ClientCard> result = new List<ClientCard>();
 
@@ -363,11 +378,12 @@ namespace WindBot.Game.AI.Decks
                 .ToList();
         }
 
-        private bool SelectXyzMaterials(int level)
+        private bool SelectXyzMaterials(int level, Func<List<ClientCard>, bool> filter = null)
         {
             List<List<ClientCard>> materialLists = Util.GetXyzMaterials(
                 Bot.GetFaceupMonsters(), level, 2);
             List<ClientCard> materials = materialLists
+                .Where(list => filter == null || filter(list))
                 .OrderBy(list => list.Sum(GetMaterialPriority))
                 .ThenBy(list => list.Sum(card => card.Attack))
                 .FirstOrDefault();
@@ -428,17 +444,23 @@ namespace WindBot.Game.AI.Decks
 
         private bool SolarRechargeEffect()
         {
-            if (!ShouldMillCards() || DefaultWouldEffectBeNegated(Card))
+            if (!ShouldMillCards(4) || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             List<ClientCard> discards = GetDiscardPriority(true);
+            // 少女从手牌送墓后还会强制堆一张，留牌不足时改用其他光道支付费用。
+            if (!ShouldMillCards(5))
+                discards.RemoveAll(card => card.IsCode(CardId.Minerva));
+            if (discards.Count == 0)
+                return false;
+
             AI.SelectCard(discards);
             return true;
         }
 
         private bool ChargeOfTheLightBrigadeEffect()
         {
-            if (!ShouldMillCards() || DefaultWouldEffectBeNegated(Card))
+            if (!ShouldMillCards(4) || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             List<int> priority = new List<int>();
@@ -457,6 +479,8 @@ namespace WindBot.Game.AI.Decks
             priority.Add(CardId.Minerva);
             priority.Add(CardId.Garoth);
             priority.Add(CardId.Ryko);
+            priority.Add(CardId.Felis);
+            priority.Add(CardId.Wulf);
 
             AI.SelectCard(priority);
             return true;
@@ -484,11 +508,8 @@ namespace WindBot.Game.AI.Decks
             int possibleDamage = 3000 + Bot.GetMonsters()
                 .Where(card => card.IsFaceup() && card.IsAttack())
                 .Sum(card => card.Attack);
-            int endPhaseMills = 4 + Bot.GetMonsters().Sum(card =>
-                card.IsCode(CardId.JudgmentDragon) ? 4 :
-                card.IsCode(CardId.Lumina, CardId.Lyla, CardId.Michael) ? 3 :
-                card.IsCode(CardId.Raiden, CardId.Minerva) ? 2 : 0);
-            return Bot.Deck.Count > endPhaseMills || possibleDamage >= Enemy.LifePoints;
+            return Bot.Deck.Count > 4 + GetMillReserve() ||
+                !Util.IsTurn1OrMain2() && possibleDamage >= Enemy.LifePoints;
         }
 
         private bool JudgmentDragonEffect()
@@ -604,14 +625,14 @@ namespace WindBot.Game.AI.Decks
         {
             if (ActivateDescription != Util.GetStringId(CardId.Raiden, 0))
                 return true;
-            return ShouldMillCards() && !DefaultCheckWhetherCardIsNegated(Card);
+            return ShouldMillCards(2, triggersGaroth: true) && !DefaultCheckWhetherCardIsNegated(Card);
         }
 
         private bool MinervaSummon()
         {
             int lightswornNames = Bot.GetGraveyardMonsters()
                 .Where(IsLightsworn)
-                .Select(card => card.Alias > 0 ? card.Alias : card.Id)
+                .Select(card => card.CurrentCode)
                 .Where(id => id != 0)
                 .Distinct()
                 .Count();
@@ -685,8 +706,8 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Location != CardLocation.MonsterZone ||
                 ActivateDescription != Util.GetStringId(CardId.Felis, 1) ||
-                !ShouldMillCards() ||
-                DefaultCheckWhetherCardIsNegated(Card, leavesFieldAsCost: true))
+                !ShouldMillCards(triggersGaroth: true) ||
+                DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true))
             {
                 return false;
             }
@@ -746,10 +767,11 @@ namespace WindBot.Game.AI.Decks
 
         private bool MinervaTheExaltedEffect()
         {
-            if (!ShouldMillCards())
+            bool onField = Card.Location == CardLocation.MonsterZone;
+            if (!ShouldMillCards(onField ? MinervaTheExaltedDeckCost : 3, triggersGaroth: onField))
                 return false;
 
-            if (Card.Location == CardLocation.MonsterZone)
+            if (onField)
             {
                 if (DefaultCheckWhetherCardIsNegated(Card))
                     return false;
@@ -947,17 +969,14 @@ namespace WindBot.Game.AI.Decks
             ClientCard target;
             if (ActivateDescription == Util.GetStringId(CardId.CastelTheSkyblasterMusketeer, 1))
             {
-                target = GetEnemyTargetPriority(
-                    Enemy.GetMonsters().Concat(Enemy.GetSpells()).Where(card => card.IsFaceup()))
-                    .FirstOrDefault();
+                target = DefaultGetCastelTarget() ?? GetEnemyTargetPriority(
+                    Enemy.GetMonsters().Concat(Enemy.GetSpells()).Where(DefaultFaceUpAndCanBeMonsterTarget)).FirstOrDefault();
             }
             else
             {
-                target = GetEnemyTargetPriority(
-                    Enemy.GetMonsters().Where(card => card.IsFaceup() && !card.HasType(CardType.Link)))
-                    .FirstOrDefault();
-                if (target != null && Util.GetProblematicEnemyMonster() == null)
-                    return false;
+                var monsters = Enemy.GetMonsters().Where(card => DefaultFaceUpAndCanBeMonsterTarget(card) &&
+                    !card.HasType(CardType.Link) && !card.HasType(CardType.Token)).ToList();
+                target = Util.GetProblematicEnemyMonster(monsters);
             }
             if (target == null)
                 return false;
@@ -997,18 +1016,20 @@ namespace WindBot.Game.AI.Decks
         private bool Number101SilentHonorARKSummon()
         {
             bool hasTarget = Enemy.GetMonsters()
-                .Any(card => card.IsFaceup() && card.IsAttack() && card.IsSpecialSummoned);
+                .Any(card => card.IsFaceup() && card.IsAttack() && card.IsSpecialSummoned &&
+                    !card.IsShouldNotBeTarget() && !card.IsShouldNotBeMonsterTarget());
             return hasTarget && SelectXyzMaterials(4);
         }
 
         private bool CastelSummon()
         {
-            return Util.GetProblematicEnemyCard() != null && SelectXyzMaterials(4);
+            return DefaultCastelTheSkyblasterMusketeerSummon() && SelectXyzMaterials(4);
         }
 
         private bool MichaelSummon()
         {
-            if (Bot.LifePoints <= 1000 || Enemy.GetFieldCount() == 0)
+            if (Bot.LifePoints <= 1000 || !Enemy.GetMonsters().Concat(Enemy.GetSpells())
+                .Any(card => !card.IsShouldNotBeTarget() && !card.IsShouldNotBeMonsterTarget()))
                 return false;
 
             return SelectSynchroMaterials(
@@ -1060,7 +1081,8 @@ namespace WindBot.Game.AI.Decks
         private bool PSYFramelordZetaSummon()
         {
             bool hasTarget = Enemy.GetMonsters()
-                .Any(card => card.IsFaceup() && card.IsAttack() && card.IsSpecialSummoned);
+                .Any(card => card.IsFaceup() && card.IsAttack() && card.IsSpecialSummoned &&
+                    !card.IsShouldNotBeTarget() && !card.IsShouldNotBeMonsterTarget());
             return hasTarget && SelectSynchroMaterials(7, 1);
         }
 
@@ -1074,8 +1096,8 @@ namespace WindBot.Game.AI.Decks
         {
             return !_minervaTheExaltedUsed &&
                 !Bot.HasInMonstersZone(CardId.MinervaTheExalted) &&
-                ShouldMillCards() &&
-                SelectXyzMaterials(4);
+                SelectXyzMaterials(4, materials =>
+                    ShouldMillCards(MinervaTheExaltedDeckCost, triggersGaroth: true, materials: materials));
         }
 
         private bool DanteSummon()

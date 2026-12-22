@@ -1,725 +1,355 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using WindBot;
-using WindBot.Game;
-using WindBot.Game.AI;
 using YGOSharp.OCGWrapper.Enums;
-
 
 namespace WindBot.Game.AI.Decks
 {
-    [Deck("Voiceless", "AI_Voiceless", "NotFinished")]
+    [Deck("Voiceless", "AI_Voiceless")]
     public class VoicelessExecutor : DefaultExecutor
     {
         public class CardId
         {
-            public const int Saffira = 51296484;
             public const int Lo = 25801745;
-            public const int VVSauravis = 88284599;
-            public const int VVSkullGuard = 10774240;
-            public const int VVPrayer = 52472775;
-            public const int Token = 52340445;
-            public const int VVBarrier = 98477480;
-            public const int VVRadiance = 86310763;
-
-            public const int AshBlossom = 14558127;
-            public const int GhostMournerMoonlitChill = 52038441;
-            public const int EffectVeiler = 97268402;
-            public const int InfiniteImperm = 10045474;
-            public const int Droll = 94145021;
-            public const int PrePrep = 13048472;
             public const int Diviner = 92919429;
             public const int Trias = 26866984;
-            public const int CalledBy = 24224830;
+            public const int Saffira = 51296484;
+            public const int Guardian = 10774240;
             public const int Sauravis = 4810828;
-            public const int SolemnStrike = 40605147;
-
-            public const int DynaMondo = 73898890;
-            public const int SPLittleKnight = 29301450;
-            public const int UnderworldGoddess = 98127546;
-            public const int Ntss = 80532587;
-            public const int ChaosAngel = 22850702;
-            public const int Herald = 79606837;
-
-            // Problem cards 
+            public const int Sage = 88284599;
+            public const int Ash = 14558127;
             public const int MaxxC = 23434538;
-            public const int NaturalExterio = 99916754;
-            public const int NaturalBeast = 33198837;
-            public const int ImperialOrder = 61740673;
-            public const int SwordsmanLV7 = 37267041;
-            public const int RoyalDecree = 51452091;
-            public const int Number41BagooskatheTerriblyTiredTapir = 90590303;
-            public const int InspectorBoarder = 15397015;
-            public const int DimensionShifter = 91800273;
+            public const int Veiler = 97268402;
+            public const int Barrier = 98477480;
+            public const int Prayer = 52472775;
+            public const int Blessing = 39114494;
+            public const int Preparation = 13048472;
+            public const int Prosperity = 84211599;
+            public const int Extravagance = 49238328;
+            public const int Radiance = 86310763;
+            public const int Imperm = 10045474;
+            public const int Herald = 79606837;
+            public const int Ntss = 80532587;
+            public const int Borreload = 31833038;
+            public const int Accesscode = 86066372;
+            public const int Lyna = 9839945;
+            public const int Mondo = 73898890;
+            public const int LittleKnight = 29301450;
+            public const int Linkuriboh = 41999284;
+            public const int Gardna = 2220237;
+            public const int Anima = 94259633;
+            public const int ChaosAngel = 22850702;
+            public const int Typhon = 93039339;
         }
-
-        
-        
 
         public VoicelessExecutor(GameAI ai, Duel duel)
             : base(ai, duel)
         {
-            AddExecutor(ExecutorType.Activate, CardId.AshBlossom, DefaultAshBlossomAndJoyousSpring);
-            AddExecutor(ExecutorType.Activate, CardId.EffectVeiler, DefaultBreakthroughSkill);
-            AddExecutor(ExecutorType.Activate, CardId.InfiniteImperm, DefaultBreakthroughSkill);
-            AddExecutor(ExecutorType.Activate, CardId.SolemnStrike, DefaultSolemnStrike);
-            AddExecutor(ExecutorType.Activate, CardId.Droll);
-            AddExecutor(ExecutorType.Activate, CardId.CalledBy, CalledByEffect);
             AddExecutor(ExecutorType.Activate, CardId.Sauravis);
-            AddExecutor(ExecutorType.Activate, CardId.SPLittleKnight, SPLittleKnightActivate); //Borrowed from Louse's Labrynth Executor; hope it's ok
-            AddExecutor(ExecutorType.Activate, CardId.ChaosAngel, ChaosAngelActivate);
-            AddExecutor(ExecutorType.Activate, CardId.Ntss, NtssActivate);
-
-            AddExecutor(ExecutorType.Activate, CardId.VVBarrier, BarrierFirst);
-            AddExecutor(ExecutorType.Activate, CardId.Saffira, SaffEffect);
-            AddExecutor(ExecutorType.Activate, CardId.Saffira, SaffiraRitual);
-            AddExecutor(ExecutorType.SpSummon, CardId.VVSauravis);
-            AddExecutor(ExecutorType.Activate, CardId.VVSauravis);
-            AddExecutor(ExecutorType.Summon, CardId.Diviner, DivinerEffect);
+            AddExecutor(ExecutorType.Activate, CardId.Ash, DefaultAshBlossomAndJoyousSpring);
+            AddExecutor(ExecutorType.Activate, CardId.MaxxC, DefaultMaxxC);
+            AddExecutor(ExecutorType.Activate, CardId.Imperm, DefaultInfiniteImpermanence);
+            AddExecutor(ExecutorType.Activate, CardId.Veiler, DefaultEffectVeiler);
+            AddExecutor(ExecutorType.Activate, CardId.Guardian, () => ActivateDescription != Util.GetStringId(CardId.Guardian, 1) || Duel.LastChainPlayer == 1);
+            AddExecutor(ExecutorType.Activate, CardId.Radiance, RadianceEffect);
+            AddExecutor(ExecutorType.Activate, CardId.Sage);
+            AddExecutor(ExecutorType.Activate, CardId.Extravagance, () => !Bot.HasInHand(CardId.Prosperity) && Bot.Deck.Count > 2);
+            AddExecutor(ExecutorType.Activate, CardId.Prosperity, () => Bot.Deck.Count > 3);
+            AddExecutor(ExecutorType.Activate, CardId.Mondo, () => Duel.Player == 1 || HasEnemyMonsterEffectTarget());
+            AddExecutor(ExecutorType.Activate, CardId.ChaosAngel, HasEnemyMonsterEffectTarget);
+            AddExecutor(ExecutorType.Activate, CardId.LittleKnight, () => ActivateDescription == Util.GetStringId(CardId.LittleKnight, 1)
+                ? Duel.LastChainPlayer == 1 && Enemy.GetFaceupMonsters().Any(c => !c.IsShouldNotBeTarget() && !c.IsShouldNotBeMonsterTarget())
+                : HasEnemyMonsterEffectTarget());
+            AddExecutor(ExecutorType.Activate, CardId.Lyna);
+            AddExecutor(ExecutorType.Activate, CardId.Anima);
+            AddExecutor(ExecutorType.Activate, CardId.Linkuriboh, () => Card.Location == CardLocation.MonsterZone);
+            AddExecutor(ExecutorType.Activate, CardId.Borreload, DefaultBorreloadDragonEffect);
+            AddExecutor(ExecutorType.Activate, CardId.Accesscode, () => !Card.IsDisabled() &&
+                (ActivateDescription != Util.GetStringId(CardId.Accesscode, 1) || Enemy.GetFieldCount() > 0 &&
+                    Bot.Graveyard.Any(c => c.HasType(CardType.Link) && ((c.Data?.Attribute ?? c.Attribute) & _banishedAttributes) == 0)));
+            AddExecutor(ExecutorType.Activate, CardId.Typhon, () => Enemy.GetMonsterCount() > 0);
+            AddExecutor(ExecutorType.Activate, CardId.Preparation);
+            AddExecutor(ExecutorType.Summon, CardId.Lo);
+            AddExecutor(ExecutorType.Activate, CardId.Lo);
+            AddExecutor(ExecutorType.Activate, CardId.Barrier, () => Card.IsFaceup() && Card.Location == CardLocation.SpellZone || !Bot.HasInSpellZone(CardId.Barrier, faceUp: true));
+            AddExecutor(ExecutorType.Summon, CardId.Diviner);
             AddExecutor(ExecutorType.Activate, CardId.Diviner);
-            AddExecutor(ExecutorType.Activate, CardId.VVPrayer);
-            AddExecutor(ExecutorType.Activate, CardId.Trias, TriasEffect);
-
-            AddExecutor(ExecutorType.SpSummon, CardId.Lo, LoPlace);
-            AddExecutor(ExecutorType.Summon, CardId.Lo, LoSummon);
-            AddExecutor(ExecutorType.Activate, CardId.Lo, LoEffect);
-            AddExecutor(ExecutorType.Activate, CardId.VVSkullGuard, SkullSearch);
-            AddExecutor(ExecutorType.Activate, CardId.VVSkullGuard, SkullCounter);
-            AddExecutor(ExecutorType.Activate, CardId.PrePrep, PrePrepSearch);
-            AddExecutor(ExecutorType.Activate, CardId.Herald, HeraldSearch);
-            AddExecutor(ExecutorType.Activate, CardId.ChaosAngel, ChaosAngelSummon);
-            AddExecutor(ExecutorType.SpSummon, CardId.SPLittleKnight, SPLittleKnightSpSummon);
-            AddExecutor(ExecutorType.Activate, CardId.DynaMondo, DynaSummon);
-            AddExecutor(ExecutorType.SpSummon, CardId.UnderworldGoddess);
-            AddExecutor(ExecutorType.Activate, CardId.UnderworldGoddess);
-            
-            
-        }
-
-
-        private List<int> notToNegateIdList = new List<int>{
-                58699500, 20343502
-            };
-        private List<int> notToBeTrapTargetList = new List<int>{
-                72144675, 86188410, 41589166, 11443677, 72566043, 1688285, 59071624, 6511113, 48183890, 952523, 22423493, 73639099
-            };
-        private List<int> targetNegateIdList = new List<int> {
-                _CardId.EffectVeiler, _CardId.InfiniteImpermanence, CardId.GhostMournerMoonlitChill, _CardId.BreakthroughSkill, 74003290, 67037924,
-                9753964, 66192538, 23204029, 73445448, 35103106, 30286474, 45002991, 5795980, 38511382, 53742162, 30430448
-            };
-        private List<int> notToDestroySpellTrap = new List<int> { 50005218, 6767771 };
-
-        private List<int> activatedCardIdList = new List<int>();
-        private List<ClientCard> currentNegateMonsterList = new List<ClientCard>();
-        private List<ClientCard> currentDestroyCardList = new List<ClientCard>();
-        private List<ClientCard> setTrapThisTurn = new List<ClientCard>();
-        private List<ClientCard> summonThisTurn = new List<ClientCard>();
-        private List<ClientCard> enemySetThisTurn = new List<ClientCard>();
-        private List<ClientCard> escapeTargetList = new List<ClientCard>();
-        private List<ClientCard> summonInChainList = new List<ClientCard>();
-        private List<int> chainSummoningIdList = new List<int>(3);
-        public bool NtssActivate()
-        {
-            List<ClientCard> problemCardList = GetProblematicEnemyCardList(true, selfType: CardType.Monster);
-            problemCardList.AddRange(GetNormalEnemyTargetList(true, true, CardType.Monster));
-            if (GetProblematicEnemyCardList(true, selfType: CardType.Monster).Count() == 0) //If there's no cards on opponent's field
-                return false;
-            else
+            AddExecutor(ExecutorType.Activate, CardId.Trias, () => Bot.HasInMonstersZone(CardId.Diviner, faceUp: true));
+            AddExecutor(ExecutorType.Activate, CardId.Ntss, HasEnemyMonsterEffectTarget);
+            AddExecutor(ExecutorType.Activate, CardId.Herald);
+            AddExecutor(ExecutorType.Activate, CardId.Blessing, BlessingEffect);
+            AddExecutor(ExecutorType.Activate, CardId.Saffira, () => Card.Location == CardLocation.Hand || CanRitual());
+            AddExecutor(ExecutorType.Activate, CardId.Prayer, () => Card.Location == CardLocation.Grave || CanRitual());
+            AddExecutor(ExecutorType.SpSummon, CardId.Sage, () => Bot.Graveyard.Count(c => c.IsSpell()) >= 2 && Bot.HasInGraveyard(CardId.Prayer));
+            AddExecutor(ExecutorType.SpSummon, CardId.ChaosAngel, () => !HasGuardian && HasEnemyMonsterEffectTarget());
+            AddExecutor(ExecutorType.SpSummon, CardId.Anima, () =>
             {
-                AI.SelectCard(problemCardList);
-                activatedCardIdList.Add(Card.Id);
-                return true;
-            }
-        }
-        public bool ChaosAngelActivate()
-        {
-            List<ClientCard> targetList = GetNormalEnemyTargetList(true, true, CardType.Monster);
-            if (targetList.Count() > 0)
-            {
-                AI.SelectCard(targetList);
-                currentDestroyCardList.Add(targetList[0]);
-                return true;
-            }
-            return false;
-        }
-        public List<ClientCard> GetNormalEnemyTargetList(bool canBeTarget = true, bool ignoreCurrentDestroy = false, CardType selfType = 0)
-        {
-            List<ClientCard> targetList = GetProblematicEnemyCardList(canBeTarget, selfType: selfType);
-            List<ClientCard> enemyMonster = Enemy.GetMonsters().Where(card => card.IsFaceup() && !targetList.Contains(card)
-                && (!ignoreCurrentDestroy || !currentDestroyCardList.Contains(card))).ToList();
-            enemyMonster.Sort(CardContainer.CompareCardAttack);
-            enemyMonster.Reverse();
-            targetList.AddRange(enemyMonster);
-            targetList.AddRange(Util.ShuffleList(Enemy.GetSpells().Where(card =>
-                (!ignoreCurrentDestroy || !currentDestroyCardList.Contains(card)) && enemySetThisTurn.Contains(card)).ToList()));
-            targetList.AddRange(Util.ShuffleList(Enemy.GetSpells().Where(card =>
-                (!ignoreCurrentDestroy || !currentDestroyCardList.Contains(card)) && !enemySetThisTurn.Contains(card)).ToList()));
-            targetList.AddRange(Util.ShuffleList(Enemy.GetMonsters().Where(card => card.IsFacedown() && (!ignoreCurrentDestroy || !currentDestroyCardList.Contains(card))).ToList()));
-            return targetList;
-        }
-
-        public ClientCard GetProblematicEnemyMonster(int attack = 0, bool canBeTarget = false, bool ignoreCurrentDestroy = false, CardType selfType = 0)
-        {
-            List<ClientCard> dangerList = Enemy.MonsterZone.Where(c => c?.Data != null &&
-                c.IsMonsterDangerous() && c.IsFaceup() && CheckCanBeTargeted(c, canBeTarget, selfType)
-                && (!ignoreCurrentDestroy || !currentDestroyCardList.Contains(c))).OrderByDescending(card => card.Attack).ToList();
-            if (dangerList.Count() > 0) return dangerList[0];
-
-            List<ClientCard> invincibleList = Enemy.MonsterZone.Where(c => c?.Data != null &&
-                c.IsMonsterInvincible() && c.IsFaceup() && CheckCanBeTargeted(c, canBeTarget, selfType)
-                && (!ignoreCurrentDestroy || !currentDestroyCardList.Contains(c))).OrderByDescending(card => card.Attack).ToList();
-            if (invincibleList.Count() > 0) return invincibleList[0];
-
-            List<ClientCard> equippedList = Enemy.MonsterZone.Where(c => c?.Data != null &&
-                c.EquipCards.Count() > 0 && CheckCanBeTargeted(c, canBeTarget, selfType)
-                && (!ignoreCurrentDestroy || !currentDestroyCardList.Contains(c))).OrderByDescending(card => card.Attack).ToList();
-            if (equippedList.Count() > 0) return equippedList[0];
-
-            List<ClientCard> enemyMonsters = Enemy.GetMonsters().OrderByDescending(card => card.Attack).ToList();
-            if (enemyMonsters.Count() > 0)
-            {
-                foreach (ClientCard target in enemyMonsters)
-                {
-                    if ((target.HasType(CardType.Fusion | CardType.Ritual | CardType.Synchro | CardType.Xyz)
-                            || (target.HasType(CardType.Link) && target.LinkCount >= 2))
-                        && CheckCanBeTargeted(target, canBeTarget, selfType) && (!ignoreCurrentDestroy || !currentDestroyCardList.Contains(target))
-                    ) return target;
-                }
-            }
-
-            if (attack >= 0)
-            {
-                if (attack == 0)
-                    attack = Util.GetBestAttack(Bot);
-                List<ClientCard> betterList = Enemy.MonsterZone.GetMonsters()
-                    .Where(card => card.GetDefensePower() >= attack && card.GetDefensePower() > 0 && card.IsAttack() && CheckCanBeTargeted(card, canBeTarget, selfType)
-                    && (!ignoreCurrentDestroy || !currentDestroyCardList.Contains(card))).OrderByDescending(card => card.Attack).ToList();
-                if (betterList.Count() > 0) return betterList[0];
-            }
-            return null;
-        }
-
-        public List<ClientCard> GetProblematicEnemyCardList(bool canBeTarget = false, bool ignoreSpells = false, CardType selfType = 0)
-        {
-            List<ClientCard> resultList = new List<ClientCard>();
-            
-            List<ClientCard> problemEnemySpellList = Enemy.SpellZone.Where(c => c?.Data != null && !resultList.Contains(c) && !currentDestroyCardList.Contains(c)
-                && c.IsFloodgate() && c.IsFaceup() && CheckCanBeTargeted(c, canBeTarget, selfType)).ToList();
-            if (problemEnemySpellList.Count() > 0) resultList.AddRange(Util.ShuffleList(problemEnemySpellList));
-
-            List<ClientCard> dangerList = Enemy.MonsterZone.Where(c => c?.Data != null && !resultList.Contains(c) && !currentDestroyCardList.Contains(c)
-                && c.IsMonsterDangerous() && c.IsFaceup() && CheckCanBeTargeted(c, canBeTarget, selfType)).OrderByDescending(card => card.Attack).ToList();
-            if (dangerList.Count() > 0
-                && (Duel.Player == 0 || (Duel.Phase > DuelPhase.Main1 && Duel.Phase < DuelPhase.Main2))) resultList.AddRange(dangerList);
-
-            List<ClientCard> invincibleList = Enemy.MonsterZone.Where(c => c?.Data != null && !resultList.Contains(c) && !currentDestroyCardList.Contains(c)
-                && c.IsMonsterInvincible() && c.IsFaceup() && CheckCanBeTargeted(c, canBeTarget, selfType)).OrderByDescending(card => card.Attack).ToList();
-            if (invincibleList.Count() > 0) resultList.AddRange(invincibleList);
-
-            List<ClientCard> enemyMonsters = Enemy.GetMonsters().Where(c => !currentDestroyCardList.Contains(c)).OrderByDescending(card => card.Attack).ToList();
-            if (enemyMonsters.Count() > 0)
-            {
-                foreach(ClientCard target in enemyMonsters)
-                {
-                    if ( (target.HasType(CardType.Fusion | CardType.Ritual | CardType.Synchro | CardType.Xyz)
-                            || (target.HasType(CardType.Link) && target.LinkCount >= 2))
-                        && !resultList.Contains(target) && CheckCanBeTargeted(target, canBeTarget, selfType)
-                        )
-                    {
-                        resultList.Add(target);
-                    }
-                }
-            }
-
-            List<ClientCard> spells = Enemy.GetSpells().Where(c => c.IsFaceup() && !currentDestroyCardList.Contains(c)
-                && c.HasType(CardType.Equip | CardType.Pendulum | CardType.Field | CardType.Continuous) && CheckCanBeTargeted(c, canBeTarget, selfType)
-                && !notToDestroySpellTrap.Contains(c.Id)).ToList();
-            if (spells.Count() > 0 && !ignoreSpells) resultList.AddRange(Util.ShuffleList(spells));
-
-            return resultList;
-        }
-
-        public bool CheckCanBeTargeted(ClientCard card, bool canBeTarget, CardType selfType)
-        {
-            if (card == null) return true;
-            if (canBeTarget)
-            {
-                if (card.IsShouldNotBeTarget()) return false;
-                if (((int)selfType & (int)CardType.Monster) > 0 && card.IsShouldNotBeMonsterTarget()) return false;
-                if (((int)selfType & (int)CardType.Spell) > 0 && card.IsShouldNotBeSpellTrapTarget()) return false;
-                if (((int)selfType & (int)CardType.Trap) > 0
-                    && (card.IsShouldNotBeSpellTrapTarget() || !card.IsDisabled())) return false;
-            }
-            return true;
-        }
-        public bool CheckCanDirectAttack()
-        {
-            return Enemy.GetMonsterCount() == 0 && !activatedCardIdList.Contains(CardId.SPLittleKnight) && Duel.Turn > 1 && Duel.Player == 0 && Duel.Phase < DuelPhase.Main2;
-        }
-
-        public bool SPLittleKnightSpSummon()
-        {
-            if (CheckCanDirectAttack())
-            {
-                // for attack
-                List<ClientCard> materialList = SPLittleKnightSelectMaterial();
-                if (materialList.Count() >= 2 && GetMaterialAttack(materialList) < 1600)
-                {
-                    AI.SelectMaterials(materialList);
-                    return true;
-                }
-            } else if (!DefaultWouldCardBeNegatedOnField(Card) && GetProblematicEnemyCardList(true, selfType: CardType.Monster).Count() > 0)
-            {
-                // for remove 
-                List<ClientCard> materialList = SPLittleKnightSelectMaterial(true);
-                if (materialList.Count() >= 2 && materialList.Any(card => card.HasType(CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link)))
-                {
-                    AI.SelectMaterials(materialList);
-                    return true;
-                }
-            }
-            return false;
-        }
-        public int GetMaterialAttack(List<ClientCard> materials)
-        {
-            if (Util.IsTurn1OrMain2()) return 0;
-            int result = 0;
-            foreach (ClientCard material in materials)
-            {
-                if (material.IsAttack() || !summonThisTurn.Contains(material)) result += material.Attack;
-            }
-            return result;
-        }
-        public List<ClientCard> GetCanBeUsedForLinkMaterial(bool useAdvancedMonster = false, Func<ClientCard, bool> exceptRule = null)
-        {
-            List<ClientCard> materialList = Bot.GetMonsters().Where(card => {
-                if (card.IsFacedown() || (exceptRule != null && exceptRule(card))) return false;
-                if (card.IsCode(CardId.ChaosAngel)
-                    && !useAdvancedMonster && (card.IsAttack() || !summonThisTurn.Contains(card))) return false;
-                return true;
-            }).ToList();
-            materialList.Sort(CompareUsableAttack);
-            return materialList;
-        }
-        public List<ClientCard> SPLittleKnightSelectMaterial(bool needToUseEffect = false)
-        {
-            List<ClientCard> candidates = GetCanBeUsedForLinkMaterial(true)
-                .Where(card => card.HasType(CardType.Effect)
-                    && (!card.HasType(CardType.Link) || card.LinkCount <= 2)).ToList();
-            return Util.GetLinkMaterials(candidates, 2, 2, 2).FirstOrDefault(materials =>
-                (!needToUseEffect || materials.Any(card => card.HasType(CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link)))
-                && Util.GetBotAvailZonesFromExtraDeck(materials) > 0) ?? new List<ClientCard>();
-        }
-        public List<ClientCard> GetDangerousCardinEnemyGrave(bool onlyMonster = false)
-        {
-            List<ClientCard> result = Enemy.Graveyard.GetMatchingCards(card => 
-                (!onlyMonster || card.IsMonster())).ToList(); //some specific matchup stuff removed
-            List<int> dangerMonsterIdList = new List<int>{
-                99937011, 63542003, 9411399, 28954097, 30680659
-            };
-            result.AddRange(Enemy.Graveyard.GetMatchingCards(card => dangerMonsterIdList.Contains(card.Id)));
-            return result;
-        }
-
-        public ClientCard GetBestEnemyMonster(bool onlyFaceup = false, bool canBeTarget = false, bool ignoreCurrentDestroy = false, CardType selfType = 0)
-        {
-            ClientCard card = GetProblematicEnemyMonster(0, canBeTarget, ignoreCurrentDestroy, selfType);
-            if (card != null)
-                return card;
-
-            card = Enemy.MonsterZone.Where(c => c?.Data != null && c.HasType(CardType.Monster) && c.IsFaceup()
-                && CheckCanBeTargeted(c, canBeTarget, selfType) && (!ignoreCurrentDestroy || !currentDestroyCardList.Contains(c)))
-                .OrderByDescending(c => c.Attack).FirstOrDefault();
-            if (card != null)
-                return card;
-
-            List<ClientCard> monsters = Enemy.GetMonsters().Where(c => CheckCanBeTargeted(c, canBeTarget, selfType)
-                && (!ignoreCurrentDestroy || !currentDestroyCardList.Contains(c))).ToList();
-
-            if (monsters.Count() > 0 && !onlyFaceup)
-                return Util.ShuffleList(monsters)[0];
-
-            return null;
-        }
-        public bool SPLittleKnightActivate()
-        {
-            if (ActivateDescription == -1 || ActivateDescription == Util.GetStringId(CardId.SPLittleKnight, 0))
-            {
-                // banish card
-                List<ClientCard> problemCardList = GetProblematicEnemyCardList(true, selfType: CardType.Monster);
-                problemCardList.AddRange(GetDangerousCardinEnemyGrave(false));
-                problemCardList.AddRange(GetNormalEnemyTargetList(true, true, CardType.Monster));
-                problemCardList.AddRange(Enemy.Graveyard.Where(card => card.HasType(CardType.Monster)).OrderByDescending(card => card.Attack));
-                problemCardList.AddRange(Enemy.Graveyard.Where(card => !card.HasType(CardType.Monster)));
-                if (problemCardList.Count() > 0)
-                {
-                    AI.SelectCard(problemCardList);
-                    activatedCardIdList.Add(Card.Id);
-                    return true;
-                }
-            } else if (ActivateDescription == Util.GetStringId(CardId.SPLittleKnight, 1))
-            {
-                ClientCard selfMonster = null;
-                foreach (ClientCard target in Bot.GetMonsters())
-                {
-                    if (Duel.ChainTargets.Contains(target) && !escapeTargetList.Contains(target))
-                    {
-                        selfMonster = target;
-                        break;
-                    }
-                }
-                if (selfMonster == null)
-                {
-                    if (Duel.Player == 1)
-                    {
-                        selfMonster = Bot.GetMonsters().Where(card => card.IsAttack()).OrderBy(card => card.Attack).FirstOrDefault();
-                        if (!Util.IsOneEnemyBetterThanValue(selfMonster.Attack, true)) selfMonster = null;
-                    }
-                }
-                if (selfMonster != null)
-                {
-                    ClientCard nextMonster = null;
-                    List<ClientCard> selfTargetList = Bot.GetMonsters().Where(card => card != selfMonster).ToList();
-                    if (Enemy.GetMonsterCount() == 0 && selfTargetList.Count() > 0)
-                    {
-                        selfTargetList.Sort(CompareUsableAttack);
-                        nextMonster = selfTargetList[0];
-                        escapeTargetList.Add(nextMonster);
-                    }
-                    if (Enemy.GetMonsterCount() > 0)
-                    {
-                        nextMonster = GetBestEnemyMonster(false, true, true);
-                        currentDestroyCardList.Add(nextMonster);
-                    }
-                    if (nextMonster != null)
-                    {
-                        AI.SelectCard(selfMonster);
-                        AI.SelectNextCard(nextMonster);
-                        escapeTargetList.Add(selfMonster);
-                        activatedCardIdList.Add(Card.Id + 1);
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-
-        private bool SkullCounter()
-        {
-            return Duel.LastChainPlayer == 1;
-        }
-
-        private bool ChaosAngelSummon()
-        {
-            AI.SelectMaterials(new[]
-            {
-                CardId.Trias,
-                CardId.Lo
-            });
-            return Util.GetProblematicEnemyMonster() != null;
-        }
-        private bool DynaSummon()
-        {
-            AI.SelectMaterials(new[]
-            {
-                CardId.VVSkullGuard,
-                CardId.Lo
-            });
-            return Util.GetProblematicEnemyMonster() != null;
-        }
-        private bool LittleKnightSummon()
-        {
-            return Util.GetProblematicEnemyMonster() != null;
-        }
-
-        private bool HeraldSearch()
-        {
-            if (Bot.HasInHand(CardId.VVPrayer))
-                AI.SelectCard(CardId.VVSkullGuard, CardId.Sauravis);
-            else
-                AI.SelectCard(CardId.VVPrayer);
-            return true;
-        }
-
-        private bool TriasEffect()
-        {
-            if (Bot.HasInHand(CardId.Trias) && Util.ChainContainPlayer(0)) // Might need to change to when diviner is targetted by opponent; but don't know how to do that...
-            {//maybe chaintargets?
-                return false;
-            }
-            AI.SelectCard(CardId.Diviner);
-            return true;
-        }
-        public void SelectSTPlace(ClientCard card = null, bool avoid_Impermanence = false, List<int> avoid_list = null)
-        {
-            List<int> list = new List<int> { 0, 1, 2, 3, 4 };
-            Util.ShuffleListInPlace(list);
-            foreach (int seq in list)
-            {
-                int zone = (int)System.Math.Pow(2, seq);
-                if (Bot.SpellZone[seq] == null)
-                {
-                    if (card != null && card.Location == CardLocation.Hand && avoid_Impermanence && infiniteImpermanenceNegatedColumns.Contains(seq)) continue;
-                    if (avoid_list != null && avoid_list.Contains(seq)) continue;
-                    AI.SelectPlace(zone);
-                    return;
-                };
-            }
-            AI.SelectPlace(0);
-        }
-
-        // activate of CalledbytheGrave
-        public bool CalledByEffect()
-        {
-            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
-            if (Duel.LastChainPlayer == 1)
-            {
-                // negate
-                if (Util.GetLastChainCard().IsMonster())
-                {
-                    int code = Util.GetLastChainCard().GetOriginCode();
-                    if (code == 0) return false;
-                    if (!DefaultShouldNegateLastChain()) return false;
-                    if (Enemy.Graveyard.GetFirstMatchingCard(card => card.IsMonster() && card.IsOriginalCode(code)) != null)
-                    {
-                        if (!(Card.Location == CardLocation.SpellZone))
-                        {
-                            SelectSTPlace(null, true);
-                        }
-                        AI.SelectCard(code);
-                        DefaultAddPendingChainNegation(Card, code);
-                        return true;
-                    }
-                }
-
-                // banish target
-                foreach (ClientCard cards in Enemy.Graveyard)
-                {
-                    if (Duel.ChainTargets.Contains(cards))
-                    {
-                        AI.SelectCard(cards);
-                        DefaultAddPendingChainNegation(Card, cards.GetOriginCode());
-                        return true;
-                    }
-                }
-
-                // become targets
-                if (Duel.ChainTargets.Contains(Card))
-                {
-                    List<ClientCard> enemy_monsters = Enemy.Graveyard.GetMatchingCards(card => card.IsMonster()).ToList();
-                    if (enemy_monsters.Count > 0)
-                    {
-                        enemy_monsters.Sort(CardContainer.CompareCardAttack);
-                        enemy_monsters.Reverse();
-                        int code = enemy_monsters[0].GetOriginCode();
-                        AI.SelectCard(code);
-                        DefaultAddPendingChainNegation(Card, code);
-                        return true;
-                    }
-                }
-            }
-
-            // avoid danger monster in grave
-            if (Duel.LastChainPlayer == 1) return false;
-            List<ClientCard> targets = CheckDangerousCardinEnemyGrave(true);
-            if (targets.Count() > 0)
-            {
-                int code = targets[0].GetOriginCode();
-                if (!(Card.Location == CardLocation.SpellZone))
-                {
-                    SelectSTPlace(null, true);
-                }
-                AI.SelectCard(code);
-                DefaultAddPendingChainNegation(Card, code);
-                return true;
-            }
-
-            return false;
-        }
-
-        public virtual List<ClientCard> CheckDangerousCardinEnemyGrave(bool onlyMonster = false)
-        {
-            return new List<ClientCard>();
-        }
-
-        public override bool OnSelectHand()
-        {
-            //go first
-            return true;
-        }
-
-        private bool BarrierFirst()
-        {
-            if (Bot.HasInSpellZone(CardId.VVBarrier))
-                return false;
-            int target = GetCardToSearch();
-            if (GetCardToSearch() > 0)
-                AI.SelectCard(GetCardToSearch());
-            else
-            {
-                AI.SelectCard(CardId.Lo, CardId.VVSkullGuard, CardId.Saffira, CardId.VVRadiance);
-            }
-            return true;
-        }
-
-        private bool DivinerEffect()
-        {
-            if (!Bot.HasInHand(CardId.Trias) && !Bot.HasInGraveyard(CardId.Trias))
-                AI.SelectCard(CardId.Trias);
-            else if (Util.GetProblematicEnemyMonster() != null && !Bot.HasInGraveyard(CardId.Herald))
-                AI.SelectCard(CardId.Herald);
-            else
-                AI.SelectCard(CardId.Ntss);
-            return true;
-        }
-
-        private bool SkullSearch()
-        {
-            if (Duel.CurrentChain.Count > 1) // chain blocking; don't search lo
-            {
-                if (Bot.HasInHand(CardId.Sauravis))
-                    AI.SelectCard(CardId.VVSauravis);
-                else
-                    AI.SelectCard(CardId.Sauravis);
-            } else
-            {
-                AI.SelectCard(CardId.Lo);
-            }
-                return true;
-
-        }
-
-        private bool SaffEffect()
-        {
-            AI.SelectCard(CardId.VVPrayer);
-            if (GetCardToSearch() > 0)
-                AI.SelectCard(GetCardToSearch());
-            else
-                AI.SelectCard(CardId.VVSkullGuard, CardId.Sauravis);
-            return true;
-        }
-
-        private bool SaffiraRitual()
-        {
-            if (ActivateDescription != Util.GetStringId(CardId.Saffira, 1))
-                return false;
-            if (Bot.HasInHand(CardId.VVSkullGuard) && !Bot.HasInMonstersZone(CardId.VVSkullGuard))
-                AI.SelectCard(CardId.VVSkullGuard);
-            else if (Bot.HasInHand(CardId.Sauravis))
-                AI.SelectCard(CardId.Sauravis);
-
-            // select sacrifice
-            if (Bot.HasInHand(CardId.Trias) || Bot.HasInMonstersZone(CardId.Trias))
-                AI.SelectCard(CardId.Trias);
-            else if (Bot.HasInHand(CardId.Lo) || Bot.HasInMonstersZone(CardId.Lo))
-                AI.SelectCard(CardId.Lo);
-            return true;
-        }
-
-
-        public override bool OnSelectYesNo(int desc)
-        {
-            if (desc == Util.GetStringId(CardId.Saffira, 2)) // search ritual monster?
-                return true;
-            if (desc == Util.GetStringId(CardId.VVPrayer, 0)) // reinforce ritual monsters?
-                return true;
-            return base.OnSelectYesNo(desc);
-        }
-
-        private bool NoLo()
-        {
-            return !Bot.HasInMonstersZone(CardId.Lo) && !Bot.HasInGraveyard(CardId.Lo);
-        }
-
-        private bool LoSummon()
-        {
-            if (!Bot.HasInHand(CardId.Diviner) && !Bot.HasInHand(CardId.PrePrep) && Bot.HasInMonstersZone(CardId.Lo))
-                return true;
-            return false;
-        }
-
-        private bool LoPlace()
-        {
-            if (!Bot.HasInSpellZone(CardId.VVBarrier) && !Bot.HasInHand(CardId.VVBarrier))
-                AI.SelectCard(CardId.VVBarrier);
-            else if (!Bot.HasInHand(CardId.VVRadiance))
-                AI.SelectCard(CardId.VVRadiance);
-            return true;
-            // TODO: Add Blessing
-        }
-
-        private bool PrePrepSearch()
-        {
-            if (GetCardToSearch() > 0)
-                AI.SelectCard(GetCardToSearch());
-            else
-                AI.SelectCard(CardId.VVSkullGuard, CardId.Sauravis, CardId.VVPrayer);
-            return true;
-        }
-
-        private int GetCardToSearch()
-        {
-            if (NoLo() && !Bot.HasInHand(CardId.Lo) && !Bot.HasInHand(CardId.Diviner) && Bot.HasInDeck(CardId.Lo))
-            {
-                return CardId.Lo;
-            }
-            else if (!Bot.HasInHand(CardId.Saffira) && Bot.HasInDeck(CardId.Saffira))
-            {
-                return CardId.Saffira;
-            }
-            else if (EmptyMainMonsterZone() && !Bot.HasInHand(CardId.VVSkullGuard) && Bot.HasInDeck(CardId.VVSkullGuard))
-            {
-                return CardId.VVSkullGuard;
-            }
-            else if (Bot.HasInDeck(CardId.VVRadiance))
-            {
-                return CardId.VVRadiance;
-            }
-            else if (Bot.HasInDeck(CardId.VVSauravis)) //if there's >= 2 spells in grave
-            {
-                return CardId.VVSauravis;
-            }
-            // else if (Util.GetProblematicEnemyMonster() != null && Bot.HasInDeck(CardId.WidowAnchor))
-            // {
-            //     return CardId.WidowAnchor;
-            // }
-
-            return 0;
-        }
-
-        private bool LoEffect()
-        {
-            // todo
-            // if (Bot.HasInSpellZone && Bot.HasInSpellZone())
-            //     return false;
-            if (Bot.HasInSpellZone(CardId.VVBarrier))
-                AI.SelectCard(CardId.VVRadiance);
-            else
-                AI.SelectCard(CardId.VVBarrier);
-            return true;
-        }
-
-        private bool DefaultNoExecutor()
-        {
-            foreach (CardExecutor exec in Executors)
-            {
-                if (exec.Type == Type && Card.IsOriginalCode(exec.CardId))
+                ClientCard material = Bot.GetFaceupMonsters().FirstOrDefault(c => c.Level == 1 && CanUseAsMaterial(c));
+                if (material == null)
                     return false;
+                int zones = Util.GetBotAvailZonesFromExtraDeck(material, CardType.Link);
+                foreach (int zone in new[] { 5, 6 })
+                {
+                    ClientCard target = Enemy.MonsterZone[zone == 5 ? 3 : 1];
+                    if ((zones & (1 << zone)) == 0 || target == null || !DefaultFaceUpAndCanBeMonsterTarget(target))
+                        continue;
+                    AI.SelectMaterials(new[] { material });
+                    AI.SelectPlace(1 << zone);
+                    return true;
+                }
+                return false;
+            });
+            AddExecutor(ExecutorType.SpSummon, CardId.Mondo, LinkSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.Accesscode, LinkSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.Borreload, () => DefaultBorrelFallbackSummon(CanUseAsMaterial));
+            AddExecutor(ExecutorType.SpSummon, CardId.Lyna, LinkSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.LittleKnight, LinkSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.Linkuriboh, () => !HasGuardian && !Duel.MainPhase.CanBattlePhase &&
+                Bot.GetMonsterCount() == 1 && Bot.GetFaceupMonsters().Any(c => c.Level == 1 && CanUseAsMaterial(c)));
+            AddExecutor(ExecutorType.SpSummon, CardId.Gardna, () => !HasGuardian && Bot.GetMonsterCount() == 1 &&
+                Bot.HasInMonstersZone(CardId.Linkuriboh) && Util.GetBestAttack(Enemy) >= Bot.LifePoints);
+            // 提·丰叠放后本回合不能再召唤，留到仪式和连接路线都走完再考虑。
+            AddExecutor(ExecutorType.SpSummon, CardId.Typhon, () => !HasGuardian && Enemy.GetMonsterCount() > 0 &&
+                Util.GetBestAttack(Bot) < 2900 && Util.GetBestPower(Enemy) >= Util.GetBestAttack(Bot));
+            AddExecutor(ExecutorType.SpellSet, DefaultSpellSet);
+            AddExecutor(ExecutorType.Repos, DefaultMonsterRepos);
+        }
+
+        private bool CanRitual()
+        {
+            if (!HasGuardian)
+                return true;
+
+            // 追加仪式时，手里唯一的仪式怪兽是召唤对象，不能同时算作解放素材。
+            return Bot.HasInHand(CardId.Lo) || Bot.HasInMonstersZone(CardId.Trias) ||
+                Bot.GetFaceupMonsters().Count(c => c.IsCode(CardId.Lo)) > (_loRevivalUsed ? 1 : 0) ||
+                Bot.Hand.Any(c => c.IsCode(CardId.Sage, CardId.Trias)) ||
+                Bot.Hand.Count(c => c.HasType(CardType.Ritual) && c.IsMonster()) >= 2;
+        }
+
+        private bool BlessingEffect()
+        {
+            if (Card.Location == CardLocation.Hand)
+                return !Bot.HasInSpellZone(CardId.Blessing);
+            if (ActivateDescription == Util.GetStringId(CardId.Blessing, 1))
+            {
+                AI.SelectCard(CardId.Saffira, CardId.Lo, CardId.Guardian, CardId.Prayer, CardId.Radiance, CardId.Barrier, CardId.Sage);
+                return true;
             }
+            return CanRitual();
+        }
+
+        private int _banishedAttributes;
+        private bool _loRevivalUsed;
+
+        public override void OnNewTurn()
+        {
+            base.OnNewTurn();
+            _banishedAttributes = 0;
+            _loRevivalUsed = false;
+        }
+
+        public override void OnChaining(int player, ClientCard card)
+        {
+            base.OnChaining(player, card);
+            if (player == 0 && card != null && card.IsCode(CardId.Lo) && card.Location == CardLocation.Grave)
+                _loRevivalUsed = true;
+        }
+
+        public override void OnMove(ClientCard card, int previousControler, int previousLocation, int currentControler, int currentLocation)
+        {
+            base.OnMove(card, previousControler, previousLocation, currentControler, currentLocation);
+            ClientCard source = Duel.GetCurrentChainCard();
+            if (card != null && previousControler == 0 && currentLocation == (int)CardLocation.Removed &&
+                source != null && source.Controller == 0 && source.IsCode(CardId.Accesscode))
+                _banishedAttributes |= card.Data?.Attribute ?? card.Attribute;
+        }
+
+        private bool HasGuardian => Bot.HasInMonstersZone(CardId.Guardian, notDisabled: true, faceUp: true);
+
+        public override CardPosition OnSelectPosition(int cardId, IList<CardPosition> positions)
+        {
+            if (cardId == CardId.Lo && positions.Contains(CardPosition.FaceUpDefence))
+                return CardPosition.FaceUpDefence;
+            return base.OnSelectPosition(cardId, positions);
+        }
+
+        public override BattlePhaseAction OnSelectAttackTarget(ClientCard attacker, IList<ClientCard> defenders)
+        {
+            if (attacker.IsCode(CardId.Borreload))
+            {
+                ClientCard target = defenders.Where(c => DefaultCanTakeWithBorreload(attacker, c))
+                    .OrderByDescending(c => c.Attack).FirstOrDefault();
+                if (target != null)
+                    return AI.Attack(attacker, target);
+            }
+            return base.OnSelectAttackTarget(attacker, defenders);
+        }
+
+        private bool CanUseAsMaterial(ClientCard card)
+        {
+            return card.IsDisabled() || !card.IsCode(CardId.Guardian, CardId.ChaosAngel, CardId.Accesscode, CardId.Borreload,
+                CardId.Mondo, CardId.LittleKnight, CardId.Typhon) && !(card.IsCode(CardId.Lo) && HasGuardian);
+        }
+
+        private bool LinkSummon()
+        {
+            bool accesscode = Card.IsCode(CardId.Accesscode);
+            if (accesscode && (!Duel.MainPhase.CanBattlePhase || Enemy.GetFieldCount() == 0) ||
+                Card.IsCode(CardId.Lyna) && !Enemy.Graveyard.Any(c => c.HasAttribute(CardAttribute.Light) && c.IsCanRevive()) ||
+                Card.IsCode(CardId.LittleKnight) && Bot.HasInMonstersZone(CardId.LittleKnight))
+                return false;
+            var groups = Util.GetLinkMaterials(Bot.GetFaceupMonsters(), accesscode ? 4 : 2, 2, materialFilter: CanUseAsMaterial);
+            if (Card.IsCode(CardId.Mondo))
+                groups.RemoveAll(g => !g.Any(c => c.HasType(CardType.Ritual)));
+            else if (Card.IsCode(CardId.Lyna))
+                groups.RemoveAll(g => !g.Any(c => c.HasAttribute(CardAttribute.Light)));
+            else
+                groups.RemoveAll(g => !g.All(c => c.HasType(CardType.Effect)) ||
+                    (accesscode ? !g.Any(c => c.HasType(CardType.Link)) : Duel.MainPhase.CanBattlePhase && !g.Any(c => c.IsExtraCard())));
+            var materials = groups.OrderBy(g => g.Sum(c => c.Attack)).FirstOrDefault();
+            if (materials == null || DefaultCanDealMoreDamageSeparately(materials))
+                return false;
+            AI.SelectMaterials(materials);
             return true;
         }
 
-        private int CompareUsableAttack(ClientCard a, ClientCard b) 
+        private bool HasEnemyMonsterEffectTarget()
         {
-            return a.Attack.CompareTo(b.Attack);
+            return Enemy.GetMonsters().Concat(Enemy.GetSpells()).Any(c => !c.IsShouldNotBeTarget() && !c.IsShouldNotBeMonsterTarget());
         }
 
-        private bool EmptyMainMonsterZone()
+        private bool RadianceEffect()
         {
-            return Bot.MonsterZone.Any(c => c !=  null && c.Data != null);
+            if (Card.IsFacedown())
+                return Duel.Player == 0 || Enemy.GetMonsterCount() > 0 || DefaultOnBecomeTarget();
+            if (ActivateDescription == Util.GetStringId(CardId.Radiance, 1))
+                return Enemy.GetMonsterCount() > 0 || DefaultOnBecomeTarget();
+            if (!Bot.HasInMonstersZone(CardId.Lo, faceUp: true))
+                return true;
+            // 理已经在场时，等仪式卡进墓再换资源，避免连锁萨菲拉洗回手里的始龙。
+            return Duel.Player == 0 && Duel.CurrentChain.Count == 0 && !Bot.HasInHand(CardId.Saffira) &&
+                Bot.Graveyard.Any(c => c.IsCode(CardId.Prayer, CardId.Guardian, CardId.Sauravis));
         }
 
+        public override int OnSelectOption(IList<int> options)
+        {
+            foreach (int pot in new[] { CardId.Extravagance, CardId.Prosperity })
+            {
+                int six = options.IndexOf(Util.GetStringId(pot, 1));
+                if (six >= 0)
+                    return six;
+            }
+            ChainInfo info = Duel.GetCurrentSolvingChainInfo();
+            if (info != null && info.ActivatePlayer == 0 && info.IsActivateCode(CardId.Mondo) && options.Contains(1152))
+                return options.IndexOf(1152);
+            if (options.Contains(1152) && info != null && info.ActivatePlayer == 0 && info.IsActivateCode(CardId.Radiance))
+                return options.IndexOf(Bot.HasInMonstersZone(CardId.Lo) ? 1190 : 1152);
+            return base.OnSelectOption(options);
+        }
+
+        public override IList<ClientCard> OnSelectRitualTribute(IList<ClientCard> cards, IList<ClientCard> mandatoryCards,
+            int sum, int min, int max, bool exactEqual)
+        {
+            ClientCard cost = cards.Where(c => c.IsCode(CardId.Lo) || c.Level >= sum && !c.IsCode(CardId.Guardian))
+                .OrderByDescending(c => c.IsCode(CardId.Lo)).ThenByDescending(c => c.Location == CardLocation.MonsterZone).FirstOrDefault();
+            if (cost != null && !exactEqual && mandatoryCards.Count == 0 && (cost.OpParam1 >= sum || cost.OpParam2 >= sum))
+                return new[] { cost };
+            return null;
+        }
+
+        public override IList<ClientCard> OnSelectCard(IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
+        {
+            ClientCard source = Duel.GetCurrentChainCard();
+            if (source != null && source.Controller == 0)
+            {
+                if (source.IsCode(CardId.Prosperity) && hint == HintMsg.Remove)
+                {
+                    // 先除外重复卡和低频连接怪兽，保留神巫需要的两种送墓目标。
+                    int[] expendable = { CardId.Gardna, CardId.Borreload, CardId.Linkuriboh, CardId.Lyna, CardId.Anima };
+                    return cards.OrderBy(c => c.IsCode(CardId.Herald, CardId.Ntss))
+                        .ThenByDescending(c => cards.First(x => x.Id == c.Id) != c)
+                        .ThenByDescending(c => c.IsCode(expendable)).Take(min).ToList();
+                }
+                if (source.IsCode(CardId.Accesscode) && hint == HintMsg.Remove)
+                    return cards.OrderByDescending(c => c.Location == CardLocation.Grave).Take(min).ToList();
+                if (source.IsCode(CardId.Accesscode) && hint == HintMsg.Target)
+                    return cards.OrderByDescending(c => c.LinkCount).Take(min).ToList();
+                if (source.IsCode(CardId.Lyna) && hint == HintMsg.SpSummon)
+                    return cards.OrderByDescending(c => c.Attack).Take(min).ToList();
+                if (source.IsCode(CardId.Mondo) && (hint == HintMsg.ToDeck || hint == HintMsg.Target))
+                    return cards.OrderByDescending(c => c.Controller == 1).ThenByDescending(c => c == Util.GetBestEnemyCard(false, true))
+                        .ThenBy(c => c.IsCode(CardId.Guardian) == (hint == HintMsg.ToDeck)).ThenByDescending(c => c.Attack).Take(min).ToList();
+                if (source.IsCode(CardId.LittleKnight, CardId.ChaosAngel) && hint == HintMsg.Remove)
+                    return cards.OrderByDescending(c => c.Controller == 1).ThenByDescending(c => c == Util.GetBestEnemyCard(false, true))
+                        .ThenByDescending(c => c == source).ThenByDescending(c => c.Attack).Take(min).ToList();
+                if (source.IsCode(CardId.Ntss) && hint == HintMsg.Destroy)
+                    return cards.OrderByDescending(c => c.Controller).ThenByDescending(c => c == Util.GetBestEnemyCard(false, true))
+                        .ThenByDescending(c => c.Attack).Take(min).ToList();
+                if (source.IsCode(CardId.Trias) && hint == HintMsg.Release)
+                    return cards.OrderByDescending(c => c.IsCode(CardId.Diviner)).Take(min).ToList();
+                if (source.IsCode(CardId.Radiance) && hint == HintMsg.Destroy)
+                    return cards.OrderByDescending(c => c == Util.GetBestEnemyCard(false, true)).ThenByDescending(c => c.Attack).Take(max).ToList();
+            }
+            ChainInfo info = Duel.GetCurrentSolvingChainInfo();
+            if (info == null || info.ActivatePlayer != 0)
+                return base.OnSelectCard(cards, min, max, hint, cancelable);
+
+            int preferred = 0;
+            // SelectSubGroup 逐张询问解放素材，不经过 OnSelectRitualTribute。
+            if (info.IsActivateCode(CardId.Prayer, CardId.Saffira, CardId.Blessing) && hint == HintMsg.Release)
+            {
+                return cards.OrderBy(c => c.Location == CardLocation.MonsterZone && c.IsCode(CardId.Guardian))
+                    .ThenBy(c => _loRevivalUsed && c.Location == CardLocation.MonsterZone && c.IsCode(CardId.Lo) &&
+                        Bot.GetFaceupMonsters().Count(m => m.IsCode(CardId.Lo)) == 1)
+                    .ThenByDescending(c => c.IsCode(CardId.Lo))
+                    .ThenByDescending(c => c.Level >= 7)
+                    .ThenByDescending(c => c.IsCode(CardId.Trias, CardId.Sage))
+                    .ThenByDescending(c => c.Level).Take(min).ToList();
+            }
+            if (info.IsActivateCode(CardId.Prosperity) && hint == HintMsg.AddToHand)
+            {
+                int[] priority = { Bot.HasInHandOrHasInMonstersZone(CardId.Lo) ? 0 : CardId.Diviner,
+                    Bot.HasInHand(CardId.Saffira) ? CardId.Lo : CardId.Saffira, CardId.Barrier, CardId.Preparation,
+                    CardId.Lo, CardId.Prayer, CardId.Guardian, CardId.Imperm, CardId.Ash };
+                return priority.Select(id => cards.FirstOrDefault(c => c.IsCode(id))).Where(c => c != null)
+                    .Concat(cards).Distinct().Take(min).ToList();
+            }
+            if (info.IsActivateCode(CardId.Typhon) && hint == HintMsg.ReturnToHand ||
+                info.IsActivateCode(CardId.Accesscode) && hint == HintMsg.Destroy)
+                return cards.OrderByDescending(c => c.Controller).ThenByDescending(c => c.Attack).Take(min).ToList();
+            if (info.IsActivateCode(CardId.Lo) && hint == HintMsg.ToField)
+                preferred = !Bot.HasInHandOrInSpellZone(CardId.Barrier) ? CardId.Barrier : Bot.HasInHandOrInSpellZone(CardId.Radiance) ? CardId.Blessing : CardId.Radiance;
+            if (info.IsActivateCode(CardId.Diviner) && hint == HintMsg.ToGrave)
+            {
+                bool needLo = !Bot.HasInMonstersZone(CardId.Lo) && Bot.HasInDeck(CardId.Lo);
+                bool destroy = HasEnemyMonsterEffectTarget();
+                return cards.OrderByDescending(c => needLo && c.IsCode(CardId.Trias))
+                    .ThenByDescending(c => destroy && c.IsCode(CardId.Ntss))
+                    .ThenByDescending(c => c.IsCode(CardId.Herald)).ThenByDescending(c => c.IsCode(CardId.Trias))
+                    .ThenByDescending(c => c.IsCode(CardId.Lo)).Take(min).ToList();
+            }
+            if (info.IsActivateCode(CardId.Diviner) && hint == HintMsg.SpSummon)
+                preferred = CardId.Lo;
+            if (info.IsActivateCode(CardId.Barrier) && hint == HintMsg.AddToHand)
+                preferred = !Bot.HasInHandOrHasInMonstersZone(CardId.Lo) && !Bot.HasInHand(CardId.Diviner) && !Bot.HasInGraveyard(CardId.Lo)
+                    ? CardId.Lo : !Bot.HasInHand(CardId.Saffira) && !Bot.HasInMonstersZone(CardId.Guardian) ? CardId.Saffira :
+                    Bot.HasInHand(CardId.Guardian) && !Bot.HasInHand(CardId.Prayer) ? CardId.Prayer : CardId.Radiance;
+            if (info.IsActivateCode(CardId.Guardian) && hint == HintMsg.AddToHand)
+                preferred = !Bot.HasInMonstersZoneOrInGraveyard(CardId.Lo) ? CardId.Lo : Bot.HasInHand(CardId.Sauravis) ? CardId.Sage : CardId.Sauravis;
+            if (info.IsActivateCode(CardId.Saffira, CardId.Preparation, CardId.Herald) && hint == HintMsg.AddToHand)
+                preferred = Bot.HasInHandOrHasInMonstersZone(CardId.Guardian) && !Bot.HasInHand(CardId.Sauravis) ? CardId.Sauravis : CardId.Guardian;
+            if (info.IsActivateCode(CardId.Prayer, CardId.Saffira, CardId.Blessing, CardId.Sage) && hint == HintMsg.SpSummon)
+                preferred = Bot.HasInMonstersZone(CardId.Guardian) ? CardId.Sauravis : CardId.Guardian;
+            if (info.IsActivateCode(CardId.Radiance))
+            {
+                if (hint == HintMsg.ToDeck)
+                    return cards.OrderByDescending(c => c.Location == CardLocation.Grave).Take(min).ToList();
+                if (hint == HintMsg.OperateCard)
+                    preferred = Bot.HasInMonstersZone(CardId.Lo) ? CardId.Saffira : CardId.Lo;
+            }
+            if (preferred != 0)
+                return cards.OrderByDescending(c => c.IsCode(preferred)).ThenByDescending(c => c.IsCode(CardId.Guardian, CardId.Barrier, CardId.Saffira)).Take(min).ToList();
+            return base.OnSelectCard(cards, min, max, hint, cancelable);
+        }
     }
 }

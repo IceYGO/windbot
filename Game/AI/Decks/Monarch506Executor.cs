@@ -70,7 +70,7 @@ namespace WindBot.Game.AI.Decks
         public Monarch506Executor(GameAI ai, Duel duel)
             : base(ai, duel)
         {
-            UseNerfedCardEffects = !Config.GetBool("UsePreErrataEffects", false);
+            UseNerfedCardEffects = !Config.UsePreErrataEffects;
 
             // 光暗龙的无效效果是强制效果，必须先于所有可选响应处理。
             AddExecutor(ExecutorType.Activate, CardId.LightAndDarknessDragon);
@@ -90,6 +90,8 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.HeavyStorm, HeavyStormActivate);
             AddExecutor(ExecutorType.Activate, CardId.DestinyDraw, DestinyDrawActivate);
             AddExecutor(ExecutorType.Activate, CardId.ReinforcementOfTheArmy, ReinforcementOfTheArmyActivate);
+            // 洗脑、复活和魔性人都会关掉电子龙的空场特召窗口。
+            AddExecutor(ExecutorType.SpSummon, CardId.CyberDragon);
             AddExecutor(ExecutorType.Activate, CardId.FoolishBurial, FoolishBurialActivate);
             AddExecutor(ExecutorType.Activate, CardId.SoulExchange, SoulExchangeActivate);
             AddExecutor(ExecutorType.Activate, CardId.BrainControl, BrainControlActivate);
@@ -104,7 +106,6 @@ namespace WindBot.Game.AI.Decks
 
             AddExecutor(ExecutorType.Summon, CardId.LightAndDarknessDragon, LightAndDarknessDragonSummon);
             AddExecutor(ExecutorType.Summon, CardId.RaizaTheStormMonarch, RaizaTheStormMonarchSummon);
-            AddExecutor(ExecutorType.SpSummon, CardId.CyberDragon);
 
             AddExecutor(ExecutorType.Summon, CardId.ElementalHEROStratos, ElementalHEROStratosSummon);
             AddExecutor(ExecutorType.Summon, CardId.BreakerTheMagicalWarrior, BreakerTheMagicalWarriorSummon);
@@ -126,13 +127,17 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.MonsterSet, CardId.DDWarriorLady);
             AddExecutor(ExecutorType.MonsterSet, CardId.DestinyHERODiskCommander);
             AddExecutor(ExecutorType.MonsterSet, CardId.TreebornFrog);
+            AddExecutor(ExecutorType.MonsterSet, CardId.DDCrow, () =>
+                Bot.GetMonsterCount() == 0 && !Bot.HasInHand(CardId.GorzTheEmissaryOfDarkness) &&
+                (Bot.HasInHandOrInSpellZone(CardId.CrushCardVirus) ||
+                    Util.GetTotalAttackingMonsterAttack(1) >= Bot.LifePoints));
             AddExecutor(ExecutorType.Repos, MonsterRepos);
             AddExecutor(ExecutorType.SpellSet, SpellSet);
         }
 
         public override bool OnSelectHand()
         {
-            return true;
+            return false;
         }
 
         public override void OnNewTurn()
@@ -237,24 +242,33 @@ namespace WindBot.Game.AI.Decks
                     !floodgate.IsShouldNotBeTarget() &&
                     !floodgate.IsShouldNotBeMonsterTarget() &&
                     !targets.Contains(floodgate))
-                    targets.Add(floodgate);
+                {
+                    // 风帝能在本回合战破前场时，优先把持续压制展开的后场送回牌组。
+                    if (targets.Count > 0 && problematic.Location == CardLocation.MonsterZone &&
+                        Duel.Phase == DuelPhase.Main1 && Duel.Turn > 1 && currentChainCard.IsAttack() &&
+                        currentChainCard.Attack > problematic.GetDefensePower() && !problematic.IsMonsterInvincible() && !problematic.IsMonsterDangerous())
+                        targets.Insert(0, floodgate);
+                    else
+                        targets.Add(floodgate);
+                }
+                // 不能战斗时先减少对方下回合的攻击手；可以直接取胜时先移走最后的阻挡者。
+                bool canBattle = Duel.Phase == DuelPhase.Main1 && Duel.Turn > 1 &&
+                    _soulExchangeTurn != Duel.Turn;
+                bool clearForGame = canBattle && Enemy.GetMonsterCount() == 1 &&
+                    Util.GetTotalAttackingMonsterAttack(0) >= Enemy.LifePoints;
                 targets.AddRange(cards
-                    .Where(card =>
-                        card.Controller == 1 &&
-                        card.IsSpell() &&
-                        card.IsFacedown() &&
+                    .Where(card => card.Controller == 1 &&
+                        !targets.Contains(card) &&
                         !card.IsShouldNotBeTarget() &&
                         !card.IsShouldNotBeMonsterTarget() &&
-                        !targets.Contains(card)));
-                targets.AddRange(cards
-                    .Where(card =>
-                        card.Controller == 1 &&
-                        card.IsMonster() &&
-                        !card.HasType(CardType.Token) &&
-                        !card.IsShouldNotBeTarget() &&
-                        !card.IsShouldNotBeMonsterTarget() &&
-                        !targets.Contains(card))
-                    .OrderByDescending(card => card.IsMonsterDangerous())
+                        (card.Location == CardLocation.SpellZone && card.IsFacedown() ||
+                            card.Location == CardLocation.MonsterZone && !card.HasType(CardType.Token)))
+                    .OrderByDescending(card => card.Location == CardLocation.MonsterZone &&
+                        (clearForGame || card.IsFaceup() &&
+                            (!canBattle || card.GetDefensePower() >= currentChainCard.Attack ||
+                                card.IsCode(CardId.NeoSpacianGrandMole))))
+                    .ThenByDescending(card => card.Location == CardLocation.SpellZone)
+                    .ThenByDescending(card => card.IsMonsterDangerous())
                     .ThenByDescending(card => card.IsFaceup())
                     .ThenByDescending(card => card.GetDefensePower()));
                 targets.AddRange(cards
@@ -299,11 +313,10 @@ namespace WindBot.Game.AI.Decks
                 hint == HintMsg.ToDeck)
             {
                 List<ClientCard> targets = cards
-                    .Where(card => card.IsMonster())
                     .OrderByDescending(card => card.IsCode(CardId.GorzTheEmissaryOfDarkness))
                     .ThenByDescending(card => card.IsMonsterDangerous())
-                    .ThenByDescending(card => card.Level)
-                    .ThenByDescending(card => card.Attack)
+                    .ThenByDescending(card => card.Data?.Level ?? 0)
+                    .ThenByDescending(card => card.Data?.Attack ?? 0)
                     .ToList();
                 return Util.CheckSelectCount(targets, cards, min, max);
             }
@@ -331,14 +344,18 @@ namespace WindBot.Game.AI.Decks
                     priority.Add(CardId.NeoSpacianGrandMole);
                     priority.Add(CardId.DDWarriorLady);
                 }
+                // 三眼怪的发动限制不妨碍把检索到的命运英雄作为命运抽卡的费用。
+                if (Bot.HasInHandOrInSpellZone(CardId.DestinyDraw) &&
+                    !Bot.HasInHand(new[] { CardId.DestinyHEROMalicious, CardId.DestinyHERODiskCommander, CardId.DestinyHEROFearMonger }))
+                {
+                    if (Bot.GetCardCountInDeck(CardId.DestinyHEROMalicious) >= 2)
+                        priority.Add(CardId.DestinyHEROMalicious);
+                    priority.Add(CardId.DestinyHERODiskCommander);
+                    priority.Add(CardId.DestinyHEROFearMonger);
+                }
                 if (!Bot.HasInGraveyard(CardId.TreebornFrog) &&
                     Bot.HasInDeck(CardId.TreebornFrog))
                     priority.Add(CardId.TreebornFrog);
-                if (!UseNerfedCardEffects &&
-                    Bot.HasInHand(CardId.DestinyDraw) &&
-                    !Bot.HasInGraveyard(CardId.DestinyHEROMalicious) &&
-                    Bot.HasInDeck(CardId.DestinyHEROMalicious))
-                    priority.Add(CardId.DestinyHEROMalicious);
                 if (DiskCommanderEffectAvailable &&
                     Bot.HasInGraveyard(CardId.DestinyHERODiskCommander))
                     priority.Add(CardId.DestinyHEROFearMonger);
@@ -389,28 +406,15 @@ namespace WindBot.Game.AI.Decks
 
         public override bool OnPreBattleBetween(ClientCard attacker, ClientCard defender)
         {
-            if (!attacker.IsDisabled() &&
-                !defender.IsMonsterHasPreventActivationEffectInBattle())
+            if (attacker.IsCode(CardId.NeoSpacianGrandMole) && !attacker.IsDisabled() &&
+                !defender.IsMonsterHasPreventActivationEffectInBattle() && !OwnLightAndDarknessDragonCanNegate())
             {
-                if (attacker.IsCode(CardId.NeoSpacianGrandMole) &&
-                    !OwnLightAndDarknessDragonCanNegate())
-                {
-                    attacker.RealPower = 9999;
-                    return true;
-                }
-
-                if (attacker.IsCode(CardId.DDWarriorLady) &&
-                    !OwnLightAndDarknessDragonCanNegate() &&
-                    (defender.IsMonsterDangerous() ||
-                    defender.IsMonsterInvincible() ||
-                    defender.GetDefensePower() >= attacker.Attack))
-                {
-                    attacker.RealPower = 9999;
-                    return true;
-                }
+                attacker.RealPower = 9999;
+                return true;
             }
 
-            return base.OnPreBattleBetween(attacker, defender);
+            return DefaultPreBattleBetween(attacker, defender,
+                attacker.IsCode(CardId.DDWarriorLady) && !OwnLightAndDarknessDragonCanNegate());
         }
 
         private bool OwnLightAndDarknessDragonCanNegate()
@@ -468,13 +472,24 @@ namespace WindBot.Game.AI.Decks
             return false;
         }
 
-        private List<ClientCard> GetLikelyTributes(int count)
+        private List<ClientCard> GetPreferredTributes(IEnumerable<ClientCard> cards, int count)
         {
-            // GameAI 的通用上级召唤选择会按攻击力从低到高解放。
-            return Bot.GetMonsters()
-                .OrderBy(card => card.Attack)
+            // 风帝可以利用三眼怪的检索，光暗龙则会无效它并降低自身攻守。
+            return cards.OrderByDescending(card => card.Controller == 1 || card.Owner == 1)
+                .ThenByDescending(IsLowValueTribute)
+                .ThenByDescending(card => card.IsCode(CardId.Sangan) == (count == 1))
+                .ThenBy(card => card.Attack)
                 .Take(count)
                 .ToList();
+        }
+
+        public override IList<ClientCard> OnSelectTribute(
+            IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
+        {
+            if (min > 0 && min == max && cards.Count >= min)
+                return GetPreferredTributes(cards, min);
+
+            return base.OnSelectTribute(cards, min, max, hint, cancelable);
         }
 
         private List<ClientCard> GetReviveTargets()
@@ -612,10 +627,18 @@ namespace WindBot.Game.AI.Decks
                 return false;
 
             List<int> priority = new List<int>();
+            bool canSendMalicious = Bot.GetCardCountInDeck(CardId.DestinyHEROMalicious) >= 2;
+            // 黄泉青蛙要等到下次准备阶段。魔性人能立即补齐本回合所缺的一只解放素材。
+            bool immediateTribute = !_normalSummoned && canSendMalicious &&
+                (Bot.GetMonsterCount() == 0 && Bot.HasInHand(CardId.RaizaTheStormMonarch) &&
+                    Enemy.GetFieldCount() > 0 ||
+                Bot.GetMonsterCount() == 1 && Bot.HasInHand(CardId.LightAndDarknessDragon));
+            if (immediateTribute)
+                priority.Add(CardId.DestinyHEROMalicious);
             if (!Bot.HasInGraveyard(CardId.TreebornFrog) &&
                 Bot.HasInDeck(CardId.TreebornFrog))
                 priority.Add(CardId.TreebornFrog);
-            if (Bot.GetCardCountInDeck(CardId.DestinyHEROMalicious) >= 2)
+            if (canSendMalicious && !immediateTribute)
                 priority.Add(CardId.DestinyHEROMalicious);
             if (DiskCommanderEffectAvailable &&
                 HasRevivalAvailable() &&
@@ -630,7 +653,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool SoulExchangeActivate()
         {
-            if (OwnLightAndDarknessDragonCanNegate() ||
+            if (_normalSummoned || OwnLightAndDarknessDragonCanNegate() ||
                 Enemy.GetMonsterCount() == 0)
                 return false;
 
@@ -639,11 +662,15 @@ namespace WindBot.Game.AI.Decks
                 Bot.HasInHand(CardId.RaizaTheStormMonarch);
             bool enablesLightAndDarknessDragon =
                 Bot.GetMonsterCount() == 1 &&
-                Bot.HasInHand(CardId.LightAndDarknessDragon);
+                Bot.HasInHand(CardId.LightAndDarknessDragon) &&
+                ShouldSummonLightAndDarknessDragon(Bot.GetMonsters(), true);
             if (!enablesRaiza && !enablesLightAndDarknessDragon)
                 return false;
 
+            // 灵魂交错会放弃战斗阶段，解放后还得给风帝留下能送回牌组的目标。
             List<ClientCard> targets = Enemy.GetMonsters()
+                .Where(card => !card.IsShouldNotBeTarget() && !card.IsShouldNotBeSpellTrapTarget())
+                .Where(card => !enablesRaiza || HasRaizaTargetAfterRemoval(card))
                 .OrderByDescending(card =>
                     enablesRaiza &&
                     card.HasType(CardType.Token))
@@ -652,15 +679,35 @@ namespace WindBot.Game.AI.Decks
                 .ThenByDescending(card => card.IsFaceup())
                 .ThenByDescending(card => card.GetDefensePower())
                 .ToList();
+            if (targets.Count == 0)
+                return false;
+
             AI.SelectCard(targets);
             _soulExchangeTurn = Duel.Turn;
             return true;
+        }
+
+        private bool HasRaizaTargetAfterRemoval(ClientCard removed)
+        {
+            return Enemy.GetMonsters().Any(card =>
+                card != removed &&
+                !card.HasType(CardType.Token) &&
+                !card.IsShouldNotBeTarget() &&
+                !card.IsShouldNotBeMonsterTarget()) ||
+                Enemy.GetSpells().Any(card =>
+                    !card.IsShouldNotBeTarget() &&
+                    !card.IsShouldNotBeMonsterTarget());
         }
 
         private bool BrainControlActivate()
         {
             if (OwnLightAndDarknessDragonCanNegate() ||
                 Bot.LifePoints <= 800)
+                return false;
+
+            // 灵魂交错已提供解放素材且本回合不能战斗，不再花费洗脑夺取同一只怪兽。
+            if (_soulExchangeTurn == Duel.Turn && Duel.MainPhase.SummonableCards.Any(card =>
+                card.IsCode(CardId.RaizaTheStormMonarch, CardId.LightAndDarknessDragon)))
                 return false;
 
             List<ClientCard> targets = Enemy.GetMonsters()
@@ -680,30 +727,18 @@ namespace WindBot.Game.AI.Decks
                 return false;
 
             ClientCard target = targets.First();
-            List<ClientCard> projectedTributes = Bot.GetMonsters()
-                .Concat(new[] { target })
-                .OrderBy(card => card.Attack)
-                .ToList();
-            bool raizaHasTargetAfterControl =
-                Enemy.GetMonsters().Any(card =>
-                    card != target &&
-                    !card.HasType(CardType.Token) &&
-                    !card.IsShouldNotBeTarget() &&
-                    !card.IsShouldNotBeMonsterTarget()) ||
-                Enemy.GetSpells().Any(card =>
-                    !card.IsShouldNotBeTarget() &&
-                    !card.IsShouldNotBeMonsterTarget());
+            IEnumerable<ClientCard> projectedTributes = Bot.GetMonsters().Concat(new[] { target });
             bool enablesRaiza =
                 Bot.GetMonsterCount() == 0 &&
                 Bot.HasInHand(CardId.RaizaTheStormMonarch) &&
-                raizaHasTargetAfterControl &&
+                HasRaizaTargetAfterRemoval(target) &&
                 ShouldSummonRaizaTheStormMonarch(
-                    projectedTributes.Take(1).ToList());
+                    GetPreferredTributes(projectedTributes, 1));
             bool enablesLightAndDarknessDragon =
                 Bot.GetMonsterCount() == 1 &&
                 Bot.HasInHand(CardId.LightAndDarknessDragon) &&
                 ShouldSummonLightAndDarknessDragon(
-                    projectedTributes.Take(2).ToList());
+                    GetPreferredTributes(projectedTributes, 2));
             if (Duel.Phase == DuelPhase.Main2 &&
                 !enablesRaiza &&
                 !enablesLightAndDarknessDragon)
@@ -741,17 +776,14 @@ namespace WindBot.Game.AI.Decks
             ClientCard target = null;
             foreach (ClientCard candidate in targets)
             {
-                List<ClientCard> projectedTributes = Bot.GetMonsters()
-                    .Concat(new[] { candidate })
-                    .OrderBy(card => card.Attack)
-                    .ToList();
+                IEnumerable<ClientCard> projectedTributes = Bot.GetMonsters().Concat(new[] { candidate });
                 bool tributePlay =
                     (Bot.HasInHand(CardId.LightAndDarknessDragon) &&
                     ShouldSummonLightAndDarknessDragon(
-                        projectedTributes.Take(2).ToList())) ||
+                        GetPreferredTributes(projectedTributes, 2))) ||
                     (Bot.HasInHand(CardId.RaizaTheStormMonarch) &&
                     ShouldSummonRaizaTheStormMonarch(
-                        projectedTributes.Take(1).ToList()));
+                        GetPreferredTributes(projectedTributes, 1)));
                 bool effectValue =
                     candidate.IsCode(CardId.ElementalHEROStratos) ||
                     DiskCommanderEffectAvailable &&
@@ -865,7 +897,8 @@ namespace WindBot.Game.AI.Decks
             ClientCard attacker = Enemy.BattlingMonster;
             if (ShouldStopAttack(attacker) &&
                 attacker.IsFaceup() &&
-                !attacker.HasType(CardType.Link) &&
+                !attacker.HasType(CardType.Link | CardType.Token) &&
+                !attacker.IsShouldNotBeTarget() && !attacker.IsShouldNotBeSpellTrapTarget() &&
                 !IsCardAlreadyHandledInCurrentChain(attacker))
             {
                 AI.SelectCard(attacker);
@@ -877,7 +910,7 @@ namespace WindBot.Game.AI.Decks
                     card.Controller == 1 &&
                     card.IsFloodgate() &&
                     card.IsFaceup() &&
-                    !card.HasType(CardType.Link) &&
+                    !card.HasType(CardType.Link | CardType.Token) &&
                     !card.IsShouldNotBeTarget() &&
                     !card.IsShouldNotBeSpellTrapTarget() &&
                     !IsCardAlreadyHandledInCurrentChain(card));
@@ -888,7 +921,7 @@ namespace WindBot.Game.AI.Decks
                 threat = Util.GetProblematicEnemyMonster(0, true);
                 if (threat != null &&
                     (!threat.IsFaceup() ||
-                    threat.HasType(CardType.Link) ||
+                    threat.HasType(CardType.Link | CardType.Token) ||
                     threat.IsShouldNotBeTarget() ||
                     threat.IsShouldNotBeSpellTrapTarget() ||
                     IsCardAlreadyHandledInCurrentChain(threat)))
@@ -921,16 +954,11 @@ namespace WindBot.Game.AI.Decks
                 !protectVirus)
                 return false;
 
-            // SelectTribute 不消费预选队列；发动判断必须按通用逻辑实际会选的
-            // 最低攻击力怪兽评估，不能假设这里能指定三眼怪等费用。
-            ClientCard tribute = Bot.GetMonsters()
-                .Where(card =>
-                    card.HasAttribute(CardAttribute.Dark) &&
-                    card.Attack <= 1000)
-                .OrderBy(card => card.Attack)
+            ClientCard tribute = GetPreferredTributes(Bot.GetMonsters()
+                .Where(card => card.HasAttribute(CardAttribute.Dark) && card.Attack <= 1000), 1)
                 .FirstOrDefault();
             if (tribute == null)
-                return true; // 虽然没找到祭品但反正可以发动
+                return false;
 
             bool lowValueCost =
                 IsLowValueTribute(tribute) ||
@@ -950,6 +978,7 @@ namespace WindBot.Game.AI.Decks
             if (!worthwhile)
                 return false;
 
+            AI.SelectCard(tribute);
             return true;
         }
 
@@ -993,6 +1022,7 @@ namespace WindBot.Game.AI.Decks
             targets.AddRange(Enemy.GetSpells()
                 .Where(card =>
                     !targets.Contains(card) &&
+                    (!Duel.CurrentChain.Contains(card) || card.HasType(CardType.Continuous | CardType.Equip | CardType.Field)) &&
                     !card.IsShouldNotBeTarget() &&
                     !card.IsShouldNotBeSpellTrapTarget() &&
                     !IsCardAlreadyHandledInCurrentChain(card))
@@ -1191,10 +1221,16 @@ namespace WindBot.Game.AI.Decks
                     Enemy.Hand.Count >= 4;
             }
 
+            // 场上没有合适的暗属性怪兽时，盖病毒只会堵住黄泉青蛙和格斯。
+            if (Card.IsCode(CardId.CrushCardVirus))
+                return Bot.GetMonsters().Any(card =>
+                    card.HasAttribute(CardAttribute.Dark) && card.Attack <= 1000);
+
             bool needsTreeborn =
                 Bot.HasInGraveyard(CardId.TreebornFrog) &&
-                Bot.GetMonsterCount() == 0 &&
-                HasTributeMonsterInHand();
+                HasTributeMonsterInHand() &&
+                (Bot.GetMonsterCount() == 0 ||
+                    Bot.GetMonsterCount() == 1 && Bot.HasInHand(CardId.LightAndDarknessDragon));
             if (!needsTreeborn)
                 return true;
 
@@ -1202,10 +1238,6 @@ namespace WindBot.Game.AI.Decks
                 return Enemy.Hand.Count >= 4;
             if (Card.IsCode(CardId.PhoenixWingWindBlast))
                 return Bot.Hand.Count >= 2 && Enemy.GetMonsterCount() > 0;
-            if (Card.IsCode(CardId.CrushCardVirus))
-                return Bot.GetMonsters().Any(card =>
-                    card.HasAttribute(CardAttribute.Dark) &&
-                    card.Attack <= 1000);
             if (Card.IsCode(CardId.CallOfTheHaunted))
                 return Bot.HasInGraveyard(CardId.ElementalHEROStratos) ||
                     DiskCommanderEffectAvailable &&
@@ -1227,18 +1259,18 @@ namespace WindBot.Game.AI.Decks
         private bool LightAndDarknessDragonSummon()
         {
             return ShouldSummonLightAndDarknessDragon(
-                GetLikelyTributes(2));
+                GetPreferredTributes(Bot.GetMonsters(), 2));
         }
 
         private bool ShouldSummonLightAndDarknessDragon(
-            IList<ClientCard> tributes)
+            IList<ClientCard> tributes, bool planningSoulExchange = false)
         {
             if (_normalSummoned ||
                 OwnLightAndDarknessDragonCanNegate())
                 return false;
 
             bool soulExchangeSuppliesOne =
-                _soulExchangeTurn == Duel.Turn &&
+                (planningSoulExchange || _soulExchangeTurn == Duel.Turn) &&
                 tributes.Count == 1;
             if (tributes.Count < 2 && !soulExchangeSuppliesOne)
                 return false;
@@ -1263,7 +1295,7 @@ namespace WindBot.Game.AI.Decks
         private bool RaizaTheStormMonarchSummon()
         {
             return ShouldSummonRaizaTheStormMonarch(
-                GetLikelyTributes(1));
+                GetPreferredTributes(Bot.GetMonsters(), 1));
         }
 
         private bool ShouldSummonRaizaTheStormMonarch(
@@ -1492,20 +1524,23 @@ namespace WindBot.Game.AI.Decks
                 _normalSummoned)
                 return false;
 
+            if (Duel.Phase == DuelPhase.Main1 && Bot.GetMonsterCount() == 0 &&
+                Bot.HasInHand(CardId.LightAndDarknessDragon) &&
+                Bot.HasInHandOrInSpellZone(CardId.SoulExchange) &&
+                Enemy.GetMonsters().Any(card => !card.IsShouldNotBeTarget() && !card.IsShouldNotBeSpellTrapTarget()))
+                return true;
+
             // 按魔性人已经特殊召唤后的场面判断，避免拉出后又放弃上级召唤。
-            List<ClientCard> projectedTributes = Bot.GetMonsters()
-                .Concat(new[] { Card })
-                .OrderBy(card => card.Attack)
-                .ToList();
+            IEnumerable<ClientCard> projectedTributes = Bot.GetMonsters().Concat(new[] { Card });
 
             if (Bot.HasInHand(CardId.LightAndDarknessDragon) &&
                 ShouldSummonLightAndDarknessDragon(
-                    projectedTributes.Take(2).ToList()))
+                    GetPreferredTributes(projectedTributes, 2)))
                 return true;
 
             if (Bot.HasInHand(CardId.RaizaTheStormMonarch) &&
                 ShouldSummonRaizaTheStormMonarch(
-                    projectedTributes.Take(1).ToList()))
+                    GetPreferredTributes(projectedTributes, 1)))
                 return true;
 
             return false;

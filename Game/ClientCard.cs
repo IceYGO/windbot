@@ -8,6 +8,7 @@ namespace WindBot.Game
 {
     public class ClientCard
     {
+        internal Duel Duel { get; set; }
         public int Id { get; private set; }
         public NamedCard Data { get; private set; }
         public string Name { get; private set; }
@@ -40,6 +41,8 @@ namespace WindBot.Game
         public int OpParam1 { get; set; }
         public int OpParam2 { get; set; }
 
+        public int CurrentCode => Alias != 0 ? Alias : Id;
+
         public List<ClientCard> EquipCards { get; set; }
         public ClientCard EquipTarget;
         public List<ClientCard> OwnTargets { get; set; }
@@ -51,7 +54,6 @@ namespace WindBot.Game
         public bool IsSpecialSummoned { get; set; }
 
         public int[] ActionIndex { get; set; }
-        public IDictionary<int, int> ActionActivateIndex { get; private set; }
 
         public ClientCard(int id, CardLocation loc, int sequence)
             : this(id, loc, -1 , 0)
@@ -69,7 +71,6 @@ namespace WindBot.Game
             OwnTargets = new List<ClientCard>();
             TargetCards = new List<ClientCard>();
             ActionIndex = new int[16];
-            ActionActivateIndex = new Dictionary<int, int>();
             Location = loc;
             LastLocation = 0;
         }

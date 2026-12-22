@@ -28,7 +28,7 @@ namespace WindBot.Game.AI.Decks
             public const int FoolishBurial = 81439173;
             public const int MonsterReborn = 83764718;
             public const int MysticalSpaceTyphoon = 5318639;
-            public const int BellowOfTheSilverDragon = 80600103;
+            public const int BellowOfTheSilverDragon = 87025064;
             public const int Mountain = 50913601;
             public const int DragonsRebirth = 20638610;
             public const int MirrorForce = 44095762;
@@ -69,6 +69,11 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.MirrorForce, DefaultTrap);
             AddExecutor(ExecutorType.Activate, CardId.DimensionalPrison, DefaultTrap);
             AddExecutor(ExecutorType.Activate, CardId.DragonsRebirth, DragonsRebirth);
+        }
+
+        public override bool OnSelectHand()
+        {
+            return Program.Rand.Next(2) > 0;
         }
 
         private bool FoolishBurial()

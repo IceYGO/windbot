@@ -139,6 +139,11 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Repos, DefaultMonsterRepos);
         }
 
+        public override bool OnSelectHand()
+        {
+            return Program.Rand.Next(2) > 0;
+        }
+
         public override IList<ClientCard> OnSelectCard(
             IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
         {
@@ -184,7 +189,7 @@ namespace WindBot.Game.AI.Decks
             {
                 foreach (ClientCard card2 in cards)
                 {
-                    if (card1.IsCode(card2.Id) && !card1.Equals(card2))
+                    if (card1.CurrentCode == card2.CurrentCode && !card1.Equals(card2))
                     {
                         result.Add(card1);
                         result.Add(card2);
@@ -200,32 +205,32 @@ namespace WindBot.Game.AI.Decks
 
         private bool UnexpectedDaiEffect()
         {
+            List<int> priority = new List<int>();
             if (Bot.HasInHand(CardId.RescueRabbit) || NormalSummoned)
-                AI.SelectCard(
-                    CardId.MysteryShellDragon,
-                    CardId.PhantomGryphon,
-                    CardId.MegalosmasherX
-                    );
+                priority.AddRange(new[] { CardId.MysteryShellDragon, CardId.PhantomGryphon, CardId.MegalosmasherX });
             else if (Util.IsTurn1OrMain2())
             {
                 if (Bot.HasInHand(CardId.MysteryShellDragon))
-                    AI.SelectCard(CardId.MysteryShellDragon);
-                else if (Bot.HasInHand(CardId.MegalosmasherX))
-                    AI.SelectCard(CardId.MegalosmasherX);
-                else if (Bot.HasInHand(CardId.AngelTrumpeter))
-                    AI.SelectCard(CardId.AngelTrumpeter);
+                    priority.Add(CardId.MysteryShellDragon);
+                if (Bot.HasInHand(CardId.MegalosmasherX))
+                    priority.Add(CardId.MegalosmasherX);
+                if (Bot.HasInHand(CardId.AngelTrumpeter))
+                    priority.Add(CardId.AngelTrumpeter);
             }
             else
             {
                 if (Bot.HasInHand(CardId.MegalosmasherX))
-                    AI.SelectCard(CardId.MegalosmasherX);
-                else if (Bot.HasInHand(CardId.MasterPendulumTheDracoslayer))
-                    AI.SelectCard(CardId.MasterPendulumTheDracoslayer);
-                else if (Bot.HasInHand(CardId.PhantomGryphon))
-                    AI.SelectCard(CardId.PhantomGryphon);
-                else if (Bot.HasInHand(CardId.AngelTrumpeter))
-                    AI.SelectCard(CardId.MetalfoesGoldriver, CardId.MasterPendulumTheDracoslayer);
+                    priority.Add(CardId.MegalosmasherX);
+                if (Bot.HasInHand(CardId.MasterPendulumTheDracoslayer))
+                    priority.Add(CardId.MasterPendulumTheDracoslayer);
+                if (Bot.HasInHand(CardId.PhantomGryphon))
+                    priority.Add(CardId.PhantomGryphon);
+                if (Bot.HasInHand(CardId.AngelTrumpeter))
+                    priority.AddRange(new[] { CardId.MetalfoesGoldriver, CardId.MasterPendulumTheDracoslayer });
             }
+            priority.AddRange(new[] { CardId.MegalosmasherX, CardId.MysteryShellDragon, CardId.PhantomGryphon,
+                CardId.MasterPendulumTheDracoslayer, CardId.MetalfoesGoldriver, CardId.AngelTrumpeter });
+            AI.SelectCard(priority);
             return true;
         }
 
@@ -243,7 +248,11 @@ namespace WindBot.Game.AI.Decks
             {
                 AI.SelectCard(
                     CardId.MegalosmasherX,
-                    CardId.MysteryShellDragon
+                    CardId.MysteryShellDragon,
+                    CardId.MasterPendulumTheDracoslayer,
+                    CardId.PhantomGryphon,
+                    CardId.MetalfoesGoldriver,
+                    CardId.AngelTrumpeter
                     );
             }
             else
@@ -252,6 +261,7 @@ namespace WindBot.Game.AI.Decks
                     CardId.MasterPendulumTheDracoslayer,
                     CardId.PhantomGryphon,
                     CardId.MegalosmasherX,
+                    CardId.MysteryShellDragon,
                     CardId.MetalfoesGoldriver,
                     CardId.AngelTrumpeter
                     );
@@ -382,7 +392,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (ActivateDescription ==
                 Util.GetStringId(CardId.LightningChidori, 1))
-                AI.SelectCard(0);
+                AI.SelectCard(CardLocation.Overlay);
             return true;
         }
 
@@ -439,7 +449,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool StarliegePaladynamoSummon()
         {
-            return StarliegePaladynamoEffect();
+            return Util.GetOneEnemyBetterThanValue(2000, true) != null;
         }
 
         private bool StarliegePaladynamoEffect()
@@ -447,7 +457,7 @@ namespace WindBot.Game.AI.Decks
             ClientCard result = Util.GetOneEnemyBetterThanValue(2000, true);
             if (result != null)
             {
-                AI.SelectCard(0);
+                AI.SelectCard(CardLocation.Overlay);
                 AI.SelectNextCard(result);
                 return true;
             }

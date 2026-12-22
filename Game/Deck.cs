@@ -38,52 +38,68 @@ namespace WindBot.Game
                 Cards.Add(card);
         }
 
-        public static Deck Load(string name)
+        public static Deck LoadFromCode(string code)
         {
-            StreamReader reader = null;
+            if (string.IsNullOrWhiteSpace(code))
+                return null;
+
+            byte[] payload;
             try
             {
-                reader = new StreamReader(Program.ReadFile("Decks", name, "ydk"));
+                payload = Convert.FromBase64String(code);
+            }
+            catch (FormatException)
+            {
+                return null;
+            }
 
-                Deck deck = new Deck();
-                bool side = false;
+            // The two-byte packet length also covers the UpdateDeck opcode.
+            if (payload.Length < 8 || payload.Length + 1 > ushort.MaxValue)
+                return null;
 
-                while (!reader.EndOfStream)
-                {
-                    string line = reader.ReadLine();
-                    if (line == null)
-                        continue;
-
-                    line = line.Trim();
-                    if (line.StartsWith("#"))
-                        continue;
-                    if (line.Equals("!side"))
-                    {
-                        side = true;
-                        continue;
-                    }
-
-                    int id;
-                    if (!int.TryParse(line, out id))
-                        continue;
-
-                    deck.AddNewCard(id, side);
-                }
-
-                reader.Close();
-
-                if (deck.Cards.Count > 60)
-                    return null;
-                if (deck.ExtraCards.Count > 15)
-                    return null;
-                if (deck.SideCards.Count > 15)
+            using (var reader = new BinaryReader(new MemoryStream(payload)))
+            {
+                int mainAndExtra = reader.ReadInt32();
+                int side = reader.ReadInt32();
+                if (mainAndExtra < 0 || side < 0 || 8L + 4L * (mainAndExtra + (long)side) != payload.Length)
                     return null;
 
+                var deck = new Deck();
+                for (int i = 0; i < mainAndExtra + side; ++i)
+                    deck.AddNewCard(reader.ReadInt32(), i >= mainAndExtra);
                 return deck;
+            }
+        }
+
+        public static Deck Load(string name, bool allowPath = false)
+        {
+            try
+            {
+                using (var reader = new StreamReader(Program.ReadFile("Decks", name, "ydk", allowPath)))
+                {
+                    Deck deck = new Deck();
+                    bool side = false;
+                    string line;
+                    while ((line = reader.ReadLine()) != null)
+                    {
+                        line = line.Trim();
+                        if (line.StartsWith("#"))
+                            continue;
+                        if (line.Equals("!side"))
+                        {
+                            side = true;
+                            continue;
+                        }
+
+                        int id;
+                        if (int.TryParse(line, out id))
+                            deck.AddNewCard(id, side);
+                    }
+                    return deck;
+                }
             }
             catch (Exception)
             {
-                reader?.Close();
                 return null;
             }
         }

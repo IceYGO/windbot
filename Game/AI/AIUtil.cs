@@ -105,7 +105,12 @@ namespace WindBot.Game.AI
 
         public ClientCard GetOneEnemyBetterThanValue(int value, bool onlyATK = false, bool canBeTarget = false)
         {
-            return Enemy.MonsterZone.GetMonsters()
+            return GetOneEnemyBetterThanValue(Enemy.MonsterZone, value, onlyATK, canBeTarget);
+        }
+
+        internal ClientCard GetOneEnemyBetterThanValue(IEnumerable<ClientCard> monsters, int value, bool onlyATK, bool canBeTarget)
+        {
+            return monsters.GetMonsters()
                 .FirstOrDefault(card => card.GetDefensePower() >= value && (!onlyATK || card.IsAttack()) && (!canBeTarget || !card.IsShouldNotBeTarget()));
         }
 
@@ -117,44 +122,46 @@ namespace WindBot.Game.AI
 
         public ClientCard GetProblematicEnemyCard(int attack = 0, bool canBeTarget = false)
         {
-            ClientCard card = Enemy.MonsterZone.GetFloodgate(canBeTarget);
+            return GetProblematicEnemyCard(Enemy.MonsterZone, Enemy.SpellZone, attack, canBeTarget);
+        }
+
+        internal ClientCard GetProblematicEnemyCard(IEnumerable<ClientCard> monsters, IEnumerable<ClientCard> spells, int attack = 0, bool canBeTarget = false)
+        {
+            ClientCard card = monsters.GetFloodgate(canBeTarget);
             if (card != null)
                 return card;
 
-            card = Enemy.SpellZone.GetFloodgate(canBeTarget);
+            card = spells.GetFloodgate(canBeTarget);
             if (card != null)
                 return card;
 
-            card = Enemy.MonsterZone.GetDangerousMonster(canBeTarget);
+            card = monsters.GetDangerousMonster(canBeTarget);
             if (card != null)
                 return card;
 
-            card = Enemy.MonsterZone.GetInvincibleMonster(canBeTarget);
+            card = monsters.GetInvincibleMonster(canBeTarget);
             if (card != null)
                 return card;
 
             if (attack == 0)
                 attack = GetBestAttack(Bot);
-            return GetOneEnemyBetterThanValue(attack, true, canBeTarget);
+            return GetOneEnemyBetterThanValue(monsters, attack, true, canBeTarget);
         }
 
         public ClientCard GetProblematicEnemyMonster(int attack = 0, bool canBeTarget = false)
         {
-            ClientCard card = Enemy.MonsterZone.GetFloodgate(canBeTarget);
-            if (card != null)
-                return card;
+            return GetProblematicEnemyMonster(Enemy.MonsterZone, attack, canBeTarget);
+        }
 
-            card = Enemy.MonsterZone.GetDangerousMonster(canBeTarget);
-            if (card != null)
-                return card;
-
-            card = Enemy.MonsterZone.GetInvincibleMonster(canBeTarget);
+        internal ClientCard GetProblematicEnemyMonster(IEnumerable<ClientCard> monsters, int attack = 0, bool canBeTarget = false)
+        {
+            ClientCard card = monsters.GetFloodgate(canBeTarget) ?? monsters.GetDangerousMonster(canBeTarget) ?? monsters.GetInvincibleMonster(canBeTarget);
             if (card != null)
                 return card;
 
             if (attack == 0)
                 attack = GetBestAttack(Bot);
-            return GetOneEnemyBetterThanValue(attack, true, canBeTarget);
+            return GetOneEnemyBetterThanValue(monsters, attack, true, canBeTarget);
         }
 
         public ClientCard GetProblematicEnemySpell()
@@ -169,7 +176,7 @@ namespace WindBot.Game.AI
             if (card != null)
                 return card;
 
-            card = GetBestEnemySpell(onlyFaceup);
+            card = GetBestEnemySpell(onlyFaceup, canBeTarget);
             if (card != null)
                 return card;
 
@@ -178,19 +185,16 @@ namespace WindBot.Game.AI
 
         public ClientCard GetBestEnemyMonster(bool onlyFaceup = false, bool canBeTarget = false)
         {
-            ClientCard card = GetProblematicEnemyMonster(0, canBeTarget);
-            if (card != null)
+            return GetBestEnemyMonster(Enemy.GetMonsters(), onlyFaceup, canBeTarget);
+        }
+
+        internal ClientCard GetBestEnemyMonster(IEnumerable<ClientCard> monsters, bool onlyFaceup = false, bool canBeTarget = false)
+        {
+            ClientCard card = GetProblematicEnemyMonster(monsters, 0, canBeTarget) ?? monsters.GetHighestAttackMonster(canBeTarget);
+            if (card != null || onlyFaceup)
                 return card;
 
-            card = Enemy.MonsterZone.GetHighestAttackMonster(canBeTarget);
-            if (card != null)
-                return card;
-
-            if (!onlyFaceup)
-                return Enemy.GetMonsters().FirstOrDefault(monster =>
-                    !canBeTarget || !monster.IsShouldNotBeTarget());
-
-            return null;
+            return monsters.FirstOrDefault(monster => !canBeTarget || !monster.IsShouldNotBeTarget());
         }
 
         public ClientCard GetWorstEnemyMonster(bool onlyATK = false)
@@ -201,22 +205,15 @@ namespace WindBot.Game.AI
                 .FirstOrDefault();
         }
 
-        public ClientCard GetBestEnemySpell(bool onlyFaceup = false)
+        public ClientCard GetBestEnemySpell(bool onlyFaceup = false, bool canBeTarget = false)
         {
-            ClientCard card = GetProblematicEnemySpell();
-            if (card != null)
-                return card;
-
             var spells = Enemy.GetSpells();
+            if (canBeTarget)
+                spells.RemoveAll(spell => spell.IsShouldNotBeTarget());
 
-            card = spells.FirstOrDefault(ecard => ecard.IsFaceup() && (ecard.HasType(CardType.Continuous) || ecard.HasType(CardType.Field)));
-            if (card != null)
-                return card;
-
-            if (spells.Count > 0 && !onlyFaceup)
-                return spells[0];
-
-            return null;
+            ClientCard card = spells.GetFloodgate() ?? spells.FirstOrDefault(ecard => ecard.IsFaceup() &&
+                (ecard.HasType(CardType.Continuous) || ecard.HasType(CardType.Field)));
+            return card ?? (onlyFaceup ? null : spells.FirstOrDefault());
         }
 
         public ClientCard GetPZone(int player, int id)
@@ -241,75 +238,48 @@ namespace WindBot.Game.AI
             return Duel.Turn == 1 || Duel.Phase == DuelPhase.Main2;
         }
 
-        public int GetBotAvailZonesFromExtraDeck(IList<ClientCard> remove)
+        // summonType 表示本次出场方式。Pendulum 特指额外卡组的表侧表示的灵摆怪兽。
+        // 返回从场上移除素材后可选的区域，但无法预判额外连接或卡片效果造成的区域限制。
+        public int GetBotAvailZonesFromExtraDeck(IList<ClientCard> remove, CardType summonType = 0)
         {
-            ClientCard[] BotMZone = (ClientCard[])Bot.MonsterZone.Clone();
-            ClientCard[] EnemyMZone = (ClientCard[])Enemy.MonsterZone.Clone();
-            for (int i = 0; i < 7; i++)
+            bool needsLink = Duel.IsNewRule && (!Duel.IsNewRule2020 || (summonType & (CardType.Link | CardType.Pendulum)) != 0);
+            int mainZones = needsLink ? 0 : Zones.MainMonsterZones;
+            int extraZones = Duel.IsNewRule ? Zones.ExtraMonsterZones : 0;
+            int occupied = 0;
+            for (int i = 0; i < Bot.MonsterZone.Length; i++)
             {
-                if (remove.Contains(BotMZone[i])) BotMZone[i] = null;
-                if (remove.Contains(EnemyMZone[i])) EnemyMZone[i] = null;
+                ClientCard card = Bot.MonsterZone[i];
+                if (card != null && (remove == null || !remove.Contains(card)))
+                {
+                    occupied |= 1 << i;
+                    if (i >= 5)
+                        extraZones = 0;
+                    if (needsLink && card.IsFaceup())
+                        mainZones |= card.GetLinkedZones();
+                }
+
+                if (i < 5)
+                    continue;
+                ClientCard enemy = Enemy.MonsterZone[i];
+                if (enemy == null || remove != null && remove.Contains(enemy))
+                    continue;
+
+                // 双方的额外怪兽区左右相反。对方连接箭头指向我方的区域已按我方视角编码在高 16 位。
+                extraZones &= ~(i == 5 ? Zones.z6 : Zones.z5);
+                if (needsLink && enemy.IsFaceup())
+                    mainZones |= enemy.GetLinkedZones() >> 16;
             }
-
-            if (!Duel.IsNewRule || Duel.IsNewRule2020)
-                return Zones.MainMonsterZones;
-
-            int result = 0;
-
-            if (BotMZone[5] == null && BotMZone[6] == null)
-            {
-                if (EnemyMZone[5] == null)
-                    result |= Zones.z6;
-                if (EnemyMZone[6] == null)
-                    result |= Zones.z5;
-            }
-
-            if (BotMZone[0] == null &&
-                ((BotMZone[1]?.HasLinkMarker(CardLinkMarker.Left) ?? false) ||
-                 (BotMZone[5]?.HasLinkMarker(CardLinkMarker.BottomLeft) ?? false) ||
-                 (EnemyMZone[6]?.HasLinkMarker(CardLinkMarker.TopRight) ?? false)))
-                result |= Zones.z0;
-
-            if (BotMZone[1] == null &&
-                ((BotMZone[0]?.HasLinkMarker(CardLinkMarker.Right) ?? false) ||
-                 (BotMZone[2]?.HasLinkMarker(CardLinkMarker.Left) ?? false) ||
-                 (BotMZone[5]?.HasLinkMarker(CardLinkMarker.Bottom) ?? false) ||
-                 (EnemyMZone[6]?.HasLinkMarker(CardLinkMarker.Top) ?? false)))
-                result |= Zones.z1;
-
-            if (BotMZone[2] == null &&
-                ((BotMZone[1]?.HasLinkMarker(CardLinkMarker.Right) ?? false) ||
-                 (BotMZone[3]?.HasLinkMarker(CardLinkMarker.Left) ?? false) ||
-                 (BotMZone[5]?.HasLinkMarker(CardLinkMarker.BottomRight) ?? false) ||
-                 (EnemyMZone[6]?.HasLinkMarker(CardLinkMarker.TopLeft) ?? false) ||
-                 (BotMZone[6]?.HasLinkMarker(CardLinkMarker.BottomLeft) ?? false) ||
-                 (EnemyMZone[5]?.HasLinkMarker(CardLinkMarker.TopRight) ?? false)))
-                result |= Zones.z2;
-
-            if (BotMZone[3] == null &&
-                ((BotMZone[2]?.HasLinkMarker(CardLinkMarker.Right) ?? false) ||
-                 (BotMZone[4]?.HasLinkMarker(CardLinkMarker.Left) ?? false) ||
-                 (BotMZone[6]?.HasLinkMarker(CardLinkMarker.Bottom) ?? false) ||
-                 (EnemyMZone[5]?.HasLinkMarker(CardLinkMarker.Top) ?? false)))
-                result |= Zones.z3;
-
-            if (BotMZone[4] == null &&
-                ((BotMZone[3]?.HasLinkMarker(CardLinkMarker.Right) ?? false) ||
-                 (BotMZone[6]?.HasLinkMarker(CardLinkMarker.BottomRight) ?? false) ||
-                 (EnemyMZone[5]?.HasLinkMarker(CardLinkMarker.TopLeft) ?? false)))
-                result |= Zones.z4;
-
-            return result;
+            return (mainZones & Zones.MainMonsterZones & ~occupied) | extraZones;
         }
 
-        public int GetBotAvailZonesFromExtraDeck(ClientCard remove)
+        public int GetBotAvailZonesFromExtraDeck(ClientCard remove, CardType summonType = 0)
         {
-            return GetBotAvailZonesFromExtraDeck(new[] { remove });
+            return GetBotAvailZonesFromExtraDeck(new[] { remove }, summonType);
         }
 
-        public int GetBotAvailZonesFromExtraDeck()
+        public int GetBotAvailZonesFromExtraDeck(CardType summonType = 0)
         {
-            return GetBotAvailZonesFromExtraDeck(new List<ClientCard>());
+            return GetBotAvailZonesFromExtraDeck((IList<ClientCard>)null, summonType);
         }
 
         public bool IsChainTarget(ClientCard card)
@@ -470,12 +440,13 @@ namespace WindBot.Game.AI
         /// <param name="allowMoreNonTuners">True requires at least nonTunerCount non-Tuners; false requires exactly that many.</param>
         /// <param name="tunerFilter">Optional additional filter for Tuners. Null applies no additional restriction.</param>
         /// <param name="nonTunerFilter">Optional additional filter for non-Tuners. Null applies no additional restriction.</param>
+        /// <param name="checkZone">Require an available summon zone after removing the materials. Set to false for hypothetical boards.</param>
         /// <returns>
         /// Distinct combinations in depth-first search order over candidates sorted by increasing level,
         /// preserving input order for equal levels. This order does not prioritize fewer materials.
         /// Returns an empty list for null input, invalid numeric arguments or no matching combination.
         /// </returns>
-        public List<List<ClientCard>> GetSynchroMaterials(IList<ClientCard> candidateMaterials, int synchroLevel, int tunerCount, int nonTunerCount, bool allowMoreTuners = false, bool allowMoreNonTuners = true, Func<ClientCard, bool> tunerFilter = null, Func<ClientCard, bool> nonTunerFilter = null)
+        public List<List<ClientCard>> GetSynchroMaterials(IList<ClientCard> candidateMaterials, int synchroLevel, int tunerCount, int nonTunerCount, bool allowMoreTuners = false, bool allowMoreNonTuners = true, Func<ClientCard, bool> tunerFilter = null, Func<ClientCard, bool> nonTunerFilter = null, bool checkZone = true)
         {
             List<List<ClientCard>> result = new List<List<ClientCard>>();
             if (candidateMaterials == null || synchroLevel <= 0 || tunerCount < 0 || nonTunerCount < 0)
@@ -504,7 +475,8 @@ namespace WindBot.Game.AI
             {
                 if (sum == synchroLevel)
                 {
-                    if (tuners >= tunerCount && nonTuners >= nonTunerCount)
+                    if (tuners >= tunerCount && nonTuners >= nonTunerCount
+                        && (!checkZone || GetBotAvailZonesFromExtraDeck(materials, CardType.Synchro) != 0))
                         result.Add(new List<ClientCard>(materials));
                 }
                 else if (nextIndex < eligibleMaterials.Count)
@@ -549,12 +521,13 @@ namespace WindBot.Game.AI
         /// <param name="materialCount">Required material count.</param>
         /// <param name="allowMoreMaterials">True requires at least materialCount materials; false requires exactly that many.</param>
         /// <param name="materialFilter">Optional additional filter for each material. Null applies no additional restriction.</param>
+        /// <param name="checkZone">Require an available summon zone after removing the materials. Set to false for hypothetical boards.</param>
         /// <returns>
         /// Distinct combinations ordered by increasing material count, then lexicographically by candidate input indexes.
         /// Cards within each combination retain their input order.
         /// Returns an empty list for null input, invalid numeric arguments or no matching combination.
         /// </returns>
-        public List<List<ClientCard>> GetXyzMaterials(IList<ClientCard> candidateMaterials, int materialLevel, int materialCount, bool allowMoreMaterials = false, Func<ClientCard, bool> materialFilter = null)
+        public List<List<ClientCard>> GetXyzMaterials(IList<ClientCard> candidateMaterials, int materialLevel, int materialCount, bool allowMoreMaterials = false, Func<ClientCard, bool> materialFilter = null, bool checkZone = true)
         {
             List<List<ClientCard>> result = new List<List<ClientCard>>();
             if (candidateMaterials == null || materialLevel <= 0 || materialCount <= 0)
@@ -578,7 +551,8 @@ namespace WindBot.Game.AI
                     List<ClientCard> materials = new List<ClientCard>(count);
                     foreach (int index in indexes)
                         materials.Add(eligibleMaterials[index]);
-                    result.Add(materials);
+                    if (!checkZone || GetBotAvailZonesFromExtraDeck(materials, CardType.Xyz) != 0)
+                        result.Add(materials);
 
                     // Advance the rightmost index that leaves room for all following materials.
                     int position = count - 1;
@@ -635,9 +609,10 @@ namespace WindBot.Game.AI
         /// <param name="minCount">The minimum number of materials required by the Link monster.</param>
         /// <param name="maxCount">The maximum number of materials that may be selected. 0 for using linkRating as the maximum.</param>
         /// <param name="materialFilter">An optional additional eligibility filter for individual materials.</param>
+        /// <param name="checkZone">Require an available summon zone after removing the materials. Set to false for hypothetical boards.</param>
         /// <returns>All eligible combinations whose Link values can produce the exact target Link Rating.</returns>
         public List<List<ClientCard>> GetLinkMaterials(IList<ClientCard> candidateMaterials, int linkRating,
-            int minCount, int maxCount = 0, Func<ClientCard, bool> materialFilter = null)
+            int minCount, int maxCount = 0, Func<ClientCard, bool> materialFilter = null, bool checkZone = true)
         {
             if (candidateMaterials == null || linkRating <= 0 || minCount <= 0)
                 return new List<List<ClientCard>>();
@@ -667,7 +642,9 @@ namespace WindBot.Game.AI
                     if ((mask & (1 << i)) != 0)
                         materials.Add(eligibleMaterials[i]);
                 }
-                if (materials.Count >= minCount && materials.Count <= maxCount && CanMakeLinkRating(materials, linkRating))
+                if (materials.Count >= minCount && materials.Count <= maxCount
+                    && CanMakeLinkRating(materials, linkRating)
+                    && (!checkZone || GetBotAvailZonesFromExtraDeck(materials, CardType.Link) != 0))
                     result.Add(materials);
             }
             return result;

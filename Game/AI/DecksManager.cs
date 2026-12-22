@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 
 namespace WindBot.Game.AI
@@ -22,12 +23,13 @@ namespace WindBot.Game.AI
 
         private static Dictionary<string, DeckInstance> _decks;
         private static List<DeckInstance> _list;
-        private static Random _rand;
+
+        internal static IEnumerable<string> NormalDeckNames =>
+            _decks.Where(pair => pair.Value.Level == "Normal").Select(pair => pair.Key);
 
         public static void Init()
         {
             _decks = new Dictionary<string, DeckInstance>();
-            _rand = new Random();
 
             Assembly asm = Assembly.GetExecutingAssembly();
             Type[] types = asm.GetTypes();
@@ -64,7 +66,7 @@ namespace WindBot.Game.AI
             {
                 do
                 {
-                    infos = _list[_rand.Next(_list.Count)];
+                    infos = _list[Program.Rand.Next(_list.Count)];
                 }
                 while (infos.Level != "Normal");
             }

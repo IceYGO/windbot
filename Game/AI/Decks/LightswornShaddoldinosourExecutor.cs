@@ -8,7 +8,7 @@ using WindBot.Game.AI;
 namespace WindBot.Game.AI.Decks
 {
     [Deck("LightswornShaddoldinosour", "AI_LightswornShaddoldinosour")]
-    public class LightswornShaddoldinosour : DefaultExecutor
+    public class LightswornShaddoldinosourExecutor : DefaultExecutor
     {
         public class CardId
         {
@@ -67,13 +67,13 @@ namespace WindBot.Game.AI.Decks
             public const int CoralDragon = 42566602;
             public const int TG_WonderMagician = 98558751;
             public const int MinervaTheExalte = 30100551;
-            public const int Sdulldeat = 74997493;
+            public const int SaryujaSkullDread = 74997493;
             public const int CrystronNeedlefiber = 50588353;
         }
 
         
 
-        public LightswornShaddoldinosour(GameAI ai, Duel duel)
+        public LightswornShaddoldinosourExecutor(GameAI ai, Duel duel)
             : base(ai, duel)
         {
             //counter            
@@ -107,14 +107,16 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.Lumina, Luminaeff);
             //activate
             AddExecutor(ExecutorType.Activate, CardId.GlowUpBulb, GlowUpBulbeff);            
+            AddExecutor(ExecutorType.Summon, CardId.PlaguespreaderZombie, Plaguespreader);
+            AddExecutor(ExecutorType.Activate, CardId.PlaguespreaderZombie, Plaguespreader);
             AddExecutor(ExecutorType.Activate, CardId.TG_WonderMagician, TG_WonderMagicianeff);
             AddExecutor(ExecutorType.Activate, CardId.CoralDragon, CoralDragoneff);
             AddExecutor(ExecutorType.Activate, CardId.RedWyvern, RedWyverneff);
             AddExecutor(ExecutorType.Activate, CardId.CrystalWingSynchroDragon, CrystalWingSynchroDragoneff);
             AddExecutor(ExecutorType.Activate, CardId.BlackRoseMoonlightDragon);
-            AddExecutor(ExecutorType.Activate, CardId.Sdulldeat, Sdulldeateff);
+            AddExecutor(ExecutorType.Activate, CardId.SaryujaSkullDread, SaryujaEffect);
             AddExecutor(ExecutorType.Activate, CardId.Michael, Michaeleff);
-            AddExecutor(ExecutorType.Activate, CardId.ScarlightRedDragon, ScarlightRedDragoneff);
+            AddExecutor(ExecutorType.Activate, CardId.ScarlightRedDragon, DefaultScarlightRedDragonArchfiendEffect);
             //Sp Summon
             
             AddExecutor(ExecutorType.Activate, CardId.CrystronNeedlefiber, CrystronNeedlefibereff);
@@ -123,13 +125,12 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.DoubleEvolutionPill, DoubleEvolutionPilleff);
             //extra
             AddExecutor(ExecutorType.SpSummon, CardId.CrystalWingSynchroDragon);
-            AddExecutor(ExecutorType.Activate, CardId.CrystalWingSynchroDragon, CrystalWingSynchroDragoneff);
-            AddExecutor(ExecutorType.SpSummon, CardId.ScarlightRedDragon, ScarlightRedDragonsp);
-            AddExecutor(ExecutorType.Activate, CardId.ScarlightRedDragon, ScarlightRedDragoneff);
+            AddExecutor(ExecutorType.SpSummon, CardId.ScarlightRedDragon, SynchroSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.Michael, Michaelsp);
-            AddExecutor(ExecutorType.Activate, CardId.Michael, Michaeleff);
-            AddExecutor(ExecutorType.SpSummon, CardId.RedWyvern, RedWyvernsp);
-            AddExecutor(ExecutorType.Activate, CardId.RedWyvern, RedWyverneff);
+            AddExecutor(ExecutorType.SpSummon, CardId.BlackRoseMoonlightDragon, SynchroSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.RedWyvern, SynchroSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.CoralDragon, SynchroSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.SaryujaSkullDread, SaryujaSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.MinervaTheExalte);
             AddExecutor(ExecutorType.Activate, CardId.MinervaTheExalte, MinervaTheExaltedEffect);
             AddExecutor(ExecutorType.SpSummon, CardId.CrystronNeedlefiber, CrystronNeedlefibersp);
@@ -255,6 +256,22 @@ namespace WindBot.Game.AI.Decks
         public override IList<ClientCard> OnSelectCard(
             IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
         {
+            ChainInfo solving = Duel.GetCurrentSolvingChainInfo();
+            if (solving != null && solving.ActivatePlayer == 0 && solving.IsActivateCode(CardId.SaryujaSkullDread) &&
+                hint == HintMsg.ToDeck && min == 3 && max == 3 && cards.Count >= 3)
+            {
+                var priorities = Useless_List();
+                return cards.OrderByDescending(c => c.IsCode(priorities)).ThenBy(c => c.Attack).Take(3).ToList();
+            }
+
+            if (solving != null && solving.ActivatePlayer == 0 && solving.IsActivateCode(CardId.RedWyvern) &&
+                hint == HintMsg.Destroy && min == 1 && max == 1)
+            {
+                ClientCard enemy = cards.FirstOrDefault(c => c.Controller == 1);
+                if (enemy != null)
+                    return new List<ClientCard> { enemy };
+            }
+
             ClientCard currentChainCard = Duel.GetCurrentChainCard();
             if (currentChainCard != null &&
                 currentChainCard.Controller == 0 &&
@@ -628,24 +645,19 @@ namespace WindBot.Game.AI.Decks
 
         private bool Reborneff()
         {
-            if(Bot.HasInGraveyard(CardId.UltimateConductorTytanno)&&Ultimate_ss>0)
+            List<int> targets = new List<int>();
+            if (Ultimate_ss > 0)
+                targets.Add(CardId.UltimateConductorTytanno);
+            if (Util.IsOneEnemyBetter(true))
             {
-                AI.SelectCard(CardId.UltimateConductorTytanno);
-                return true;
-            }
-            if (!Util.IsOneEnemyBetter(true)) return false;
-            IList<int> targets = new[] {                    
+                targets.AddRange(new[] {
                     CardId.ElShaddollConstruct,
                     CardId.DogorantheMadFlameKaiju,
                     CardId.GamecieltheSeaTurtleKaiju,
-                    CardId.SouleatingOviraptor,
-                };
-            if (!Bot.HasInGraveyard(targets))
-            {
-                return false;
+                    CardId.SouleatingOviraptor
+                });
             }
-            AI.SelectCard(targets);
-            return true;
+            return DefaultMonsterReborn(targets);
         }
 
 
@@ -1174,105 +1186,89 @@ namespace WindBot.Game.AI.Decks
             return false;
         }
 
-        private bool ScarlightRedDragonsp()
+        private bool Plaguespreader()
         {
-            return false;
-        }
-
-        private bool ScarlightRedDragoneff()
-        {
-            IList<ClientCard> targets = new List<ClientCard>();
-            ClientCard target1 = Util.GetBestEnemyMonster();
-            if (target1 != null)
-            {
-                targets.Add(target1);
-                AI.SelectCard(targets);
+            if (!Bot.GetFaceupMonsters().Any(c => !c.HasType(CardType.Tuner) && c.Attack < 2400 &&
+                (c.Level == 4 && Bot.HasInExtra(CardId.RedWyvern) && (Util.IsTurn1OrMain2() || Enemy.GetFaceupMonsters().Any(m => m.Attack > 2400)) ||
+                 c.Level == 4 && Bot.HasInExtra(CardId.CoralDragon) && Bot.Hand.Count > 1 && Enemy.GetFieldCount() > 0 ||
+                 c.Level == 5 && Bot.HasInExtra(CardId.BlackRoseMoonlightDragon) && Enemy.GetMonsters().Any(m => m.IsSpecialSummoned) ||
+                 c.Level == 6 && Bot.HasInExtra(CardId.ScarlightRedDragon))))
+                return false;
+            if (Type == ExecutorType.Summon)
                 return true;
-            }
-            return false;
+            if (Bot.Hand.Count == 0 || DefaultCheckWhetherCardIsNegated(Card))
+                return false;
+            AI.SelectCard(Bot.Hand.OrderByDescending(c => Bot.Hand.Count(h => h.Id == c.Id))
+                .ThenByDescending(c => c.IsCode(CardId.ShaddollBeast, CardId.ShaddollSquamata, CardId.GlowUpBulb)).First());
+            AI.SelectPosition(CardPosition.FaceUpDefence);
+            return true;
         }
 
+        private bool SynchroSummon()
+        {
+            if (Card.IsCode(CardId.ScarlightRedDragon) && !DefaultScarlightRedDragonArchfiendSummon())
+                return false;
+            if (Card.IsCode(CardId.BlackRoseMoonlightDragon) && !Enemy.GetMonsters().Any(c => c.IsSpecialSummoned))
+                return false;
+            if (Card.IsCode(CardId.RedWyvern) && !Enemy.GetFaceupMonsters().Any(c => c.Attack > Card.Attack) && !Util.IsTurn1OrMain2())
+                return false;
+            if (Card.IsCode(CardId.CoralDragon) && (Bot.Hand.Count == 0 || Util.GetBestEnemyCard(false, true) == null))
+                return false;
+            var materials = DefaultGetPreferredSynchroMaterials();
+            if (materials == null || materials.Any(c => c.Attack >= Card.Attack) || DefaultCanDealMoreDamageSeparately(materials))
+                return false;
+            AI.SelectMaterials(materials);
+            return true;
+        }
 
         private bool CrystalWingSynchroDragoneff()
         {
             return Duel.LastChainPlayer != 0;
         }
 
-        private bool Sdulldeateff()
+        private bool SaryujaSummon()
         {
-           /* if (snake_four_s)
-            {
-                snake_four_s = false;
-                AI.SelectCard(Useless_List());
-                return true;
-            }
-            //if (ActivateDescription == Util.GetStringId(CardId.snake, 2)) return true;
-            if (ActivateDescription == Util.GetStringId(CardId.snake, 1))
-            {
-                foreach (ClientCard hand in Bot.Hand)
-                {
-                    if (hand.IsCode(CardId.Red, CardId.Pink))
-                    {
-                        AI.SelectCard(hand);
-                        return true;
-                    }
-                    if (hand.IsCode(CardId.Urara, CardId.Ghost))
-                    {
-                        if (Tuner_ss())
-                        {
-                            AI.SelectCard(hand);
-                            return true;
-                        }
-                    }
-                }
-            }*/
-            return false;
+            if (Bot.Deck.Count <= 4)
+                return false;
+            var materials = Util.GetLinkMaterials(Bot.GetFaceupMonsters(), 4, 4, 4,
+                    c => c.Attack < 2000 && !c.HasType(CardType.Xyz | CardType.Link))
+                .Where(group => group.Select(c => c.CurrentCode).Distinct().Count() == 4)
+                .OrderBy(group => group.Sum(c => c.Attack)).FirstOrDefault();
+            if (materials == null || DefaultCanDealMoreDamageSeparately(materials))
+                return false;
+            AI.SelectMaterials(materials);
+            return true;
         }
-      
-        private bool RedWyvernsp()
+
+        private bool SaryujaEffect()
         {
-            return false;
+            if (ActivateDescription != Util.GetStringId(CardId.SaryujaSkullDread, 1))
+                return true;
+            ClientCard target = Bot.Hand.FirstOrDefault(c => c.IsCode(CardId.SouleatingOviraptor, CardId.Raiden, CardId.Lumina, CardId.KeeperOfDragonicMagic));
+            if (target == null)
+                return false;
+            AI.SelectCard(target);
+            return true;
         }
 
         private bool RedWyverneff()
         {
-            IList<ClientCard> check = Enemy.GetMonsters();
-            ClientCard best = null;
-            foreach (ClientCard monster in check)
-            {
-                if (monster.Attack >= 2400) best = monster;
-            }
-            if (best != null)
-            {
-                AI.SelectCard(best);
-                return true;
-            }
-            return false;
+            // 红莲翼龙结算时破坏全场攻击力最高的怪兽，不能直接指定对方怪兽。
+            int highest = Bot.GetFaceupMonsters().Max(c => c.Attack);
+            return Enemy.GetFaceupMonsters().Any(c => c.Attack >= highest);
         }
 
         private bool CoralDragoneff()
         {
-            if (Card.Location != CardLocation.MonsterZone)
-                return true;
-            IList<ClientCard> targets = new List<ClientCard>();
-
-            ClientCard target1 = Util.GetBestEnemyMonster();
-            if (target1 != null)
-                targets.Add(target1);
-            ClientCard target2 = Util.GetBestEnemySpell();
-            if (target2 != null)
-                targets.Add(target2);
-            else if (Util.IsChainTarget(Card) || Util.GetProblematicEnemySpell() != null)
-            {
-                AI.SelectCard(targets);
-                return true;
-            }
-            else if (Duel.Player == 1 && Duel.Phase == DuelPhase.BattleStart && Util.IsOneEnemyBetterThanValue(2400, true))
-            {
-                AI.SelectCard(targets);
-                return true;
-            }
-            return false;
+            if (Card.Location == CardLocation.Grave)
+                return Bot.Deck.Count > 0;
+            ClientCard target = Util.GetProblematicEnemyCard(0, true) ?? Util.GetBestEnemyCard(false, true);
+            if (target == null || target.IsShouldNotBeMonsterTarget() || Bot.Hand.Count == 0 || Card.IsDisabled())
+                return false;
+            AI.SelectCard(Bot.Hand.OrderByDescending(c => c.IsCode(CardId.FairyTailSnow, CardId.GlowUpBulb, CardId.PlaguespreaderZombie))
+                .ThenByDescending(c => Bot.Hand.Count(h => h.Id == c.Id)).First());
+            AI.SelectNextCard(target);
+            return true;
         }
 
         public override bool OnPreBattleBetween(ClientCard attacker, ClientCard defender)
@@ -1287,10 +1283,6 @@ namespace WindBot.Game.AI.Decks
             return base.OnPreBattleBetween(attacker, defender);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
         /*
         private bool GoblindberghSummon()
         {

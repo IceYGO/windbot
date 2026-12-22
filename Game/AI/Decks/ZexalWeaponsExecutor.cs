@@ -233,7 +233,11 @@ namespace WindBot.Game.AI.Decks
                 CardId.SacredCrane,
                 CardId.HeroicChallengerExtraSword,
                 CardId.StarDrawing,
-                CardId.SummonerMonk
+                CardId.SummonerMonk,
+                CardId.Goblindbergh,
+                CardId.TinGoldfish,
+                CardId.ZwAsuraStrike,
+                CardId.Honest
                 );
             return true;
         }

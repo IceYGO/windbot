@@ -1,8 +1,6 @@
-﻿using YGOSharp.OCGWrapper.Enums;
-using System.Collections.Generic;
-using WindBot;
-using WindBot.Game;
-using WindBot.Game.AI;
+﻿using System.Collections.Generic;
+using System.Linq;
+using YGOSharp.OCGWrapper.Enums;
 
 namespace WindBot.Game.AI.Decks
 {
@@ -11,457 +9,237 @@ namespace WindBot.Game.AI.Decks
     {
         public class CardId
         {
-            public const int Digitron = 32295838;
-            public const int Bitron = 36211150;
-            public const int DualAssembloom = 7445307;
-            public const int BootStagguard = 70950698;
             public const int Linkslayer = 35595518;
-            public const int RAMClouder = 9190563;
-            public const int ROMCloudia = 44956694;
-            public const int BalancerLord = 8567955;
-            public const int Backlinker = 71172240;
-            public const int Kleinant = 45778242;
-            public const int Draconnet = 62706865;
-            public const int DotScaper = 18789533;
-
-            public const int MindControl = 37520316;
+            public const int BootStagguard = 70950698;
+            public const int RomCloudia = 44956694;
+            public const int RamClouder = 9190563;
+            public const int CardTrooper = 85087012;
+            public const int SupplySquad = 17626381;
+            public const int UnitedWeStand = 56747793;
             public const int DarkHole = 53129443;
             public const int MonsterReborn = 83764718;
             public const int MysticalSpaceTyphoon = 5318639;
-            public const int CosmicCyclone = 8267140;
-            public const int BookOfMoon = 14087893;
-            public const int CynetBackdoor = 43839002;
-            public const int MoonMirrorShield = 19508728;
-            public const int CynetUniverse = 61583217;
+            public const int SolemnStrike = 40605147;
+            public const int TorrentialTribute = 53582587;
             public const int BottomlessTrapHole = 29401950;
             public const int MirrorForce = 44095762;
-            public const int TorrentialTribute = 53582587;
-            public const int RecodedAlive = 70238111;
-            public const int DimensionalBarrier = 83326048;
             public const int CompulsoryEvacuationDevice = 94192409;
-            public const int SolemnStrike = 40605147;
-
+            public const int PotOfDuality = 98645731;
+            public const int LinkSpider = 98978921;
+            public const int Honeybot = 34472920;
             public const int DecodeTalker = 1861629;
             public const int EncodeTalker = 6622715;
             public const int TriGateWizard = 32617464;
-            public const int Honeybot = 34472920;
-            public const int BinarySorceress = 79016563;
-            public const int LinkSpider = 98978921;
-
-            public const int StagToken = 70950699;
         }
-
-        bool BalancerLordUsed = false;
 
         public ST1732Executor(GameAI ai, Duel duel)
             : base(ai, duel)
         {
-            AddExecutor(ExecutorType.Activate, CardId.CosmicCyclone, DefaultCosmicCyclone);
-            AddExecutor(ExecutorType.Activate, CardId.MysticalSpaceTyphoon, DefaultMysticalSpaceTyphoon);
-            AddExecutor(ExecutorType.Activate, CardId.DarkHole, DefaultDarkHole);
-            AddExecutor(ExecutorType.Activate, CardId.BookOfMoon, DefaultBookOfMoon);
-
-            AddExecutor(ExecutorType.Activate, CardId.CynetUniverse, CynetUniverseEffect);
-
-            AddExecutor(ExecutorType.SpSummon, CardId.Linkslayer);
-            AddExecutor(ExecutorType.Activate, CardId.Linkslayer, LinkslayerEffect);
-
-            AddExecutor(ExecutorType.SpSummon, CardId.LinkSpider);
-            AddExecutor(ExecutorType.Activate, CardId.LinkSpider);
-
-            AddExecutor(ExecutorType.Activate, CardId.MindControl, MindControlEffect);
-            AddExecutor(ExecutorType.SpSummon, CardId.Backlinker);
-            AddExecutor(ExecutorType.Activate, CardId.Backlinker, BacklinkerEffect);
-
-            AddExecutor(ExecutorType.Activate, CardId.BootStagguard, BootStagguardEffect);
-
-            AddExecutor(ExecutorType.Activate, CardId.MonsterReborn, MonsterRebornEffect);
-            AddExecutor(ExecutorType.Activate, CardId.MoonMirrorShield, MoonMirrorShieldEffect);
-
-            AddExecutor(ExecutorType.Activate, CardId.CynetBackdoor, CynetBackdoorEffect);
-            AddExecutor(ExecutorType.Activate, CardId.RecodedAlive);
-
-            AddExecutor(ExecutorType.Summon, CardId.BalancerLord, BalancerLordSummon);
-
-            AddExecutor(ExecutorType.Summon, CardId.ROMCloudia, ROMCloudiaSummon);
-            AddExecutor(ExecutorType.Activate, CardId.ROMCloudia, ROMCloudiaEffect);
-
-            AddExecutor(ExecutorType.Summon, CardId.Draconnet, DraconnetSummon);
-            AddExecutor(ExecutorType.Activate, CardId.Draconnet, DraconnetEffect);
-
-            AddExecutor(ExecutorType.Summon, CardId.Kleinant);
-            AddExecutor(ExecutorType.Activate, CardId.Kleinant, KleinantEffect);
-
-            AddExecutor(ExecutorType.Summon, CardId.RAMClouder);
-            AddExecutor(ExecutorType.Activate, CardId.RAMClouder, RAMClouderEffect);
-
-            AddExecutor(ExecutorType.SummonOrSet, CardId.DotScaper);
-            AddExecutor(ExecutorType.Activate, CardId.DotScaper, DotScaperEffect);
-
-            AddExecutor(ExecutorType.Summon, CardId.BalancerLord);
-            AddExecutor(ExecutorType.Summon, CardId.ROMCloudia);
-            AddExecutor(ExecutorType.Summon, CardId.Draconnet);
-            AddExecutor(ExecutorType.SummonOrSet, CardId.Backlinker);
-            AddExecutor(ExecutorType.SummonOrSet, CardId.Digitron);
-            AddExecutor(ExecutorType.SummonOrSet, CardId.Bitron);
-
-            AddExecutor(ExecutorType.Activate, CardId.BalancerLord, BalancerLordEffect);
-
-            AddExecutor(ExecutorType.SpSummon, CardId.DecodeTalker, LinkSummon);
-            AddExecutor(ExecutorType.Activate, CardId.DecodeTalker);
-
-            AddExecutor(ExecutorType.SpSummon, CardId.TriGateWizard, LinkSummon);
-            AddExecutor(ExecutorType.Activate, CardId.TriGateWizard);
-
-            AddExecutor(ExecutorType.SpSummon, CardId.EncodeTalker, LinkSummon);
-            AddExecutor(ExecutorType.Activate, CardId.EncodeTalker);
-
-            AddExecutor(ExecutorType.SpSummon, CardId.Honeybot, LinkSummon);
-            AddExecutor(ExecutorType.SpSummon, CardId.BinarySorceress, LinkSummon);
-            AddExecutor(ExecutorType.Activate, CardId.BinarySorceress);
-
-            AddExecutor(ExecutorType.SpellSet, CardId.CynetBackdoor, DefaultSpellSet);
-            AddExecutor(ExecutorType.SpellSet, CardId.RecodedAlive, DefaultSpellSet);
-
-            AddExecutor(ExecutorType.SpellSet, CardId.SolemnStrike, DefaultSpellSet);
-            AddExecutor(ExecutorType.SpellSet, CardId.CompulsoryEvacuationDevice, DefaultSpellSet);
-            AddExecutor(ExecutorType.SpellSet, CardId.DimensionalBarrier, DefaultSpellSet);
-            AddExecutor(ExecutorType.SpellSet, CardId.TorrentialTribute, DefaultSpellSet);
-            AddExecutor(ExecutorType.SpellSet, CardId.MirrorForce, DefaultSpellSet);
-            AddExecutor(ExecutorType.SpellSet, CardId.BottomlessTrapHole, DefaultSpellSet);
-            AddExecutor(ExecutorType.SpellSet, CardId.BookOfMoon, DefaultSpellSet);
-            AddExecutor(ExecutorType.SpellSet, CardId.CosmicCyclone, DefaultSpellSet);
-            AddExecutor(ExecutorType.SpellSet, CardId.MysticalSpaceTyphoon, DefaultSpellSet);
-
             AddExecutor(ExecutorType.Activate, CardId.SolemnStrike, DefaultSolemnStrike);
-            AddExecutor(ExecutorType.Activate, CardId.CompulsoryEvacuationDevice, DefaultCompulsoryEvacuationDevice);
-            AddExecutor(ExecutorType.Activate, CardId.DimensionalBarrier, DefaultDimensionalBarrier);
-            AddExecutor(ExecutorType.Activate, CardId.TorrentialTribute, DefaultTorrentialTribute);
-            AddExecutor(ExecutorType.Activate, CardId.MirrorForce, DefaultUniqueTrap);
+            AddExecutor(ExecutorType.Activate, CardId.TorrentialTribute, TorrentialTribute);
             AddExecutor(ExecutorType.Activate, CardId.BottomlessTrapHole, DefaultBottomlessTrapHole);
+            AddExecutor(ExecutorType.Activate, CardId.MirrorForce, DefaultUniqueTrap);
+            AddExecutor(ExecutorType.Activate, CardId.CompulsoryEvacuationDevice, CompulsoryEvacuationDevice);
 
+            AddExecutor(ExecutorType.Activate, CardId.MysticalSpaceTyphoon, DefaultMysticalSpaceTyphoon);
+            AddExecutor(ExecutorType.Activate, CardId.SupplySquad);
+            AddExecutor(ExecutorType.Activate, CardId.DarkHole, () => DefaultDarkHole() ||
+                Enemy.GetMonsterCount() > 0 && Bot.GetMonsters().All(ReplacesItself));
+            AddExecutor(ExecutorType.SpSummon, CardId.Linkslayer);
+            AddExecutor(ExecutorType.Activate, CardId.Linkslayer, Linkslayer);
+            AddExecutor(ExecutorType.Activate, CardId.BootStagguard);
+            AddExecutor(ExecutorType.Activate, CardId.RomCloudia, RomCloudia);
+            AddExecutor(ExecutorType.Activate, CardId.RamClouder, RamClouder);
+            AddExecutor(ExecutorType.Activate, CardId.CardTrooper, CardTrooper);
+
+            AddExecutor(ExecutorType.Activate, CardId.MonsterReborn, () => Bot.GetMonsterCount() == 0 && DefaultMonsterReborn());
+            AddExecutor(ExecutorType.Activate, CardId.PotOfDuality, PotOfDuality);
+            AddExecutor(ExecutorType.Summon, CardId.RomCloudia, () => Bot.HasInGraveyard(CardId.BootStagguard) ||
+                Bot.HasInGraveyard(CardId.Linkslayer) || Bot.HasInGraveyard(CardId.RamClouder));
+            AddExecutor(ExecutorType.Summon, CardId.CardTrooper, () => !Bot.HasInHand(CardId.BootStagguard));
+            AddExecutor(ExecutorType.Summon, CardId.RomCloudia);
+            AddExecutor(ExecutorType.Summon, CardId.RamClouder);
+            AddExecutor(ExecutorType.Summon, CardId.CardTrooper);
+            AddExecutor(ExecutorType.Summon, CardId.BootStagguard, () => Bot.GetMonsters().Any(c => c.HasType(CardType.Token)));
+            AddExecutor(ExecutorType.Summon, CardId.Linkslayer, () => Bot.GetMonsters().Any(c => c.HasType(CardType.Token)));
+            AddExecutor(ExecutorType.Activate, CardId.MonsterReborn, DefaultMonsterReborn);
             AddExecutor(ExecutorType.Repos, DefaultMonsterRepos);
+            AddExecutor(ExecutorType.Activate, CardId.UnitedWeStand, UnitedWeStand);
+            AddExecutor(ExecutorType.SpSummon, CardId.LinkSpider, LinkSpider);
+            AddExecutor(ExecutorType.SpSummon, CardId.Honeybot, LinkSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.DecodeTalker, LinkSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.EncodeTalker, LinkSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.TriGateWizard, LinkSummon);
+            AddExecutor(ExecutorType.Activate, CardId.DecodeTalker);
+            AddExecutor(ExecutorType.Activate, CardId.EncodeTalker);
+            AddExecutor(ExecutorType.SpellSet, CardId.SolemnStrike, SetBackrow);
+            AddExecutor(ExecutorType.SpellSet, CardId.TorrentialTribute, SetBackrow);
+            AddExecutor(ExecutorType.SpellSet, () => Card.IsTrap() && SetBackrow());
+            AddExecutor(ExecutorType.SpellSet, SetBackrow);
         }
 
-        public override bool OnSelectHand()
+        private bool SetBackrow()
         {
-            // go second
-            return false;
-        }
-
-        public override void OnNewTurn()
-        {
-            // reset
-            BalancerLordUsed = false;
-            base.OnNewTurn();
-        }
-
-        public override int OnSelectOption(IList<int> options)
-        {
-            // put Moon Mirror Shield to the bottom of deck
-            return options.Count == 2 ? 1 : 0;
-        }
-
-        public override bool OnSelectYesNo(int desc)
-        {
-            if (desc == 210) // Continue selecting? (Link Summoning)
+            if (!DefaultSpellSet())
                 return false;
-            return base.OnSelectYesNo(desc);
+            // 留一轮后场防清场，同名陷阱尽量分回合盖放。
+            return Bot.Hand.Count > 6 || Bot.GetSpells().Count(c => c.IsFacedown()) < 2 && !Bot.HasInSpellZone(Card.Id);
         }
 
-        private bool LinkslayerEffect()
+        private bool PotOfDuality()
         {
-            IList<ClientCard> targets = Enemy.GetSpells();
-            if (targets.Count > 0)
-            {
-                AI.SelectCard(
-                    CardId.DualAssembloom,
-                    CardId.Bitron,
-                    CardId.Digitron,
-                    CardId.RecodedAlive
-                    );
-                AI.SelectNextCard(targets);
-                return true;
-            }
-            return false;
-        }
+            // 雌羊回收的鹿赶不上本次召唤，雄羊则能直接苏生墓地的鹿。
+            bool cyberse = Bot.HasInHand(CardId.RomCloudia) || Bot.HasInHand(CardId.RamClouder);
+            if (cyberse && Bot.HasInHand(CardId.BootStagguard) ||
+                Bot.HasInHand(CardId.RamClouder) && Bot.HasInGraveyard(CardId.BootStagguard))
+                return false;
 
-        private bool MindControlEffect()
-        {
-            ClientCard target = Util.GetBestEnemyMonster();
-            if (target != null)
-            {
-                AI.SelectCard(target);
-                return true;
-            }
-            return false;
-        }
-
-        private bool BacklinkerEffect()
-        {
-            return (Bot.MonsterZone[5] == null) && (Bot.MonsterZone[6] == null);
-        }
-
-        private bool BootStagguardEffect()
-        {
-            if (Card.Location != CardLocation.Hand)
-                AI.SelectPosition(CardPosition.FaceUpDefence);
+            var priority = new List<int>();
+            if (Enemy.GetMonsterCount() > Bot.GetMonsterCount())
+                priority.Add(CardId.DarkHole);
+            if (!cyberse && !Bot.HasInHand(CardId.CardTrooper))
+                priority.AddRange(new[] { CardId.RomCloudia, CardId.CardTrooper, CardId.RamClouder });
+            if (Enemy.GetSpellCount() > 0)
+                priority.Add(CardId.MysticalSpaceTyphoon);
+            if (Bot.LifePoints > 1500 && !Bot.HasInHandOrInSpellZone(CardId.SolemnStrike))
+                priority.Add(CardId.SolemnStrike);
+            priority.AddRange(new[] { CardId.TorrentialTribute, CardId.SupplySquad, CardId.BottomlessTrapHole,
+                CardId.MirrorForce, CardId.CompulsoryEvacuationDevice, CardId.MonsterReborn, CardId.UnitedWeStand,
+                CardId.RomCloudia, CardId.CardTrooper, CardId.RamClouder, CardId.Linkslayer,
+                CardId.DarkHole, CardId.MysticalSpaceTyphoon, CardId.BootStagguard, CardId.PotOfDuality, CardId.SolemnStrike });
+            AI.SelectCard(priority.Distinct().ToList());
             return true;
         }
 
-        private bool MonsterRebornEffect()
+        private bool ReplacesItself(ClientCard card)
         {
-            IList<int> targets = new[] {
-                    CardId.DecodeTalker,
-                    CardId.EncodeTalker,
-                    CardId.TriGateWizard,
-                    CardId.BinarySorceress,
-                    CardId.Honeybot,
-                    CardId.DualAssembloom,
-                    CardId.BootStagguard,
-                    CardId.BalancerLord,
-                    CardId.ROMCloudia,
-                    CardId.Linkslayer,
-                    CardId.RAMClouder,
-                    CardId.Backlinker,
-                    CardId.Kleinant
-                };
-            if (!Bot.HasInGraveyard(targets))
-            {
+            return card.IsCode(CardId.CardTrooper) || card.IsCode(CardId.RomCloudia) && Bot.HasInDeck(CardId.RamClouder);
+        }
+
+        private bool TorrentialTribute()
+        {
+            if (Util.HasChainedTrap(0) || Duel.LastChainPlayer == 0)
                 return false;
-            }
-            AI.SelectCard(targets);
+            // 单只小怪发动召唤成功效果时先等展开，激流葬无法阻止已发动的效果。
+            var source = Duel.GetCurrentChainCard();
+            if (Enemy.GetMonsterCount() == 1 && source != null && source.Controller == 1 &&
+                source.Location == CardLocation.MonsterZone && source.Attack < 1500 && !Util.IsChainTarget(Card))
+                return false;
+
+            int losses = Bot.GetMonsters().Count(c => !ReplacesItself(c) && !c.HasType(CardType.Token));
+            return Enemy.GetMonsterCount() > losses || DefaultTorrentialTribute();
+        }
+
+        private bool CompulsoryEvacuationDevice()
+        {
+            if (Util.HasChainedTrap(0))
+                return false;
+            if (Util.IsChainTarget(Card) || Duel.Player == 0 || Duel.Phase == DuelPhase.BattleStart || Duel.Phase == DuelPhase.BattleStep)
+                return DefaultCompulsoryEvacuationDevice();
+
+            var target = Enemy.GetFaceupMonsters()
+                .Where(c => (c.IsExtraCard() || c.IsFloodgate() || c.IsMonsterDangerous()) &&
+                    !c.IsShouldNotBeTarget() && !c.IsShouldNotBeSpellTrapTarget() && !IsCardAlreadyHandledInCurrentChain(c))
+                .OrderByDescending(c => c.Attack).FirstOrDefault();
+            if (target == null)
+                return false;
+            AI.SelectCard(target);
             return true;
         }
 
-        private bool MoonMirrorShieldEffect()
+        private bool Linkslayer()
         {
-            foreach (ClientCard monster in Bot.GetMonsters())
-            {
-                AI.SelectCard(monster);
-                return true;
-            }
-            return false;
-        }
-
-        private bool CynetUniverseEffect()
-        {
-            if (Card.Location == CardLocation.Hand)
-                return DefaultField();
-            foreach (ClientCard card in Enemy.Graveyard)
-            {
-                if (card.IsMonster())
-                {
-                    AI.SelectCard(card);
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private bool CynetBackdoorEffect()
-        {
-            if (!(Duel.Player == 0 && Duel.Phase == DuelPhase.Main2) &&
-                !(Duel.Player == 1 && (Duel.Phase == DuelPhase.BattleStart || Duel.Phase == DuelPhase.End)))
-            {
+            var targets = Enemy.GetSpells().Where(c => !c.IsShouldNotBeTarget()).OrderByDescending(c => c.IsFacedown()).Take(2).ToList();
+            var costs = Bot.Hand.Where(c => c.IsCode(CardId.Linkslayer))
+                .Concat(Bot.Hand.GroupBy(c => c.Id).SelectMany(group => group.Skip(1)))
+                .Distinct().Take(targets.Count).ToList();
+            if (costs.Count == 0)
                 return false;
-            }
-            if (!UniqueFaceupSpell())
-                return false;
-            bool selected = false;
-            foreach (ClientCard monster in Bot.GetMonstersInExtraZone())
-            {
-                if (monster.Attack > 1000)
-                {
-                    AI.SelectCard(monster);
-                    selected = true;
-                    break;
-                }
-            }
-            if (!selected)
-            {
-                List<ClientCard> monsters = Bot.GetMonsters();
-                foreach (ClientCard monster in monsters)
-                {
-                    if (monster.IsCode(CardId.BalancerLord))
-                    {
-                        AI.SelectCard(monster);
-                        selected = true;
-                        break;
-                    }
-                }
-                if (!selected)
-                {
-                    foreach (ClientCard monster in monsters)
-                    {
-                        if (monster.Attack >= 1700)
-                        {
-                            AI.SelectCard(monster);
-                            selected = true;
-                            break;
-                        }
-                    }
-                }
-            }
-            if (selected)
-            {
-                AI.SelectNextCard(
-                    CardId.ROMCloudia,
-                    CardId.BalancerLord,
-                    CardId.Kleinant,
-                    CardId.Draconnet,
-                    CardId.Backlinker
-                    );
-                return true;
-            }
-            return false;
+            AI.SelectCard(costs);
+            AI.SelectNextCard(targets.Take(costs.Count).ToList());
+            return true;
         }
 
-        private bool BalancerLordSummon()
-        {
-            return !BalancerLordUsed;
-        }
-
-        private bool BalancerLordEffect()
-        {
-            if (Card.Location == CardLocation.Removed)
-                return true;
-            if (Bot.LifePoints <= 1000) return false;
-            bool hastarget = Bot.HasInHand(new[] {
-                    CardId.Draconnet,
-                    CardId.Kleinant,
-                    CardId.BalancerLord,
-                    CardId.ROMCloudia,
-                    CardId.RAMClouder,
-                    CardId.DotScaper
-                });
-            if (hastarget && !BalancerLordUsed)
-            {
-                BalancerLordUsed = true;
-                return true;
-            }
-            return false;
-        }
-
-        private bool ROMCloudiaSummon()
-        {
-            return Bot.HasInGraveyard(new[] {
-                    CardId.BootStagguard,
-                    CardId.BalancerLord,
-                    CardId.Kleinant,
-                    CardId.Linkslayer,
-                    CardId.Draconnet,
-                    CardId.RAMClouder
-                });
-        }
-
-        private bool ROMCloudiaEffect()
+        private bool RomCloudia()
         {
             if (Card.Location == CardLocation.MonsterZone)
-            {
-                AI.SelectCard(
-                    CardId.BootStagguard,
-                    CardId.BalancerLord,
-                    CardId.Kleinant,
-                    CardId.Linkslayer,
-                    CardId.Draconnet,
-                    CardId.RAMClouder
-                    );
-                return true;
-            }
+                AI.SelectCard(CardId.BootStagguard, CardId.Linkslayer, CardId.RamClouder);
             else
-            {
-                AI.SelectCard(
-                    CardId.BalancerLord,
-                    CardId.Kleinant,
-                    CardId.RAMClouder,
-                    CardId.DotScaper
-                    );
+                AI.SelectCard(CardId.RamClouder);
+            return true;
+        }
+
+        private bool RamClouder()
+        {
+            var tribute = Bot.GetFaceupMonsters().OrderBy(c => c.Attack).FirstOrDefault();
+            var target = Bot.GetGraveyardMonsters().Where(c => c.HasRace(CardRace.Cyberse) && c.IsCanRevive())
+                .OrderByDescending(c => c.Attack).FirstOrDefault();
+            if (target == null || tribute == null || tribute.Attack >= target.Attack)
+                return false;
+            AI.SelectCard(tribute);
+            AI.SelectNextCard(target);
+            return true;
+        }
+
+        private bool CardTrooper()
+        {
+            if (Card.Location != CardLocation.MonsterZone)
                 return true;
-            }
-        }
-
-        private bool DraconnetSummon()
-        {
-            return Bot.HasInDeck(CardId.Digitron, CardId.Bitron);
-        }
-
-        private bool DraconnetEffect()
-        {
-            AI.SelectCard(CardId.Bitron);
+            if (Bot.Deck.Count < 6 || Util.IsTurn1OrMain2() && Bot.HasInGraveyard(CardId.BootStagguard))
+                return false;
+            AI.SelectNumber(3);
             return true;
         }
 
-        private bool KleinantEffect()
+        private bool LinkSpider()
         {
-            IList<int> targets = new[] {
-                CardId.DualAssembloom,
-                CardId.Bitron,
-                CardId.Digitron,
-                CardId.DotScaper
-            };
-            foreach (ClientCard monster in Bot.Hand)
-            {
-                if (monster.IsCode(targets))
-                {
-                    AI.SelectCard(targets);
-                    return true;
-                }
-            }
-            IList<int> targets2 = new[] {
-                CardId.StagToken,
-                CardId.Bitron,
-                CardId.Digitron,
-                CardId.DotScaper
-            };
-            foreach (ClientCard monster in Bot.GetMonsters())
-            {
-                if (monster.IsCode(targets2))
-                {
-                    AI.SelectCard(targets2);
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private bool RAMClouderEffect()
-        {
-            AI.SelectCard(
-                CardId.StagToken,
-                CardId.Bitron,
-                CardId.Digitron,
-                CardId.DotScaper,
-                CardId.Draconnet,
-                CardId.Backlinker,
-                CardId.RAMClouder
-                );
-            AI.SelectNextCard(
-                CardId.DecodeTalker,
-                CardId.EncodeTalker,
-                CardId.TriGateWizard,
-                CardId.BinarySorceress,
-                CardId.Honeybot,
-                CardId.DualAssembloom,
-                CardId.BootStagguard,
-                CardId.BalancerLord,
-                CardId.ROMCloudia,
-                CardId.Linkslayer,
-                CardId.RAMClouder
-                );
-            return true;
-        }
-
-        private bool DotScaperEffect()
-        {
-            AI.SelectPosition(CardPosition.FaceUpDefence);
+            if (!Duel.MainPhase.CanBattlePhase || Enemy.GetMonsterCount() != 0)
+                return false;
+            int missing = Enemy.LifePoints - Util.GetTotalAttackingMonsterAttack(0);
+            if (missing <= 0 || missing > Card.Data.Attack)
+                return false;
+            var token = Bot.GetFaceupMonsters().FirstOrDefault(c => c.HasType(CardType.Token) && c.Attack == 0);
+            if (token == null)
+                return false;
+            AI.SelectMaterials(token);
             return true;
         }
 
         private bool LinkSummon()
         {
-            return (Util.IsTurn1OrMain2() || Util.IsOneEnemyBetter())
-                && Util.GetBestAttack(Bot) < Card.Attack;
+            if (!Duel.MainPhase.CanBattlePhase)
+                return false;
+
+            // 只为打过当前场上的怪兽消耗素材，不预支解码语者的连接区加攻。
+            var blocker = Enemy.GetFaceupMonsters().OrderByDescending(c => c.GetDefensePower()).FirstOrDefault();
+            var monsters = Bot.GetFaceupMonsters();
+            if (blocker == null || blocker.IsMonsterInvincible() || blocker.IsMonsterDangerous() ||
+                blocker.GetDefensePower() >= Card.Data.Attack || monsters.Any(c => c.Attack > blocker.GetDefensePower()))
+                return false;
+
+            var materials = Util.GetLinkMaterials(monsters, Card.Data.Level, 2, materialFilter: c =>
+                Card.IsCode(CardId.DecodeTalker) ? c.HasType(CardType.Effect) :
+                Card.IsCode(CardId.TriGateWizard) ? !c.HasType(CardType.Token) : c.HasRace(CardRace.Cyberse))
+                .OrderBy(group => group.Sum(c => c.Attack)).FirstOrDefault();
+            if (materials == null)
+                return false;
+            AI.SelectMaterials(materials);
+            return true;
+        }
+
+        private bool UnitedWeStand()
+        {
+            if (Util.IsTurn1OrMain2())
+                return false;
+            var attacker = Bot.GetFaceupMonsters().Where(c => c.IsAttack())
+                .OrderByDescending(c => c.Attack).FirstOrDefault();
+            if (attacker == null)
+                return false;
+            int boost = 800 * Bot.GetFaceupMonsters().Count * Bot.Hand.Count(c => c.IsCode(CardId.UnitedWeStand));
+            if (Enemy.GetMonsterCount() == 1 && attacker.Attack + boost <= Util.GetBestAttack(Enemy))
+                return false;
+            AI.SelectCard(attacker);
+            return true;
         }
     }
 }

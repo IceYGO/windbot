@@ -213,11 +213,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpellSet, RadiantSpellSet);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override bool OnPreActivate(ClientCard card)
         {
             if (card != null && Duel.Player == 0 &&
@@ -1745,7 +1740,7 @@ namespace WindBot.Game.AI.Decks
         {
             return IsFaceupSuperPolyMonster(first) && IsFaceupSuperPolyMonster(second) &&
                 first.Race == second.Race && first.Attribute == second.Attribute &&
-                first.Id != second.Id;
+                first.CurrentCode != second.CurrentCode;
         }
 
         private bool CanUseMudragonMaterials(ClientCard first, ClientCard second)
