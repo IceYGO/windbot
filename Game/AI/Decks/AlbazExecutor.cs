@@ -534,14 +534,6 @@ namespace WindBot.Game.AI.Decks
             return base.OnBattle(attackers, defenders);
         }
 
-        /// <summary>
-        /// go first
-        /// </summary>
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override IList<ClientCard> OnSelectCard(IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
         {
             ChainInfo currentSolvingChain = Duel.GetCurrentSolvingChainInfo();

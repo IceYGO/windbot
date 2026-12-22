@@ -25,6 +25,11 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpellSet);
         }
 
+        public override bool OnSelectHand()
+        {
+            return Program.Rand.Next(2) > 0;
+        }
+
         public override int OnRockPaperScissors()
         {
             RockCount++;

@@ -162,12 +162,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Repos, DefaultMonsterRepos);
         }
 
-        public override bool OnSelectHand()
-        {
-            // go first
-            return true;
-        }
-
         public override void OnNewTurn()
         {
             CardOfDemiseUsed = false;

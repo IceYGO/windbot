@@ -175,11 +175,6 @@ namespace WindBot.Game.AI.Decks
         // 回合控制
         // ============================================================
 
-        public override bool OnSelectHand()
-        {
-            return true; // 始终先手
-        }
-
         public override void OnNewTurn()
         {
             _aleisterSearchedInvocation = false;

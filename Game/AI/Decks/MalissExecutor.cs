@@ -296,8 +296,6 @@ namespace WindBot.Game.AI.Decks
         List<ClientCard> summonThisTurn = new List<ClientCard>();
 
 
-        public override bool OnSelectHand() { return true; }
-
         public bool MonsterRepos()
         {
             int selfAttack = Card.Attack + 1;

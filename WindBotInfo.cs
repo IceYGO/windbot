@@ -12,6 +12,8 @@
         public string HostInfo { get; set; } = Config.HostInfo;
         public int Version { get; set; } = Config.Version;
         public int Hand { get; set; } = Config.Hand;
+        public int Seed { get; set; } = Config.Seed;
+        public bool GoFirst { get; set; } = Config.GoFirst;
         public bool Debug { get; set; } = Config.Debug;
         public bool Chat { get; set; } = Config.Chat;
     }

@@ -211,10 +211,6 @@ namespace WindBot.Game.AI.Decks
             to_deck = false;
             base.OnNewTurn();
         }
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
         private bool MonsterRepos()
         {
             if (Card.IsFacedown())

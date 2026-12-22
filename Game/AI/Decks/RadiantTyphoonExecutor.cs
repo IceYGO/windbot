@@ -213,11 +213,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpellSet, RadiantSpellSet);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override bool OnPreActivate(ClientCard card)
         {
             if (card != null && Duel.Player == 0 &&

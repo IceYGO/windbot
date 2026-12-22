@@ -2618,12 +2618,6 @@ namespace WindBot.Game.AI.Decks
             return null;
         }
 
-        public override bool OnSelectHand()
-        {
-            // go first
-            return true;
-        }
-
         public override void OnNewTurn()
         {
             Multifaker_ssfromhand = false;
