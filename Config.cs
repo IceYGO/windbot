@@ -64,6 +64,12 @@ namespace WindBot
         public static bool Debug { get; internal set; }
         public static bool DebugPrintToConsole { get; private set; }
         public static DebugLogSaveMode DebugLogSave { get; private set; }
+        public static bool DebugLogCache { get; private set; }
+        public static int DebugLogCacheMaxMiB { get; private set; }
+        public static int DebugLogCacheMaxCount { get; private set; }
+        public static int DebugLogCacheLifetimeSeconds { get; private set; }
+        public static int DebugLogCacheCleanupIntervalSeconds { get; private set; }
+        public static int DebugLogSpillThresholdMiB { get; private set; }
         public static string DebugLogDirectory { get; private set; }
         public static bool Chat { get; internal set; }
 
@@ -130,6 +136,12 @@ namespace WindBot
             if (mode == null)
                 throw new FormatException("Invalid DebugLogSave '" + save + "'. Expected All, Error, Warning or None.");
             DebugLogSave = (DebugLogSaveMode)Enum.Parse(typeof(DebugLogSaveMode), mode);
+            DebugLogCache = fields.GetBool(nameof(DebugLogCache), false);
+            DebugLogCacheMaxMiB = fields.GetPositiveInt(nameof(DebugLogCacheMaxMiB), 128);
+            DebugLogCacheMaxCount = fields.GetPositiveInt(nameof(DebugLogCacheMaxCount), 2000);
+            DebugLogCacheLifetimeSeconds = fields.GetPositiveInt(nameof(DebugLogCacheLifetimeSeconds), 600);
+            DebugLogCacheCleanupIntervalSeconds = fields.GetPositiveInt(nameof(DebugLogCacheCleanupIntervalSeconds), 30, int.MaxValue / 1000);
+            DebugLogSpillThresholdMiB = fields.GetPositiveInt(nameof(DebugLogSpillThresholdMiB), 2, 1024);
             DebugLogDirectory = fields.GetString(nameof(DebugLogDirectory), "Logs");
             Chat = fields.GetBool(nameof(Chat), Defaults.Chat);
         }
@@ -200,6 +212,14 @@ namespace WindBot
             if (value == null)
                 return defaultValue;
             return value.StartsWith("0x") ? Convert.ToInt32(value, 16) : Convert.ToInt32(value);
+        }
+
+        private static int GetPositiveInt(this Dictionary<string, string> fields, string key, int defaultValue, int maximum = int.MaxValue)
+        {
+            int value = fields.GetInt(key, defaultValue);
+            if (value < 1 || value > maximum)
+                throw new FormatException("Invalid " + key + " '" + value + "'. Expected an integer between 1 and " + maximum + ".");
+            return value;
         }
 
         private static bool GetBool(this Dictionary<string, string> fields, string key, bool defaultValue)

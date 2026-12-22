@@ -26,13 +26,13 @@ namespace WindBot.Game
         private readonly byte[] lineBytes = new byte[Encoding.UTF8.GetMaxByteCount(ChunkSize + 2)];
         private readonly Encoder encoder = Encoding.UTF8.GetEncoder();
         private readonly Dictionary<CardExecutor, int> rules = new Dictionary<CardExecutor, int>();
-        private readonly string id = Guid.NewGuid().ToString("N");
+        private readonly string id;
+        private readonly DuelLogCache.Entry entry;
         private readonly DateTime start = DateTime.UtcNow;
-        private readonly MemoryStream compressed = new MemoryStream();
-        private readonly Stream output;
+        private DuelLogData recording;
+        private Stream output;
         private readonly DebugLogSaveMode saveMode = Config.DebugLogSave;
-        private FileStream tempFile;
-        private string path, previous;
+        private string previous;
         private int seq, nextCard, snapshot, lastResponse, lastRequest, errors;
         private bool closed;
         private bool hasWarning;
@@ -62,12 +62,15 @@ namespace WindBot.Game
             internal object Raw;
         }
 
-        internal DuelLogger(Duel duel)
+        internal DuelLogger(Duel duel, DuelLogCache.Entry entry)
         {
             this.duel = duel;
+            this.entry = entry;
+            id = entry?.Id ?? Guid.NewGuid().ToString("N");
+            recording = new DuelLogData(start, id);
             state = new DuelLogWriter(json, CardRef);
             json.RegisterConverters(new[] { this });
-            output = saveMode == DebugLogSaveMode.None ? Stream.Null : new GZipStream(compressed, CompressionLevel.Fastest, true);
+            output = saveMode == DebugLogSaveMode.None && entry == null ? Stream.Null : new GZipStream(recording.Buffer, CompressionLevel.Fastest, true);
         }
 
         private int Remember(int cardId)
@@ -430,8 +433,8 @@ namespace WindBot.Game
                 // A UTF-16 surrogate pair can straddle chunks, so flush only at the end of the line.
                 int bytes = encoder.GetBytes(lineChars, 0, count, lineBytes, 0, last);
                 output.Write(lineBytes, 0, bytes);
-                if (compressed.Length >= 2 * 1024 * 1024)
-                    WriteCompressedBuffer();
+                if (recording.Buffer.Length >= DuelLogData.SpillThreshold)
+                    recording.Drain();
             } while (!last);
             state.Clear();
             if (Config.DebugPrintToConsole && summary != null)
@@ -445,20 +448,6 @@ namespace WindBot.Game
                     });
                 Logger.WriteLine("[" + id.Substring(0, 8) + " #" + seq + "] " + summary.Replace('\n', ' ').Replace('\r', ' '));
             }
-        }
-
-        private void WriteCompressedBuffer()
-        {
-            if (tempFile == null)
-            {
-                string dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Config.DebugLogDirectory, start.ToString("yyyyMMdd"));
-                Directory.CreateDirectory(dir);
-                path = Path.Combine(dir, start.ToString("yyyyMMddTHHmmssZ") + "-" + id + ".jsonl.gz");
-                tempFile = new FileStream(path + ".tmp", FileMode.CreateNew, FileAccess.Write);
-            }
-            // Drain only the bytes already emitted, keeping one gzip stream across all chunks.
-            compressed.WriteTo(tempFile);
-            compressed.SetLength(0);
         }
 
         internal void Finish(string reason)
@@ -476,34 +465,33 @@ namespace WindBot.Game
             closed = true;
             try
             {
-                output.Dispose();
-                bool save = saveMode == DebugLogSaveMode.All
-                    || (saveMode == DebugLogSaveMode.Error && !complete)
-                    || (saveMode == DebugLogSaveMode.Warning && (!complete || hasWarning));
-                if (!save)
-                {
-                    if (tempFile != null)
-                    {
-                        tempFile.Dispose();
-                        File.Delete(path + ".tmp");
-                    }
-                    return;
-                }
-                WriteCompressedBuffer();
-                tempFile.Dispose();
-                File.Move(path + ".tmp", path);
-                if (Config.DebugPrintToConsole) Logger.WriteLine("Log saved: " + path);
+                Stream stream = output;
+                output = null;
+                stream.Dispose();
+                recording.Seal();
             }
-            catch (Exception ex) { Fail(ex); }
+            catch (Exception ex)
+            {
+                Fail(ex);
+                return;
+            }
+
+            bool save = saveMode == DebugLogSaveMode.All
+                || (saveMode == DebugLogSaveMode.Error && !complete)
+                || (saveMode == DebugLogSaveMode.Warning && (!complete || hasWarning));
+            bool saved = save && recording.Save();
+            if (saved || entry == null) recording.Dispose();
+            entry?.Complete(saved ? null : recording, saved);
+            recording = null;
         }
 
         private void Fail(Exception ex)
         {
             closed = true;
-            try { output.Dispose(); }
+            try { output?.Dispose(); }
             catch (Exception) { }
-            try { tempFile?.Dispose(); }
-            catch (Exception) { }
+            recording.Dispose();
+            entry?.FailIfPending();
             Logger.WriteErrorLine("LOG_WRITE_FAILED " + id, ex);
         }
     }

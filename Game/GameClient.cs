@@ -15,6 +15,7 @@ namespace WindBot.Game
 
         public YGOClient Connection { get; private set; }
         internal DuelLogger Log;
+        internal DuelLogCache.Entry LogEntry;
         public long InstanceId { get; private set; }
         public string ExecutorName { get; private set; }
         public string CurrentSTOCMessage { get; private set; }
@@ -37,6 +38,7 @@ namespace WindBot.Game
         public GameClient(WindBotInfo Info)
         {
             InstanceId = Interlocked.Increment(ref _nextInstanceId);
+            LogEntry = Info.LogEntry;
             Username = Info.Name;
             Deck = Info.Deck;
             DeckFile = Info.DeckFile;

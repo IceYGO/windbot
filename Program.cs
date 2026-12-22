@@ -29,6 +29,9 @@ namespace WindBot
             }
             Config.Init(args, ConfigurationManager.AppSettings);
 
+            if (Config.Debug && !Config.DebugPrintToConsole && Config.DebugLogSave == DebugLogSaveMode.None && !(Config.ServerMode && Config.DebugLogCache))
+                Logger.WriteLine("Warning: Debug is enabled, but console output, log saving and log caching are all disabled. Debug logging will add overhead without producing any output.");
+
             bool initDataSuccess = InitDatas(Config.DbPath);
             if (!initDataSuccess)
             {
@@ -57,6 +60,8 @@ namespace WindBot
 
             if (Config.ServerMode)
             {
+                if (Config.Debug && Config.DebugLogCache)
+                    DuelLogCache.Start();
                 Server.Run();
             }
             else
@@ -129,8 +134,15 @@ namespace WindBot
             }
             finally
             {
-                client?.Behavior?.FinishDuel("disconnect");
-                Logger.ClearContext();
+                try
+                {
+                    client?.Behavior?.FinishDuel("disconnect");
+                }
+                finally
+                {
+                    (o as WindBotInfo)?.LogEntry?.FailIfPending();
+                    Logger.ClearContext();
+                }
             }
         }
 

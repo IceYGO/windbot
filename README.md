@@ -33,7 +33,8 @@ Contributor guidance for creating and modifying deck AIs is available in `AGENTS
 - `Chat`: Set to `False` to disable bot chat.
 - `Debug`: Set to `True` to record detailed duel logs and print summaries. Defaults to `False`.
 - `DebugPrintToConsole`: Print live duel summaries when debugging. Defaults to `True`.
-- `DebugLogSave`: With `Debug=True`, keep every duel (`All`, default), duels with errors or unknown results (`Error`), those plus duels with warnings (`Warning`), or no files (`None`).
+- `DebugLogSave`: With `Debug=True`, choose which logs to save automatically at duel end. `All` (default) saves every duel. `Error` saves duels with errors or unknown results. `Warning` also saves duels with warnings. `None` disables automatic saving. Cached logs can still be saved on request.
+- `DebugLogCache`: Allow server requests to cache individual recordings for later saving. Requires `Debug=True` and defaults to `False`. Automatic saving still follows `DebugLogSave`.
 - `DebugLogDirectory`: Set the recording directory. Relative paths start at the executable directory. Defaults to `Logs`.
 - `UsePreErrataEffects`: Set to `True` if the server uses pre-errata card effects.
 - `Config`: Selects the user configuration file. This option is only read from the command line.
@@ -121,7 +122,7 @@ http://127.0.0.1:2399/runbot?name=%E2%91%A8&deck=Blue-Eyes&host=127.0.0.1&port=7
 
 Query parameter names are lowercase. Each request must supply `name`, `deck`, `host`, `port`, and `password`.
 
-Optional parameters include `deckcode`, `dialog`, `version`, `hand`, `seed`, `gofirst`, and `chat`. The legacy `debug` query parameter is ignored. `deckfile` is not supported.
+Optional parameters include `deckcode`, `dialog`, `version`, `hand`, `seed`, `gofirst`, `chat`, and `logid`. The legacy `debug` query parameter is ignored. `deckfile` is not supported.
 
 To override the selected AI's default deck, URL-encode the [DeckCode](#deckcode) value (especially `+` as `%2B`) and pass it as `deckcode`. The worker checks the code when loading the deck, so HTTP 200 does not guarantee a valid code.
 
@@ -145,6 +146,27 @@ A missing name returns HTTP 400 with this body:
 {"success":false,"message":"`name` parameter is missing."}
 ```
 
+**Save selected duel logs on demand.** For regression runs, start the server with `Debug=True DebugPrintToConsole=False DebugLogSave=Warning DebugLogCache=True`. This automatically saves warnings, errors and unknown results. Use `DebugLogSave=None` to save only on request. HTTP clients cannot change these process settings.
+
+Append `&logid=550e8400e29b41d4a716446655440000` to `GET /runbot` to request caching for the first duel. Generate a fresh GUID per bot using 32 hexadecimal digits without hyphens. WindBot lowercases the ID and uses it in both the recording and the filename. Omit `logid` to skip caching. An occupied ID returns 409. All three endpoints return 400 for malformed IDs and 409 for cache requests when debugging or caching is disabled.
+
+| Request | Response |
+| --- | --- |
+| `POST /logs/{logid}/save` | 200 if saved now or previously, 202 with `success: false` while recording or saving (retry later), 404 if unavailable, 500 if recording or saving failed. A failed write can be retried while the data remains cached. |
+| `DELETE /logs/{logid}` | 200 even if already released or missing, 409 while saving. An early release cancels caching. Automatic saving still applies and existing files are never deleted. |
+
+Send requests to the same server process. Recordings stay on the WindBot host. The following process settings accept positive integers.
+
+| Setting | Default | Description |
+| --- | ---: | --- |
+| `DebugLogCacheMaxMiB` | 128 | Maximum total compressed size of completed cache entries, including temporary files. |
+| `DebugLogCacheMaxCount` | 2000 | Maximum number of completed cache entries, including status-only entries. |
+| `DebugLogCacheLifetimeSeconds` | 600 | Time a completed entry remains available, in seconds. |
+| `DebugLogCacheCleanupIntervalSeconds` | 30 | Interval between background sweeps for expired entries, in seconds. |
+| `DebugLogSpillThresholdMiB` | 2 | Compressed size at which a recording starts spilling to a temporary file. Applies even when caching is disabled. Maximum 1,024 MiB. |
+
+The cache evicts the oldest completed entries first when either limit is exceeded. In-progress recordings are excluded from both limits. A recording larger than the size limit cannot be cached. Expired entries are unavailable immediately, even before the next sweep. Automatically saved logs retain only their status. Repeated saves are idempotent while that status is available.
+
 **Use `GET /bots.json` to list available bots.** If `bots.json` exists next to `WindBot.exe`, the server returns its contents unchanged. Otherwise, it lists registered decks with level `Normal`, using the default nickname and dialog. A response with one deck looks like this:
 
 ```json
@@ -159,7 +181,7 @@ netsh http add urlacl url=http://127.0.0.1:2399/ user=Everyone
 
 In order to maintain compatibility, the original `GET /` endpoint remains available, equivalent to `GET /runbot`. Set `ServerAddress` to `+` to listen on all network interfaces, which is the previous behavior.
 
-**Disk usage in server mode.** Use `DebugLogSave=Error` to keep only recordings with errors or unknown results. Each bot applies the policy independently. WindBot does not rotate saved files, so monitor free space and arrange regular cleanup. Use `Debug=False` to disable recording entirely.
+**Disk usage in server mode.** Use `DebugLogSave=Error` to limit automatic saving to duels with errors or unknown results. Each bot applies the policy independently. WindBot does not rotate saved files, so monitor free space and arrange regular cleanup. Use `Debug=False` to disable recording entirely.
 
 ## Known issues
 

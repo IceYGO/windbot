@@ -541,7 +541,8 @@ namespace WindBot.Game
             if (Config.Debug)
             {
                 _chainNumber = 0;
-                Game.Log = new DuelLogger(_duel);
+                Game.Log = new DuelLogger(_duel, Game.LogEntry);
+                Game.LogEntry = null;
                 foreach (var field in _duel.Fields)
                     field.Log = Log;
                 Log.Start(Game, Deck, _room, duel_rule, _ai.Executor);

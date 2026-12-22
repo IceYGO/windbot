@@ -99,6 +99,7 @@
     <Compile Include="Game\Deck.cs" />
     <Compile Include="Game\Duel.cs" />
     <Compile Include="Game\DuelLogger.cs" />
+    <Compile Include="Game\DuelLogCache.cs" />
     <Compile Include="Game\DuelLogWriter.cs" />
     <Compile Include="Game\GameAI.cs" />
     <Compile Include="Game\GameBehavior.cs" />

@@ -19,10 +19,12 @@ DebugLogDirectory=Logs
 |---|---|---|
 | `Debug` | `False` | Record every duel in this process. HTTP requests cannot override this setting with `debug`. |
 | `DebugPrintToConsole` | `True` | Print live duel summaries independently of the file policy. |
-| `DebugLogSave` | `All` | `All` saves every duel. `Error` keeps duels with errors or unknown results. `Warning` also keeps duels with warnings. `None` writes no files. |
+| `DebugLogSave` | `All` | Controls automatic saving at duel end. `All` saves every duel. `Error` saves duels with errors or unknown results. `Warning` also saves duels with warnings. `None` disables automatic saving. |
 | `DebugLogDirectory` | `Logs` | Accept an absolute path or resolve a relative path from the directory containing the executable. |
 
-On a busy server, use `DebugLogSave=Error` to keep only duels with `complete=false`. A normal loss alone does not trigger saving. WindBot does not delete saved recordings automatically.
+On a busy server, use `DebugLogSave=Error` to limit automatic saving to duels with `complete=false`. A normal loss alone does not trigger automatic saving. WindBot does not delete saved recordings automatically.
+
+You can save cached logs on demand even with `DebugLogSave=None`. Enable `Debug=True DebugLogCache=True` on the server and pass `logid` to `/runbot` to cache the bot's first duel. See [Server mode](../README.md#server-mode).
 
 A typical path is `Logs/20261217/20261217T042329Z-36f2506b2b054184adab5554d81baa50.jsonl.gz`. Both the date and time use UTC. If both bots record the duel, each file has its own duel ID, event numbers and perspective.
 
@@ -260,7 +262,7 @@ Common `source` values include `executor`, `callback`, `preselected`, `default`,
 
 ## Integrity and sharing
 
-Unless `DebugLogSave=None`, the recorder compresses events as they arrive and writes each 2 MiB of buffered data to a temporary file. At duel end it either writes the remaining bytes and publishes the file or discards the recording and deletes its temporary file. Killing the process can lose buffered events or leave a partial `.tmp`. LogViewer loads one whole recording and does not follow live writes.
+When automatic saving is enabled or caching is requested for a duel, the recorder compresses events as they arrive. It writes buffered data to a temporary file whenever the compressed buffer reaches `DebugLogSpillThresholdMiB` (default 2 MiB). At duel end, the recorder publishes logs that match the automatic save policy. It keeps other logs in memory or temporary files if cached and discards the rest. Killing the process can lose buffered events or leave a `.tmp` file. LogViewer loads one whole recording and does not follow live writes.
 
 Most duels finish before the recorder writes anything to disk. In a benchmark of 1,000 duels between randomly selected LV4 and LV5 decks, the two bots produced 2,000 recordings. The median compressed size per bot was about 92 KiB and the largest was about 565 KiB, both well below 2 MiB. Particularly long duels can trigger multiple writes and produce files larger than 2 MiB.
 
