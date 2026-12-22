@@ -150,6 +150,7 @@ namespace WindBot.Game.AI.Decks
         // Innocent Art search is once per copy. Track it for cost / Gate wait only; OnMove
         // resets when our copy relocates. InnocentArtActivate must not gate on this flag.
         bool artSearched = false;
+        bool white7ActivatedAtMainEnd = false;
         bool white10GyWhite7LineThisChain = false;
         bool white10TwoZoneWhite7ChickenThisChain = false;
         bool white10PickedGyChickenThisChain = false;
@@ -1214,13 +1215,14 @@ namespace WindBot.Game.AI.Decks
             return hadTuner && hadNonTuner && !(tunerLeft && nonTunerLeft);
         }
 
-        public bool ShouldActivateRedSwap()
+        public bool ShouldActivateRedSwap(ClientCard red)
         {
             List<ClientCard> bounceable = GetRedBounceableMonsters();
             if (bounceable.Count == 0) return false;
+            bool targeted = red != null && red.Location == CardLocation.MonsterZone && DefaultOnBecomeTarget(red);
             if ((Duel.Phase == DuelPhase.Draw || Duel.Phase == DuelPhase.Standby)
                 && GetProblematicEnemyMonster() == null
-                && !DefaultOnBecomeTarget())
+                && !targeted)
                 return false;
 
             List<ClientCard> problems = GetProblematicEnemyCardList(false, false, CardType.Monster);
@@ -1249,9 +1251,7 @@ namespace WindBot.Game.AI.Decks
             if (hasLink)
                 return true;
 
-            if (DefaultOnBecomeTarget())
-                return true;
-            return false;
+            return targeted;
         }
 
         public IList<ClientCard> SelectRedBounceTarget(IList<ClientCard> cards, int min, int max)
@@ -2000,14 +2000,14 @@ namespace WindBot.Game.AI.Decks
         /// assumeCenterFilled: White 10 SS of multiple bodies will fill center this batch,
         /// so do not judge from the field at the call site alone.
         /// </summary>
-        public bool CanRbySwapNow(int cardId, bool assumeCenterFilled)
+        public bool CanRbySwapNow(int cardId, bool assumeCenterFilled, ClientCard monster = null)
         {
             if (Duel.Player != 1) return false;
             if (!assumeCenterFilled && GetCenterMonster() == null) return false;
             if (cardId == CardId.ElvenotesRed)
             {
                 if (activatedCardIdList.Contains(CardId.ElvenotesRed + 3)) return false;
-                return ShouldActivateRedSwap();
+                return ShouldActivateRedSwap(monster);
             }
             if (cardId == CardId.ElvenotesBlue)
             {
@@ -2026,7 +2026,7 @@ namespace WindBot.Game.AI.Decks
         public bool CanRbySwapNow(ClientCard card, bool assumeCenterFilled)
         {
             if (card == null) return false;
-            return CanRbySwapNow(card.Id, assumeCenterFilled);
+            return CanRbySwapNow(card.Id, assumeCenterFilled, card);
         }
 
         /// <summary>
@@ -3769,7 +3769,7 @@ namespace WindBot.Game.AI.Decks
                     }
                 }
                 // 5. MainEnd fallback: chicken if safe for next 7+1, else highest ATK GY
-                if (ranked.Count == 0 && (CurrentTiming & HintTimingMainEnd) != 0)
+                if (ranked.Count == 0 && white7ActivatedAtMainEnd)
                 {
                     bool main2End = Duel.Phase == DuelPhase.Main2;
                     bool pullChicken = canEight && (main2End || !EnemyHasMonsterThatBeatsChicken());
@@ -4907,6 +4907,7 @@ namespace WindBot.Game.AI.Decks
             enemyPlaceThisTurn.Clear();
             currentNegateCardList.Clear();
             currentDestroyCardList.Clear();
+            white7ActivatedAtMainEnd = false;
             white10GyWhite7LineThisChain = false;
             white10TwoZoneWhite7ChickenThisChain = false;
             white10PickedGyChickenThisChain = false;
@@ -4941,6 +4942,7 @@ namespace WindBot.Game.AI.Decks
         {
             currentNegateCardList.Clear();
             currentDestroyCardList.Clear();
+            white7ActivatedAtMainEnd = false;
             white10GyWhite7LineThisChain = false;
             white10TwoZoneWhite7ChickenThisChain = false;
             white10PickedGyChickenThisChain = false;
@@ -7051,7 +7053,7 @@ namespace WindBot.Game.AI.Decks
                         }
                     }
                 }
-                if (!ShouldActivateRedSwap())
+                if (!ShouldActivateRedSwap(Card))
                     return false;
                 activatedCardIdList.Add(CardId.ElvenotesRed + 3);
                 return true;
@@ -7953,7 +7955,8 @@ namespace WindBot.Game.AI.Decks
                     && !HasFaceupRbyReadyToSwap(CardId.ElvenotesBlue))
                 || (Bot.HasInHand(CardId.ElvenotesYellow) && CanRbySwapNow(CardId.ElvenotesYellow, true)
                     && !HasFaceupRbyReadyToSwap(CardId.ElvenotesYellow)));
-            bool mainEndBody = (CurrentTiming & HintTimingMainEnd) != 0
+            bool atMainEnd = CurrentTiming != -1 && (CurrentTiming & HintTimingMainEnd) != 0;
+            bool mainEndBody = atMainEnd
                 && Bot.Graveyard.Any(c => c != null && c.HasSetcode(SetcodeElvenotes) && c.Level <= 6
                     && !CheckShouldNoMoreSpSummon(CardLocation.Grave));
             if (!gyWind && !gyRby && !gyChicken && !handRby && !mainEndBody)
@@ -7963,6 +7966,7 @@ namespace WindBot.Game.AI.Decks
             }
             ElfnoteLog("White7 activate enemyTurn gyWind=" + gyWind + " gyRby=" + gyRby
                 + " gyChicken=" + gyChicken + " handRby=" + handRby + " mainEnd=" + mainEndBody);
+            white7ActivatedAtMainEnd = atMainEnd;
             activatedCardIdList.Add(CardId.White7);
             return true;
         }

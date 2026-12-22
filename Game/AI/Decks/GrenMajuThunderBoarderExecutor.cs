@@ -118,7 +118,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.MetalSnake, MetalSnakesp);
             AddExecutor(ExecutorType.Activate, CardId.MetalSnake, MetalSnakeeff);
             //spell
-            AddExecutor(ExecutorType.Activate, CardId.Crackdown, Crackdowneff);
+            AddExecutor(ExecutorType.Activate, CardId.Crackdown, () => DefaultCrackdown(onlyWhenAttacked: true));
             AddExecutor(ExecutorType.Activate, CardId.MoonMirrorShield, MoonMirrorShieldeff);
             AddExecutor(ExecutorType.Activate, CardId.Scapegoat, DefaultScapegoat);
             AddExecutor(ExecutorType.Activate, CardId.PhatomKnightsSword, PhatomKnightsSwordeff);
@@ -376,13 +376,6 @@ namespace WindBot.Game.AI.Decks
                 return true;
             }
             return false;
-        }
-
-        private bool Crackdowneff()
-        {
-            if (Util.GetOneEnemyBetterThanMyBest(true, true) != null && Bot.UnderAttack)
-                AI.SelectCard(Util.GetOneEnemyBetterThanMyBest(true, true));
-            return Util.GetOneEnemyBetterThanMyBest(true, true) != null && Bot.UnderAttack;
         }
 
         private bool MoonMirrorShieldeff()

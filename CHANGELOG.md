@@ -2,6 +2,23 @@
 
 ## Current (latest)
 
+ - Support Base64-encoded custom deck lists via `DeckCode` or the `/runbot` parameter `deckcode`. `DeckCode` takes precedence over `DeckFile`
+ - Add `Seed` for repeatable bot decisions
+ - Go first by default unless the deck AI chooses otherwise.
+ - Add `GoFirst=True` or `/runbot` parameter `gofirst=true` to override the choice of the deck AI
+ - Prioritize fallback card selections by selection hint, controller, and card location
+ - Add the Bitron character and update BotWrapper's bot list and Master Rule compatibility flags
+ - New decks: Agents1103, ChaosAgents, DebrisPlant, RabbitBeat, SixSamurai506, TGGadget, TourGuideRabbit
+ - Rewrite the Blackwing, CyberDragon, Evilswarm, Gravekeeper, Graydle, MathMech, Nekroz, ST1732, and Voiceless AIs and update their deck lists
+ - Update the DarkMagician and OldSchool deck lists
+ - Fix available zone checks for summons from the Extra Deck
+ - Add `ClientCard.CurrentCode` and fix card name comparisons when selecting materials
+ - Add shared summon and effect logic for Knightmare monsters and Borreload Dragon
+ - Account for targeting protection granted by other cards when selecting effect targets
+ - Improve attack target selection and decisions about whether to continue attacking during a replay
+ - Improve Level 2 deck AIs and shared decisions for Book of Moon, Torrential Tribute, Dark Hole, Forbidden Lance, and Monster Reborn
+ - Preserve the server's activation indexes when selecting effects in the Main Phase and Battle Phase
+ - Exit after at most 15 seconds when the card database is missing instead of waiting indefinitely for a keypress
  - Breaking: WindBot now loads `WindBot.user.conf` automatically at startup
  - Breaking: Database lookup now follows `DbPath` only. The shipped configuration includes `../cards.cdb`. YGOPro2 users should add `../cdb/cards.cdb`
  - Breaking: ServerMode now requires both `deck` and a nonblank `password` on every `/runbot` request

@@ -471,7 +471,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Duel.LastChainPlayer == 0)
                 return false;
-            ClientCard target = Util.GetBestEnemyCard(true);
+            ClientCard target = Util.GetBestEnemyCard(true, true);
             if (target == null)
                 return false;
             AI.SelectCard(

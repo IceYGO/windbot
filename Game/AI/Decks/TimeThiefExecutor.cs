@@ -117,7 +117,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, Traps.SolemnWarning, DefaultSolemnWarning);
             AddExecutor(ExecutorType.Activate, Traps.SolemStrike, DefaultSolemnStrike);
             AddExecutor(ExecutorType.Activate, Traps.SolemnJudgment, DefaultSolemnJudgment);
-            AddExecutor(ExecutorType.Activate, Traps.Crackdown, Crackdowneff);
+            AddExecutor(ExecutorType.Activate, Traps.Crackdown, () => DefaultCrackdown(onlyWhenAttacked: false));
             //xyz effects
             AddExecutor(ExecutorType.Activate, XYZs.TimeThiefRedoer, RedoerEffect);
             AddExecutor(ExecutorType.Activate, XYZs.TimeThiefPerpetua, PerpetuaEffect);
@@ -320,7 +320,8 @@ namespace WindBot.Game.AI.Decks
                         ClientCard spell = cards.FirstOrDefault(card => card.Data?.HasType(CardType.Spell) == true);
                         ClientCard monster = cards.FirstOrDefault(card => card.Data?.HasType(CardType.Monster) == true);
                         bool needsProtection = ShouldUseRedoerMonsterMaterial(solvingChain.RelatedCard);
-                        if (trap != null)
+                        if (trap != null && (Duel.Player != 0 || Duel.Phase != DuelPhase.Main2 ||
+                            needsProtection || Util.GetProblematicEnemyCard() != null))
                             selected.Add(trap);
                         if (spell != null)
                             selected.Add(spell);
@@ -520,6 +521,8 @@ namespace WindBot.Game.AI.Decks
 
             if (Card.Location == CardLocation.Grave)
             {
+                if (Duel.Player == 1)
+                    AI.SelectPosition(CardPosition.FaceUpDefence);
                 return true;
             }
 
@@ -541,11 +544,13 @@ namespace WindBot.Game.AI.Decks
             if (redoer == null)
                 return false;
 
-            if (DefaultOnBecomeTarget(redoer) ||
-                Duel.Player == 0 && Duel.Phase == DuelPhase.Main2)
-            {
+            if (DefaultOnBecomeTarget(redoer))
                 return true;
-            }
+
+            // 暂时除外也会失去剩余素材，保留陷阱素材供对方回合干扰。
+            if (Duel.Player == 0 && Duel.Phase == DuelPhase.Main2)
+                return !Util.IsChainTarget(redoer) &&
+                    !redoer.Overlays.Any(id => NamedCard.Get(id)?.HasType(CardType.Trap) == true);
 
             ClientCard opponent = Enemy.BattlingMonster;
             if (Bot.BattlingMonster != redoer || opponent == null)
@@ -777,18 +782,6 @@ namespace WindBot.Game.AI.Decks
                 (summonedCard.IsExtraCard() ||
                     summonedCard.IsMonsterDangerous() ||
                     summonedCard.Attack >= Card.Attack);
-        }
-        private bool Crackdowneff()
-        {
-            ClientCard target = Enemy.MonsterZone.GetFloodgate(true) ??
-                Enemy.MonsterZone.GetDangerousMonster(true);
-            if (target == null && (Bot.UnderAttack || DefaultOnBecomeTarget()))
-                target = Util.GetOneEnemyBetterThanMyBest(true, true);
-            if (target == null)
-                return false;
-
-            AI.SelectCard(target);
-            return true;
         }
         private bool PotOfDesireseff()
         {

@@ -56,7 +56,6 @@ namespace WindBot.Game.AI.Decks
         private enum Select
         {
             NormalThunderDragon,
-            TheChaosCreator,
             ChaosSpace_1,
             ChaosSpace_2,
             ThunderDragonColossus,
@@ -66,7 +65,7 @@ namespace WindBot.Game.AI.Decks
         private const int THUNDER_COUNTD = 18;
         List<bool> selectFlag = new List<bool>()
         {
-            false,false,false,false,false,false,false
+            false,false,false,false,false,false
         };
         List<bool> selectAtt = new List<bool>()
         {
@@ -159,12 +158,13 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpSummon, CardId.TheChaosCreator, TheChaosCreatorSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.UnderworldGoddessoftheClosedWorld, UnderworldGoddessoftheClosedWorldSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.BowoftheGoddess, BowoftheGoddessSummon);
-            AddExecutor(ExecutorType.SpSummon, CardId.UnionCarrier, UnionCarrierSummon_2);
+            AddExecutor(ExecutorType.SpSummon, CardId.UnionCarrier, () => !PreferLinkRemoval && UnionCarrierSummon_2());
             AddExecutor(ExecutorType.Activate, CardId.IP, IPEffect);
             AddExecutor(ExecutorType.SpSummon, CardId.IP,IPSummon);
             AddExecutor(ExecutorType.Activate, CardId.KnightmareUnicorn, KnightmareUnicornEffect);
             AddExecutor(ExecutorType.SpSummon, CardId.KnightmareUnicorn, KnightmareUnicornSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.AccesscodeTalker, BowoftheGoddessSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.UnionCarrier, () => PreferLinkRemoval && UnionCarrierSummon_2());
             AddExecutor(ExecutorType.Activate, CardId.MekkKnightCrusadiaAvramax, MekkKnightCrusadiaAvramaxEffect);
             AddExecutor(ExecutorType.SpSummon, CardId.MekkKnightCrusadiaAvramax, MekkKnightCrusadiaAvramaxSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.PredaplantVerteAnaconda, PredaplantVerteAnacondaSummon);
@@ -276,11 +276,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (selectFlag.Count(flag => flag) > 1)
             {
-                if (selectFlag.Count(flag => flag) == 2 && selectFlag[(int)Select.TheChaosCreator] && !selectFlag[(int)Select.DestroyReplace])
-                {
-                    selectFlag[(int)Select.TheChaosCreator] = false;
-                }
-                else if (selectFlag.Count(flag => flag) == 2 && selectFlag[(int)Select.DestroyReplace])
+                if (selectFlag.Count(flag => flag) == 2 && selectFlag[(int)Select.DestroyReplace])
                 {
                     selectFlag[(int)Select.DestroyReplace] = false;
                 }
@@ -513,31 +509,21 @@ namespace WindBot.Game.AI.Decks
                 if (res.Count > 0) return Util.CheckSelectCount(res, cards, min, max);
                 return null;
             }
-            if (hint == HintMsg.OperateCard)
+            if (hint == HintMsg.OperateCard && cards.All(card => card.Location == CardLocation.Removed))
             {
-                if (cards.Any(card => card != null && card.Location == CardLocation.Removed))
+                ClientCard source = Duel.GetCurrentChainCard();
+                if (source != null && source.Controller == 0 && source.IsOriginalCode(CardId.TheChaosCreator))
                 {
-                    selectFlag[(int)Select.TheChaosCreator] = true;
-                    List<ClientCard> res = new List<ClientCard>();
-                    List<ClientCard> cards_1 = cards.Where(card => card != null && card.Controller == 0 && (card.IsCode(CardId.ThunderDragonColossus) || card.IsCode(CardId.ThunderDragonTitan))).ToList();
-                    if (cards_1.Count > 0) res.AddRange(cards_1);
-                    List<ClientCard> cards_2 = cards.Where(card => card != null && card.Controller == 0 && !card.IsCode(CardId.ThunderDragonColossus) && !card.IsCode(CardId.ThunderDragonTitan)).ToList();
-                    if (cards_2.Count > 0) res.AddRange(cards_2);
-                    List<ClientCard> cards_3 = cards.Where(card => card != null && card.Controller == 1).ToList();
-                    if (cards_3.Count > 0) res.AddRange(cards_3);
-                    if (res.Count > 0) return Util.CheckSelectCount(res, cards, min, max);
-                    return null;
+                    var targets = cards.OrderBy(card => card.Controller)
+                        .ThenByDescending(card => card.Controller == 0 && card.IsCode(CardId.ThunderDragonColossus, CardId.ThunderDragonTitan)).ToList();
+                    return Util.CheckSelectCount(targets, cards, min, max);
                 }
-                return null;
             }
-            if (selectFlag[(int)Select.TheChaosCreator])
+            if (hint == HintMsg.SpSummon && cards.All(card => card.Location == CardLocation.Removed))
             {
-                selectFlag[(int)Select.TheChaosCreator] = false;
-                List<ClientCard> res = new List<ClientCard>(cards);
-                res.Sort(CardContainer.CompareCardAttack);
-                if (res.Count <= 0) return null;
-                if(res[0].Attack<res[res.Count-1].Attack) res.Reverse();
-                return Util.CheckSelectCount(res, cards, min, max);
+                var info = Duel.GetCurrentSolvingChainInfo();
+                if (info != null && info.ActivatePlayer == 0 && info.IsActivateCode(CardId.TheChaosCreator))
+                    return Util.CheckSelectCount(cards.OrderByDescending(card => card.Attack).ToList(), cards, min, max);
             }
             return base.OnSelectCard(cards, min, max, hint, cancelable);
         }
@@ -1440,8 +1426,12 @@ namespace WindBot.Game.AI.Decks
             }
             return true;
         }
+        // Preserve materials for Unicorn and Accesscode before battle, then fall back to the lock.
+        private bool PreferLinkRemoval => Duel.MainPhase.CanBattlePhase && (Enemy.GetMonsterCount() > 0 || Enemy.GetSpellCount() > 0);
+
         private bool UnionCarrierSummon()
         {
+            if (PreferLinkRemoval) return false;
             if (!Bot.HasInMonstersZone(CardId.ThunderDragonColossus,false,false,true)) return false;
             return UnionCarrierSummon_2(); 
         }
