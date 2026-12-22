@@ -92,6 +92,8 @@ namespace WindBot
             try
             {
                 WindBotInfo Info = (WindBotInfo)o;
+                if (Info.Seed != 0)
+                    _random.Value = new Random(Info.Seed);
                 client = new GameClient(Info);
                 Logger.SetContext(client.GetLogContext);
                 client.Start();
