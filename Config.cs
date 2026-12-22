@@ -19,6 +19,7 @@ namespace WindBot
             public const string Name = "WindBot";
             public const string Deck = null;
             public const string DeckFile = null;
+            public const string DeckCode = null;
             public const string Dialog = "default";
             public const string Host = "127.0.0.1";
             public const int Port = 7911;
@@ -42,6 +43,7 @@ namespace WindBot
         public static string Name { get; private set; }
         public static string Deck { get; private set; }
         public static string DeckFile { get; private set; }
+        public static string DeckCode { get; private set; }
         public static string Dialog { get; private set; }
         public static string Host { get; private set; }
         public static int Port { get; private set; }
@@ -101,6 +103,7 @@ namespace WindBot
             Name = fields.GetString(nameof(Name), Defaults.Name);
             Deck = fields.GetString(nameof(Deck), Defaults.Deck);
             DeckFile = fields.GetString(nameof(DeckFile), Defaults.DeckFile);
+            DeckCode = fields.GetString(nameof(DeckCode), Defaults.DeckCode);
             Dialog = fields.GetString(nameof(Dialog), Defaults.Dialog);
             Host = fields.GetString(nameof(Host), Defaults.Host);
             Port = fields.GetInt(nameof(Port), Defaults.Port);
