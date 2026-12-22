@@ -108,7 +108,7 @@ namespace WindBot.Game.AI
             return GetOneEnemyBetterThanValue(Enemy.MonsterZone, value, onlyATK, canBeTarget);
         }
 
-        private static ClientCard GetOneEnemyBetterThanValue(IEnumerable<ClientCard> monsters, int value, bool onlyATK, bool canBeTarget)
+        internal ClientCard GetOneEnemyBetterThanValue(IEnumerable<ClientCard> monsters, int value, bool onlyATK, bool canBeTarget)
         {
             return monsters.GetMonsters()
                 .FirstOrDefault(card => card.GetDefensePower() >= value && (!onlyATK || card.IsAttack()) && (!canBeTarget || !card.IsShouldNotBeTarget()));

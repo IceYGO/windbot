@@ -998,6 +998,28 @@ namespace WindBot.Game.AI
             return true;
         }
 
+        protected bool DefaultCrackdown(bool onlyWhenAttacked)
+        {
+            if (onlyWhenAttacked && !Bot.UnderAttack)
+                return false;
+
+            var monsters = Enemy.MonsterZone.GetMonsters()
+                .Where(monster => !monster.IsShouldNotBeSpellTrapTarget())
+                .Where(monster => !Duel.CurrentChainInfo.Any(chain =>
+                    chain.ActivatePlayer == 0 && chain.IsActivateCode(_CardId.Crackdown) && chain.Targets.Contains(monster)))
+                .ToList();
+            ClientCard target = null;
+            if (!onlyWhenAttacked)
+                target = monsters.GetFloodgate(true) ?? monsters.GetDangerousMonster(true);
+            if (target == null && (Bot.UnderAttack || DefaultOnBecomeTarget()))
+                target = Util.GetOneEnemyBetterThanValue(monsters, Util.GetBestAttack(Bot), onlyATK: true, canBeTarget: true);
+            if (target == null)
+                return false;
+
+            AI.SelectCard(target);
+            return true;
+        }
+
         /// <summary>
         /// Revive the best monster when we don't have better one in field.
         /// </summary>
@@ -1578,59 +1600,94 @@ namespace WindBot.Game.AI
             return Bot.HasInSpellZone(_CardId.AntiSpellFragrance, true, true) || Enemy.HasInSpellZone(_CardId.AntiSpellFragrance, true);
         }
 
-        /// <summary>
-        /// if spell/trap is the target or enermy activate HarpiesFeatherDuster
-        /// </summary>
         protected bool DefaultOnBecomeTarget()
         {
             return DefaultOnBecomeTarget(Card);
         }
 
+        /// <summary>
+        /// 判断当前连锁中尚未处理的效果是否取我方卡为对象或可能将其移除。
+        /// </summary>
         protected bool DefaultOnBecomeTarget(ClientCard card)
         {
-            if (card == null) return false;
-            if (Util.IsChainTarget(card)) return true;
-            int[] destroyAllList =
-            {
-                _CardId.EvilswarmExcitonKnight,
-                _CardId.BlackRoseDragon,
-                _CardId.JudgmentDragon,
-                _CardId.TopologicTrisbaena,
-                _CardId.EvenlyMatched,
-                _CardId.DivineArsenalAAZEUS_SkyThunder
-            };
-            int[] destroyAllMonsterList =
-            {
-                _CardId.DarkHole,
-                _CardId.InterruptedKaijuSlumber
-            };
-            int[] destroyAllOpponentMonsterList =
-            {
-                _CardId.Raigeki
-            };
-            int[] destroyAllOpponentSpellList =
-            {
-                _CardId.HarpiesFeatherDuster,
-                _CardId.DarkMagicAttack
-            };
+            if (card == null || Duel.CurrentChainInfo.Count == 0)
+                return false;
 
-            if (Util.ChainContainsCard(destroyAllList)) return true;
-            if (Enemy.HasInSpellZone(destroyAllOpponentSpellList, true) && card.Location == CardLocation.SpellZone) return true;
-            if (Util.ChainContainsCard(destroyAllMonsterList) && card.Location == CardLocation.MonsterZone) return true;
-            if (Duel.CurrentChain.Any(c => c.Controller == 1 && c.IsCode(destroyAllOpponentMonsterList)) && card.Location == CardLocation.MonsterZone) return true;
-            if (Duel.CurrentChainInfo.Any(chain =>
-                    chain.ActivatePlayer == 1 &&
-                    chain.IsActivateCode(_CardId.LightningStorm) &&
-                    chain.HasAnnounce(Util.GetStringId(_CardId.LightningStorm, 0))) &&
-                card.Location == CardLocation.MonsterZone && card.IsAttack()) return true;
-            if (Duel.CurrentChainInfo.Any(chain =>
-                    chain.ActivatePlayer == 1 &&
-                    chain.IsActivateCode(_CardId.LightningStorm) &&
-                    chain.HasAnnounce(Util.GetStringId(_CardId.LightningStorm, 1))) &&
-                card.Location == CardLocation.SpellZone) return true;
-            // TODO: ChainContainsCard(id, player)
+            bool onField = card.IsOnField();
+            bool inMonsterZone = card.Location == CardLocation.MonsterZone;
+            bool spellOrTrap = card.Location == CardLocation.SpellZone || card.IsSpell() || card.IsTrap();
+            // 连锁逆序处理，当前环节之后的高编号环节已经结算。
+            int pending = Duel.CurrentChainInfo.Count;
+            if (Duel.SolvingChainIndex > 0)
+                pending = Math.Min(pending, Duel.SolvingChainIndex);
+            for (int i = 0; i < pending; ++i)
+            {
+                if (Duel.NegatedChainIndexList.Contains(i + 1))
+                    continue;
+
+                ChainInfo chain = Duel.CurrentChainInfo[i];
+                if (chain.ActivatePlayer == 1 && chain.Targets.Contains(card))
+                    return true;
+                if (!onField)
+                    continue;
+
+                if (inMonsterZone && chain.IsActivateCode(_CardId.DarkHole, _CardId.TorrentialTribute))
+                    return true;
+                if (inMonsterZone && chain.IsActivateCode(_CardId.InterruptedKaijuSlumber) && chain.ActivateLocation != CardLocation.Grave)
+                    return true;
+                if (chain.IsActivateCode(_CardId.BlackRoseDragon) && chain.ActivateDescription == Util.GetStringId(_CardId.BlackRoseDragon, 0))
+                    return true;
+                if (chain.RelatedCard != card)
+                {
+                    if (chain.IsActivateCode(_CardId.EvilswarmExcitonKnight))
+                        return true;
+                    if (chain.IsActivateCode(_CardId.JudgmentDragon) && chain.ActivateDescription == Util.GetStringId(_CardId.JudgmentDragon, 1))
+                        return true;
+                    if (chain.IsActivateCode(_CardId.DivineArsenalAAZEUS_SkyThunder) && chain.ActivateDescription == Util.GetStringId(_CardId.DivineArsenalAAZEUS_SkyThunder, 1))
+                        return true;
+                }
+                if (chain.IsActivateCode(_CardId.TopologicTrisbaena))
+                {
+                    if (spellOrTrap)
+                        return true;
+                    if (inMonsterZone && Duel.LastSummonedCards.Contains(card) && card.IsSpecialSummoned)
+                    {
+                        // 非取对象效果，协议不报告被除外的怪兽，只能根据最近的特召和连接箭头判断。
+                        int zones = chain.RelatedCard.GetLinkedZones();
+                        if (chain.RelatedCard.Controller != card.Controller)
+                            zones >>= 16;
+                        if ((zones & (1 << card.Sequence)) != 0)
+                            return true;
+                    }
+                }
+
+                if (chain.ActivatePlayer != 1 || card.Controller != 0)
+                    continue;
+                if (chain.IsActivateCode(_CardId.EvenlyMatched))
+                    return true;
+                // 幽鬼兔不取对象，破坏的是紧邻的上一连锁环节的发动卡。
+                if (chain.IsActivateCode(_CardId.GhostOgreAndSnowRabbit) && i > 0 && Duel.CurrentChainInfo[i - 1].RelatedCard == card)
+                    return true;
+                if (spellOrTrap && (chain.IsActivateCode(_CardId.HarpiesFeatherDuster) || chain.IsActivateCode(_CardId.DarkMagicAttack)))
+                    return true;
+                if (chain.IsActivateCode(_CardId.LightningStorm))
+                {
+                    if (inMonsterZone && card.IsAttack() && chain.HasAnnounce(Util.GetStringId(_CardId.LightningStorm, 0)))
+                        return true;
+                    if (spellOrTrap && chain.HasAnnounce(Util.GetStringId(_CardId.LightningStorm, 1)))
+                        return true;
+                }
+                if (!inMonsterZone)
+                    continue;
+                if (chain.IsActivateCode(_CardId.Raigeki) || (chain.IsActivateCode(_CardId.MirrorForce) && card.IsAttack()))
+                    return true;
+                if (chain.IsActivateCode(_CardId.BottomlessTrapHole) && card.IsFaceup() &&
+                    card.Attack >= 1500 && Duel.LastSummonedCards.Contains(card))
+                    return true;
+            }
             return false;
         }
+
         /// <summary>
         /// Chain enemy activation or summon.
         /// </summary>
