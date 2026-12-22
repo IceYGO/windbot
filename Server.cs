@@ -268,6 +268,13 @@ namespace WindBot
                     return new ApiResponse(HttpStatusCode.BadRequest, "`seed` parameter must be an integer from 1 to 2147483647.");
                 info.Seed = seed;
             }
+            if (query["gofirst"] != null)
+            {
+                bool goFirst;
+                if (!bool.TryParse(query["gofirst"], out goFirst))
+                    return new ApiResponse(HttpStatusCode.BadRequest, "`gofirst` parameter must be true or false.");
+                info.GoFirst = goFirst;
+            }
             if (query["debug"] != null)
             {
                 bool debug;

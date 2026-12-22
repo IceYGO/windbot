@@ -107,11 +107,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, OtherMonsterEffect);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override bool OnPreBattleBetween(ClientCard attacker, ClientCard defender)
         {
             if (!defender.IsMonsterHasPreventActivationEffectInBattle())

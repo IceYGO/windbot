@@ -71,6 +71,11 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.DragonsRebirth, DragonsRebirth);
         }
 
+        public override bool OnSelectHand()
+        {
+            return Program.Rand.Next(2) > 0;
+        }
+
         private bool FoolishBurial()
         {
             if (Bot.HasInGraveyard(CardId.WhiteNightDragon))

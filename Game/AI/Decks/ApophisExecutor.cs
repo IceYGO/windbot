@@ -1088,11 +1088,6 @@ namespace WindBot.Game.AI.Decks
             return base.OnSelectCard(cards, min, max, hint, cancelable);
         }
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override int OnSelectOption(IList<int> options)
         {
             if (options.Contains(Util.GetStringId(_CardId.PotOfExtravagance, 1)))

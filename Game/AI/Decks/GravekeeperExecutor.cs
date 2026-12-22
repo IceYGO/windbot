@@ -98,11 +98,6 @@ namespace WindBot.Game.AI.Decks
         private bool SearchBlocked => Bot.HasInMonstersZone(CardId.ThunderKing, notDisabled: true, faceUp: true) ||
             Enemy.HasInMonstersZone(CardId.ThunderKing, notDisabled: true, faceUp: true);
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         public override void OnChainSolved(int chainIndex)
         {
             base.OnChainSolved(chainIndex);

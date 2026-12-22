@@ -86,11 +86,6 @@ namespace WindBot.Game.AI.Decks
         private bool HasExtraZoneForFinalSigma => (Util.GetBotAvailZonesFromExtraDeck(CardType.Synchro) & Zones.ExtraMonsterZones) != 0;
         private bool CanSummonTranscode => CanLinkClimb && Bot.HasInMonstersZone(CardId.Splash) && !Bot.HasInMonstersZone(CardId.Transcode);
 
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
-
         private static readonly int[] Names = { CardId.Diameter, CardId.Circular, CardId.Sigma, CardId.Addition, CardId.Subtraction, CardId.Nabla, CardId.Multiplication };
         private bool _searched;
         private bool _usedCircular;

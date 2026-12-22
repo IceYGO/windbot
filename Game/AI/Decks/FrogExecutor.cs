@@ -81,6 +81,11 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.GravityBind, GravityBind);
         }
 
+        public override bool OnSelectHand()
+        {
+            return Program.Rand.Next(2) > 0;
+        }
+
         private int m_swapFrogSummoned;
         private int m_flipFlopFrogSummoned;
 

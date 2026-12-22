@@ -1056,11 +1056,6 @@ namespace WindBot.Game.AI.Decks
                 return false;
             return DefaultMonsterRepos();
         }
-        public override bool OnSelectHand()
-        {
-            // go first
-            return true;
-        }
         public override bool OnPreBattleBetween(ClientCard attacker, ClientCard defender)
         {
             if (attacker.IsCode(CardId.CrystalWingSynchroDragon))

@@ -26,6 +26,7 @@ namespace WindBot
             public const int Version = 0x1362;
             public const int Hand = 0;
             public const int Seed = 0;
+            public const bool GoFirst = false;
             public const bool Debug = false;
             public const bool Chat = true;
         }
@@ -48,6 +49,7 @@ namespace WindBot
         public static int Version { get; private set; }
         public static int Hand { get; private set; }
         public static int Seed { get; private set; }
+        public static bool GoFirst { get; private set; }
 
         public static bool Debug { get; internal set; }
         public static bool Chat { get; internal set; }
@@ -106,6 +108,7 @@ namespace WindBot
             Version = fields.GetInt(nameof(Version), Defaults.Version);
             Hand = fields.GetInt(nameof(Hand), Defaults.Hand);
             Seed = ServerMode ? Defaults.Seed : fields.GetInt(nameof(Seed), Defaults.Seed);
+            GoFirst = fields.GetBool(nameof(GoFirst), Defaults.GoFirst);
             Debug = fields.GetBool(nameof(Debug), Defaults.Debug);
             Chat = fields.GetBool(nameof(Chat), Defaults.Chat);
         }

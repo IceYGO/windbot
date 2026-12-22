@@ -1660,10 +1660,6 @@ namespace WindBot.Game.AI.Decks
             }
             return BeforeResult(ExecutorType.Activate);
         }
-        public override bool OnSelectHand()
-        {
-            return true;
-        }
         private bool ResetFlag()
         {
             should_destory = false;

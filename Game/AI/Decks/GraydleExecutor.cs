@@ -116,11 +116,6 @@ namespace WindBot.Game.AI.Decks
                 Duel.MainPhase.CanBattlePhase && Enemy.GetMonsterCount() == 0) ? Card.IsDefense() : DefaultMonsterRepos());
         }
 
-        public override bool OnSelectHand()
-        {
-            return false;
-        }
-
         private static readonly int[] Thieves = { CardId.Eagle, CardId.Alligator, CardId.Cobra };
 
         public override bool OnSelectYesNo(int desc)

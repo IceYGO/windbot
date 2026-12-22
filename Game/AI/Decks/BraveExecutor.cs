@@ -167,12 +167,6 @@ namespace WindBot.Game.AI.Decks
         private ClientCard PhoenixTarget = null;
         private int PhoenixSelectingTarget = 0;
 
-        public override bool OnSelectHand()
-        {
-            // go first
-            return true;
-        }
-
         public override void OnNewTurn()
         {
             BeastOLionUsed = false;

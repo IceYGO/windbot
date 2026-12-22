@@ -192,12 +192,6 @@ namespace WindBot.Game.AI.Decks
         }
 
 
-        public override bool OnSelectHand()
-        {
-            // go first
-            return true;
-        }
-
         public override void OnNewTurn()
         {
             handActivated = false;

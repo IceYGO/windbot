@@ -28,6 +28,7 @@ Contributor guidance for creating and modifying deck AIs is available in `AGENTS
 - `Version`: The protocol version WindBot reports when joining a YGOPro room. WindBot only supports the latest YGOPro protocol, and changing this value does not change how it parses packets.
 - `Hand`: For testing your deck, forces the bot's rock-paper-scissors choice: `1` for Scissors, `2` for Rock, or `3` for Paper. The default is `0`, meaning random for most deck AIs.
 - `Seed` sets the seed for all random choices made by WindBot. Use a nonzero signed 32-bit integer such as `Seed=42` for a repeatable sequence. The default, `0`, enables automatic seeding. In server mode, WindBot ignores this option on the command line and in configuration files. Do not give both bots in the same duel the same fixed seed. They may make identical rock-paper-scissors choices every round and tie indefinitely. Opposite seeds such as `42` and `-42` also produce the same sequence due to the limit of C# API.
+- `GoFirst` makes the bot choose to go first whenever it has the choice. Set it to `True` to bypass the deck AI's decision. The default is `False`.
 - `Chat`: Set to `False` to disable bot chat.
 - `Debug`: Set to `True` to print detailed card-movement logs.
 - `UsePreErrataEffects`: Set to `True` if the server uses pre-errata card effects.
@@ -77,7 +78,9 @@ http://127.0.0.1:2399/runbot?name=%E2%91%A8&deck=Blue-Eyes&host=127.0.0.1&port=7
 
 Query parameter names are lowercase. Each request must supply `name`, `deck`, `host`, `port`, and `password`.
 
-Optional parameters include `dialog`, `version`, `hand`, `seed`, `debug`, and `chat`. Append `&seed=42` to set the random seed for this bot alone. HTTP requests accept seeds from `1` to `2147483647`. Omit `seed` for automatic seeding. `deckfile` is not supported.
+Optional parameters include `dialog`, `version`, `hand`, `seed`, `gofirst`, `debug`, and `chat`. Use `gofirst=true` or `gofirst=false` to override the server setting for one bot. `deckfile` is not supported.
+
+Append `&seed=42` to set the random seed for this bot alone. HTTP requests accept seeds from `1` to `2147483647`. Omit `seed` for automatic seeding.
 
 Use different seeds for opposing bots in the same duel. Identical seeds can cause an endless series of ties in rock-paper-scissors.
 
