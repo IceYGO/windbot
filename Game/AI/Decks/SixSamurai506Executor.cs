@@ -191,8 +191,8 @@ namespace WindBot.Game.AI.Decks
 
         private bool CanUseShrink()
         {
-            return setShrinks.Any(c => c.Controller == 0 && c.Location == CardLocation.SpellZone && c.IsFacedown() && !DefaultSpellWillBeNegated(c)) ||
-                Bot.Hand.Any(c => c.IsCode(CardId.Shrink) && !DefaultSpellMustSetFirst() && Bot.GetSpellCountWithoutField() < 5 && !DefaultSpellWillBeNegated(c));
+            return setShrinks.Any(c => c.Controller == 0 && c.Location == CardLocation.SpellZone && c.IsFacedown() && !DefaultIsEffectLikelyToBeNegated(c)) ||
+                Bot.Hand.Any(c => c.IsCode(CardId.Shrink) && !DefaultSpellMustSetFirst() && Bot.GetSpellCountWithoutField() < 5 && !DefaultIsEffectLikelyToBeNegated(c));
         }
 
         private bool Shrink()
@@ -203,7 +203,7 @@ namespace WindBot.Game.AI.Decks
             if (enemy == null || enemy.Controller != 1 || enemy.Location != CardLocation.MonsterZone || !enemy.IsFaceup() || !enemy.IsAttack() ||
                 own != null && (own.Controller != 0 || own.Location != CardLocation.MonsterZone) ||
                 enemy.Attack <= 0 || enemy.IsShouldNotBeTarget() || enemy.IsShouldNotBeSpellTrapTarget() ||
-                Duel.LastChainPlayer == 0 || Util.HasChainedTrap(0) || DefaultSpellWillBeNegated())
+                Duel.LastChainPlayer == 0 || Util.HasChainedTrap(0) || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             int damage = own == null ? enemy.Attack : own.IsAttack() ? enemy.Attack - own.Attack : 0;
             if (damage < Bot.LifePoints && (own == null || enemy.Attack < own.GetDefensePower() || enemy.Attack - enemy.BaseAttack / 2 > own.GetDefensePower()))

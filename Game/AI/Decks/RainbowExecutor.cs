@@ -236,7 +236,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool RescueRabbitSummon()
         {
-            if (DefaultWouldCardBeNegatedOnField(Card)) return false;
+            if (DefaultWouldCardBeNegatedOnField(Card, leavesFieldAsCost: true)) return false;
             return Util.GetBotAvailZonesFromExtraDeck() > 0
                 || !Enemy.MonsterZone.IsExistingMatchingCard(card => card.GetDefensePower() >= 1900)
                 || Enemy.MonsterZone.GetMatchingCardsCount(card => card.GetDefensePower() < 1900) > Bot.MonsterZone.GetMatchingCardsCount(card => card.Attack >= 1900);
@@ -244,6 +244,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool RescueRabbitEffect()
         {
+            if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true)) return false;
             if (Util.IsTurn1OrMain2())
             {
                 AI.SelectCard(

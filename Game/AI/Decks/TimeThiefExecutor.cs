@@ -493,7 +493,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Location == CardLocation.MonsterZone)
             {
-                if (DefaultCheckWhetherCardIsNegated(Card, leavesFieldAsCost: true)) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true)) return false;
                 return true;
             }
 
@@ -548,7 +548,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool PerpetuaEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (ActivateDescription == Util.GetStringId(XYZs.TimeThiefPerpetua, 0) ||
@@ -571,7 +571,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool RedoerEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (Duel.Phase == DuelPhase.Standby &&
@@ -609,14 +609,14 @@ namespace WindBot.Game.AI.Decks
             return Duel.LastChainPlayer == 1 &&
                 lastChainCard != null &&
                 (lastChainCard.IsSpell() || lastChainCard.IsTrap()) &&
-                !DefaultWouldEffectBeNegated(Card);
+                !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool TimeThiefStartupEffect()
         {
             if (Card.Location == CardLocation.Hand)
             {
-                return !DefaultWouldEffectBeNegated(Card);
+                return !DefaultIsEffectLikelyToBeNegated(Card);
             }
 
             if (Card.Location == CardLocation.Grave)
@@ -637,7 +637,7 @@ namespace WindBot.Game.AI.Decks
                         card.HasType(CardType.Xyz) && card.Overlays.Count > 0);
             }
 
-            return !DefaultWouldEffectBeNegated(Card) &&
+            return !DefaultIsEffectLikelyToBeNegated(Card) &&
                 !Bot.HasInSpellZone(Spells.TimeThiefHack, true);
         }
 
@@ -647,12 +647,12 @@ namespace WindBot.Game.AI.Decks
                 return Enemy.Graveyard.Count > 0;
 
             return Card.Location == CardLocation.SpellZone &&
-                !DefaultWouldEffectBeNegated(Card);
+                !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool TimeThiefWinderEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (Card.Location == CardLocation.Hand)
@@ -666,7 +666,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool TimeThiefBezelShipEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(
+            if (DefaultIsEffectLikelyToBeNegated(
                 Card, leavesFieldAsCost: Card.Location == CardLocation.MonsterZone))
                 return false;
 
@@ -689,7 +689,7 @@ namespace WindBot.Game.AI.Decks
                 return true;
 
             return Card.Location == CardLocation.MonsterZone &&
-                !DefaultCheckWhetherCardIsNegated(Card, leavesFieldAsCost: true) &&
+                !DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true) &&
                 Bot.UnderAttack;
         }
 
@@ -764,7 +764,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool PotOfDesireseff()
         {
-            return Bot.Deck.Count > 14 && !DefaultWouldEffectBeNegated(Card);
+            return Bot.Deck.Count > 14 && !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         // activate of PotofExtravagance

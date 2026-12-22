@@ -53,7 +53,7 @@ namespace WindBot.Game.AI.Decks
             : base(ai, duel)
         {
             AddExecutor(ExecutorType.Activate, CardId.Gorz);
-            AddExecutor(ExecutorType.Activate, CardId.Dolkka, () => Duel.LastChainPlayer == 1 && !Card.IsDisabled());
+            AddExecutor(ExecutorType.Activate, CardId.Dolkka, () => DefaultShouldNegateLastChain() && !DefaultIsEffectLikelyToBeNegated(Card));
             AddExecutor(ExecutorType.Activate, CardId.Lance, DefaultForbiddenLance);
             AddExecutor(ExecutorType.Activate, CardId.Laggia, Laggia);
             AddExecutor(ExecutorType.Activate, CardId.Roach, () => Duel.SummoningCards.Any(c => c.Controller == 1));
@@ -78,7 +78,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.Avarice, Avarice);
             AddExecutor(ExecutorType.Activate, CardId.Rabbit, () =>
             {
-                if (Card.IsDisabled())
+                if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true))
                     return false;
                 // 首回合直接叠放时先用河马龙，保留剑角龙的打点。某一组只剩两只时优先用掉，免得再抽一只就断掉下一轮。
                 int sabers = Bot.GetCardCountInDeck(CardId.Saber);
@@ -90,8 +90,8 @@ namespace WindBot.Game.AI.Decks
                 _rabbitUsed = true;
                 return true;
             });
-            AddExecutor(ExecutorType.Activate, CardId.Guide, () => !Card.IsDisabled());
-            AddExecutor(ExecutorType.Activate, CardId.Leviair, () => !Card.IsDisabled() && LeviairTarget() != null);
+            AddExecutor(ExecutorType.Activate, CardId.Guide, () => !DefaultIsEffectLikelyToBeNegated(Card));
+            AddExecutor(ExecutorType.Activate, CardId.Leviair, () => !DefaultIsEffectLikelyToBeNegated(Card) && LeviairTarget() != null);
             AddExecutor(ExecutorType.Activate, CardId.Leviathan, () => Card.Overlays.Count > 1 ||
                 Util.GetBestPower(Enemy) >= Card.Attack && Util.GetBestPower(Enemy) < Card.Attack + 500);
             AddExecutor(ExecutorType.Activate, CardId.Ray, () => !Util.IsTurn1OrMain2());
@@ -100,7 +100,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpSummon, CardId.Leviair, RankThree);
             AddExecutor(ExecutorType.Summon, CardId.Guide, () => Bot.HasInBanished(CardId.Rabbit) && Bot.HasInExtra(CardId.Leviair) &&
                 CanUseRabbit() && CanUseGuide());
-            AddExecutor(ExecutorType.Summon, CardId.Rabbit, () => CanUseRabbit() && !DefaultCheckWhetherCardIsNegated(Card));
+            AddExecutor(ExecutorType.Summon, CardId.Rabbit, CanUseRabbit);
             AddExecutor(ExecutorType.Summon, CardId.Guaiba, () => !Util.IsTurn1OrMain2() && Bot.HasInDeck(CardId.Guaiba) &&
                 Enemy.GetFaceupMonsters().Any(c => CanDefeatWithGuaiba(Card, c)));
             AddExecutor(ExecutorType.Summon, CardId.Guide, CanUseGuide);
@@ -165,12 +165,12 @@ namespace WindBot.Game.AI.Decks
 
         private bool CanUseRabbit()
         {
-            return !_rabbitUsed && (Bot.GetCardCountInDeck(CardId.Saber) >= 2 || Bot.GetCardCountInDeck(CardId.Kabazauls) >= 2);
+            return !_rabbitUsed && !DefaultWouldCardBeNegatedOnField(CardId.Rabbit, leavesFieldAsCost: true) && (Bot.GetCardCountInDeck(CardId.Saber) >= 2 || Bot.GetCardCountInDeck(CardId.Kabazauls) >= 2);
         }
 
         private bool CanUseGuide()
         {
-            return !DefaultCheckWhetherCardIsNegated(Card) && (Bot.HasInDeck(CardId.Guide, CardId.Sangan) ||
+            return !DefaultWouldCardBeNegatedOnField(Card) && (Bot.HasInDeck(CardId.Guide, CardId.Sangan) ||
                 Bot.HasInHand(CardId.Sangan) || Bot.Hand.Count(c => c.IsCode(CardId.Guide)) > 1);
         }
 
@@ -195,7 +195,7 @@ namespace WindBot.Game.AI.Decks
         private bool Laggia()
         {
             ClientCard chain = Duel.GetCurrentChainCard();
-            if (Card.IsDisabled())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             if (chain == null)
             {
@@ -203,7 +203,7 @@ namespace WindBot.Game.AI.Decks
                 return Duel.SummoningCards.Any(c => c.Controller == 1 &&
                     (c.IsExtraCard() || c.HasType(CardType.Effect) || c.Attack >= Card.Attack));
             }
-            if (chain.Controller != 1 || !chain.IsSpell() && !chain.IsTrap())
+            if (!DefaultShouldNegateLastChain() || !chain.IsSpell() && !chain.IsTrap())
                 return false;
             if (chain.IsCode(CardId.Typhoon))
                 return Bot.GetSpells().Any(c => Util.IsChainTarget(c) && c.IsCode(CardId.Warning, CardId.Judgment, CardId.MirrorForce));

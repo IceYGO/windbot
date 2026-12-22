@@ -359,14 +359,9 @@ namespace WindBot.Game.AI.Decks
         public List<ClientCard> GetMonsterListForTargetNegate(bool canBeMonsterTarget = false, bool canBeTrapTarget = false)
         {
             List<ClientCard> resultList = new List<ClientCard>();
-            if (DefaultIsEffectLikelyToBeNegated(Card))
-            {
-                return resultList;
-            }
-
             // negate before used
             ClientCard target = Enemy.MonsterZone.FirstOrDefault(card => card?.Data != null
-                    && card.IsMonsterShouldBeDisabledBeforeItUseEffect() && card.IsFaceup() && !card.IsShouldNotBeTarget()
+                    && card.IsMonsterShouldBeDisabledBeforeItUseEffect() && !DefaultWouldEffectBeNegated(card) && card.IsFaceup() && !card.IsShouldNotBeTarget()
                     && (!canBeMonsterTarget || !card.IsShouldNotBeMonsterTarget()) && (!canBeTrapTarget || !card.IsShouldNotBeSpellTrapTarget())
                     && !currentNegateMonsterList.Contains(card));
             if (target != null)
@@ -375,10 +370,9 @@ namespace WindBot.Game.AI.Decks
             }
 
             // negate monster effect on the field
-            foreach (ClientCard chainingCard in Duel.CurrentChain)
+            foreach (ClientCard chainingCard in DefaultGetChainingMonstersToNegate())
             {
-                if (chainingCard.Location == CardLocation.MonsterZone && chainingCard.Controller == 1 && !chainingCard.IsDisabled()
-                && (!canBeMonsterTarget || !chainingCard.IsShouldNotBeMonsterTarget()) && (!canBeTrapTarget || !chainingCard.IsShouldNotBeSpellTrapTarget())
+                if ((!canBeMonsterTarget || !chainingCard.IsShouldNotBeMonsterTarget()) && (!canBeTrapTarget || !chainingCard.IsShouldNotBeSpellTrapTarget())
                 && !chainingCard.IsShouldNotBeTarget() && !currentNegateMonsterList.Contains(chainingCard))
                 {
                     resultList.Add(chainingCard);
@@ -689,7 +683,7 @@ namespace WindBot.Game.AI.Decks
                     return true;
                 }
 
-            } else if (ActivateDescription == Util.GetStringId(CardId.TenyiSpirit_Ashuna, 1) && Card.Location == CardLocation.Grave && !DefaultIsCardNameNegated(Card.Id))
+            } else if (ActivateDescription == Util.GetStringId(CardId.TenyiSpirit_Ashuna, 1) && Card.Location == CardLocation.Grave && !DefaultIsEffectLikelyToBeNegated(Card))
             {
                 // deck summon
 
@@ -739,7 +733,7 @@ namespace WindBot.Game.AI.Decks
                     return true;
                 }
 
-            } else if (ActivateDescription == Util.GetStringId(CardId.TenyiSpirit_Vishuda, 1) && Card.Location == CardLocation.Grave && !DefaultIsCardNameNegated(Card.Id))
+            } else if (ActivateDescription == Util.GetStringId(CardId.TenyiSpirit_Vishuda, 1) && Card.Location == CardLocation.Grave && !DefaultIsEffectLikelyToBeNegated(Card))
             {
                 // bounce
                 List<ClientCard> dangerList = GetProblematicEnemyCardList(true, true);
@@ -968,7 +962,7 @@ namespace WindBot.Game.AI.Decks
                 summoned = true;
                 return true;
             }
-            if (DefaultWouldCardBeNegatedOnField(Card))
+            if (DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfTaia))
             {
                 return false;
             }
@@ -1022,7 +1016,7 @@ namespace WindBot.Game.AI.Decks
                 summoned = true;
                 return true;
             }
-            if (DefaultWouldCardBeNegatedOnField(Card))
+            if (DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfMoYe))
             {
                 return false;
             }
@@ -1111,7 +1105,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool IncredibleEcclesiaTheVirtuousSummon()
         {
-            if (DefaultWouldCardBeNegatedOnField(Card))
+            if (DefaultWouldCardBeNegatedOnField(Card, leavesFieldAsCost: true))
             {
                 return false;
             }
@@ -1131,7 +1125,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool IncredibleEcclesiaTheVirtuousSpSummon()
         {
-            if (DefaultWouldCardBeNegatedOnField(Card))
+            if (DefaultWouldCardBeNegatedOnField(Card, leavesFieldAsCost: true))
             {
                 return false;
             }
@@ -1267,7 +1261,7 @@ namespace WindBot.Game.AI.Decks
                 }
 
             }
-            else if (ActivateDescription == Util.GetStringId(CardId.TenyiSpirit_Adhara, 1) && Card.Location == CardLocation.Grave && !DefaultIsCardNameNegated(Card.Id))
+            else if (ActivateDescription == Util.GetStringId(CardId.TenyiSpirit_Adhara, 1) && Card.Location == CardLocation.Grave && !DefaultIsEffectLikelyToBeNegated(Card))
             {
                 // recycle
                 if (!activatedCardIdList.Contains(CardId.SwordsoulStrategistLongyuan) && SwordsoulOfMoYeEffectCheck()

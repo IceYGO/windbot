@@ -149,7 +149,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool MaxxCeff()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             return Duel.Player == 1;
         }
 
@@ -475,7 +475,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool Linkuriboheff()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card, leavesFieldAsCost: true)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true)) return false;
             if (Duel.LastChainPlayer == 0 && Util.GetLastChainCard().IsCode(CardId.Linkuriboh)) return false;
             return true;
         }
@@ -502,7 +502,7 @@ namespace WindBot.Game.AI.Decks
         {
             ClientCard target = KnightmareGryphonTarget();
             ClientCard cost = KnightmareCost();
-            if (target == null || cost == null || Card.IsDisabled() || target.IsShouldNotBeMonsterTarget())
+            if (target == null || cost == null || DefaultIsEffectLikelyToBeNegated(Card) || target.IsShouldNotBeMonsterTarget())
                 return false;
             AI.SelectCard(cost);
             AI.SelectNextCard(target);
@@ -584,7 +584,7 @@ namespace WindBot.Game.AI.Decks
         private bool BounceMonster()
         {
             ClientCard target = Util.GetBestEnemyMonster(false, true);
-            if (target == null || target.IsShouldNotBeMonsterTarget() || Card.IsDisabled())
+            if (target == null || target.IsShouldNotBeMonsterTarget() || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             AI.SelectCard(target);
             return true;

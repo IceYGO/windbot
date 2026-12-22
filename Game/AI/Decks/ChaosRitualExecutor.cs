@@ -957,7 +957,7 @@ namespace WindBot.Game.AI.Decks
         private bool FydraulisHarmoniaActivate()
         {
             if (ShouldWaitForGallantThief() || Card.Location != CardLocation.Hand ||
-                DefaultCheckWhetherCardIsNegated(Card))
+                DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             // Use the activation snapshot instead of the mutable live card.
@@ -1005,7 +1005,7 @@ namespace WindBot.Game.AI.Decks
         private bool GriffohActivate()
         {
             if (ShouldWaitForGallantThief() || Card.Location != CardLocation.Hand ||
-                DefaultCheckWhetherCardIsNegated(Card))
+                DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             return !ShouldDelayForHigherPriorityHandStarter(CardId.Griffoh) &&
@@ -1015,7 +1015,7 @@ namespace WindBot.Game.AI.Decks
         private bool BlackChaosHandActivate()
         {
             if (ShouldWaitForGallantThief() || Card.Location != CardLocation.Hand ||
-                DefaultCheckWhetherCardIsNegated(Card))
+                DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             // This hand effect can only place the continuous Trap Mind
@@ -1037,13 +1037,13 @@ namespace WindBot.Game.AI.Decks
         {
             return !ShouldWaitForGallantThief() &&
                 Card.Location == CardLocation.MonsterZone &&
-                !DefaultCheckWhetherCardIsNegated(Card);
+                !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool BlackSkullDragonHandActivate()
         {
             if (ShouldWaitForGallantThief() || Card.Location != CardLocation.Hand ||
-                DefaultCheckWhetherCardIsNegated(Card))
+                DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             // Do not discard Light and Darkness Ritual for this summon while
@@ -1055,7 +1055,7 @@ namespace WindBot.Game.AI.Decks
         private bool BlackChaosFieldActivate()
         {
             if (ShouldWaitForGallantThief() || Card.Location != CardLocation.MonsterZone ||
-                DefaultCheckWhetherCardIsNegated(Card))
+                DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             return Duel.Phase < DuelPhase.End && Enemy.GetSpellCount() +
@@ -1094,7 +1094,7 @@ namespace WindBot.Game.AI.Decks
         private bool BlackLusterSoldierActivate()
         {
             if (ShouldWaitForGallantThief() || Card.Location != CardLocation.MonsterZone ||
-                DefaultCheckWhetherCardIsNegated(Card))
+                DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             // Offset 0 is the summon-success facedown banish and needs an
@@ -1124,7 +1124,7 @@ namespace WindBot.Game.AI.Decks
         private bool CanActivateCelticMystic()
         {
             if (ShouldWaitForGallantThief() || Card.Location != CardLocation.MonsterZone ||
-                DefaultCheckWhetherCardIsNegated(Card))
+                DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             return true;
@@ -1201,7 +1201,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool RaggedRecordsOfRitesActivate()
         {
-            if (ShouldWaitForGallantThief() || DefaultCheckWhetherCardIsNegated(Card))
+            if (ShouldWaitForGallantThief() || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (Card.Location == CardLocation.Grave)
@@ -1222,7 +1222,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool MindShuffleActivate()
         {
-            if (ShouldWaitForGallantThief() || DefaultCheckWhetherCardIsNegated(Card) ||
+            if (ShouldWaitForGallantThief() || DefaultIsEffectLikelyToBeNegated(Card) ||
                 Card.Location != CardLocation.SpellZone)
                 return false;
 
@@ -1241,7 +1241,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool CrimsonCallActivate()
         {
-            if (ShouldWaitForGallantThief() || DefaultCheckWhetherCardIsNegated(Card))
+            if (ShouldWaitForGallantThief() || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (Card.Location == CardLocation.Grave)
@@ -1278,7 +1278,7 @@ namespace WindBot.Game.AI.Decks
                 return true;
             }
 
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (Card.Location != CardLocation.Hand && Card.Location != CardLocation.SpellZone)
@@ -1308,7 +1308,7 @@ namespace WindBot.Game.AI.Decks
 
             if (Card.Location == CardLocation.Hand)
             {
-                return !DefaultCheckWhetherCardIsNegated(Card) &&
+                return !DefaultIsEffectLikelyToBeNegated(Card) &&
                     !ShouldDelayForHigherPriorityHandStarter(CardId.FallenOfTheWhiteDragon) &&
                     Bot.HasInExtra(new int[] { CardId.AlbionTheBrandedDragon,
                         CardId.EcclesiaAndTheDarkDragon,
@@ -1316,7 +1316,7 @@ namespace WindBot.Game.AI.Decks
             }
 
             if (Card.Location == CardLocation.MonsterZone)
-                return !DefaultCheckWhetherCardIsNegated(Card);
+                return !DefaultIsEffectLikelyToBeNegated(Card);
 
             return false;
         }
@@ -1327,7 +1327,7 @@ namespace WindBot.Game.AI.Decks
                 !ShouldSuppressWhiteDragonRouteAfterMaxxC() &&
                 Enemy.GetMonsterCount() > Bot.GetMonsterCount() &&
                 Duel.Phase < DuelPhase.End &&
-                !DefaultCheckWhetherCardIsNegated(Card) &&
+                !DefaultWouldCardBeNegatedOnField(Card, leavesFieldAsCost: true) &&
                 !ShouldDelayForHigherPriorityHandStarter(
                     CardId.IncredibleEcclesiaTheVirtuous);
         }
@@ -1369,7 +1369,7 @@ namespace WindBot.Game.AI.Decks
         private bool StardustDragonActivate()
         {
             return !ShouldWaitForGallantThief() &&
-                !DefaultCheckWhetherCardIsNegated(Card);
+                !DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true);
         }
 
         private bool TitanikladActivate()
@@ -1380,7 +1380,7 @@ namespace WindBot.Game.AI.Decks
             return !ShouldWaitForGallantThief() &&
                 Card.Location == CardLocation.Grave &&
                 Duel.Phase == DuelPhase.End &&
-                !DefaultCheckWhetherCardIsNegated(Card) &&
+                !DefaultIsEffectLikelyToBeNegated(Card) &&
                 Bot.HasInDeck(CardId.FallenOfTheWhiteDragon);
         }
 
@@ -1390,7 +1390,7 @@ namespace WindBot.Game.AI.Decks
             // effect from the Graveyard is used.
             return !ShouldWaitForGallantThief() &&
                 Card.Location == CardLocation.Grave && Duel.Phase == DuelPhase.End &&
-                !DefaultCheckWhetherCardIsNegated(Card);
+                !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool RedNovaDragonActivate()
@@ -1399,14 +1399,14 @@ namespace WindBot.Game.AI.Decks
             // additional ATK. Its destruction immunity is continuous.
             return !ShouldWaitForGallantThief() &&
                 Card.Location == CardLocation.MonsterZone &&
-                !DefaultCheckWhetherCardIsNegated(Card);
+                !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool PsychicEndPunisherActivate()
         {
             if (ShouldWaitForGallantThief() ||
                 Card.Location != CardLocation.MonsterZone ||
-                DefaultCheckWhetherCardIsNegated(Card))
+                DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             // The deck's policy is to use every legal effect immediately;
@@ -1423,7 +1423,7 @@ namespace WindBot.Game.AI.Decks
         {
             return !ShouldWaitForGallantThief() &&
                 Card.Location == CardLocation.MonsterZone &&
-                !DefaultCheckWhetherCardIsNegated(Card) &&
+                !DefaultIsEffectLikelyToBeNegated(Card) &&
                 HasFreshOpponentTarget(Enemy.GetMonsters().Concat(Enemy.GetSpells()));
         }
 
@@ -1433,7 +1433,7 @@ namespace WindBot.Game.AI.Decks
             // accepted whenever the server reports them as legal.
             return !ShouldWaitForGallantThief() &&
                 Card.Location == CardLocation.MonsterZone &&
-                !DefaultCheckWhetherCardIsNegated(Card);
+                !DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: ActivateDescription == Util.GetStringId(CardId.TheCrimsonKing, 1));
         }
 
         private bool EnigmasterPackbitActivate()
@@ -1442,7 +1442,7 @@ namespace WindBot.Game.AI.Decks
             // Special Summon effect is deliberately left unused.
             return !ShouldWaitForGallantThief() &&
                 Card.Location == CardLocation.Grave &&
-                !DefaultCheckWhetherCardIsNegated(Card) &&
+                !DefaultIsEffectLikelyToBeNegated(Card) &&
                 HasFreshOpponentTarget(Enemy.GetMonsters().Where(c =>
                     c != null && c.IsFaceup()));
         }
@@ -1453,13 +1453,13 @@ namespace WindBot.Game.AI.Decks
             // Graveyard recycling effect is accepted.
             return !ShouldWaitForGallantThief() &&
                 Card.Location == CardLocation.Grave &&
-                !DefaultCheckWhetherCardIsNegated(Card) &&
+                !DefaultIsEffectLikelyToBeNegated(Card) &&
                 HasFreshOpponentTarget(Enemy.GetMonsters().Concat(Enemy.GetSpells()));
         }
 
         private bool WindPegasusIgnisterActivate()
         {
-            if (ShouldWaitForGallantThief() || DefaultCheckWhetherCardIsNegated(Card))
+            if (ShouldWaitForGallantThief() || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             // This card is not expected to be summoned in this deck; use only
@@ -1474,7 +1474,7 @@ namespace WindBot.Game.AI.Decks
             // the Graveyard effect that returns an opposing face-up card.
             return !ShouldWaitForGallantThief() &&
                 Card.Location == CardLocation.Grave &&
-                !DefaultCheckWhetherCardIsNegated(Card) &&
+                !DefaultIsEffectLikelyToBeNegated(Card) &&
                 HasFreshOpponentTarget(Enemy.GetMonsters().Concat(Enemy.GetSpells()));
         }
 
@@ -1484,7 +1484,7 @@ namespace WindBot.Game.AI.Decks
             // its Graveyard Ritual search.
             return !ShouldWaitForGallantThief() &&
                 Card.Location == CardLocation.Grave &&
-                !DefaultCheckWhetherCardIsNegated(Card);
+                !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool CrimsonKingSpecialSummon()
@@ -1568,7 +1568,7 @@ namespace WindBot.Game.AI.Decks
         private bool IsHandStarterAvailable(int cardId)
         {
             ClientCard card = Bot.Hand.FirstOrDefault(c => c != null && c.IsCode(cardId));
-            if (card == null || DefaultCheckWhetherCardIsNegated(card))
+            if (card == null || DefaultIsEffectLikelyToBeNegated(card))
                 return false;
 
             if (cardId == CardId.RaggedRecordsOfRites)
@@ -1576,7 +1576,7 @@ namespace WindBot.Game.AI.Decks
 
             if (cardId == CardId.IncredibleEcclesiaTheVirtuous)
             {
-                return Enemy.GetMonsterCount() > Bot.GetMonsterCount() &&
+                return !DefaultWouldCardBeNegatedOnField(card, leavesFieldAsCost: true) && Enemy.GetMonsterCount() > Bot.GetMonsterCount() &&
                     Duel.Phase < DuelPhase.End;
             }
 
@@ -1596,7 +1596,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool EcclesiaActivate()
         {
-            if (ShouldWaitForGallantThief() || DefaultCheckWhetherCardIsNegated(Card, leavesFieldAsCost: true))
+            if (ShouldWaitForGallantThief() || DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true))
                 return false;
 
             if (Card.Location == CardLocation.MonsterZone)
@@ -1624,7 +1624,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool SkullArchfiendOfChaosActivate()
         {
-            if (ShouldWaitForGallantThief() || DefaultCheckWhetherCardIsNegated(Card))
+            if (ShouldWaitForGallantThief() || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             // The deck deliberately does not use the hand version of the
@@ -1673,7 +1673,7 @@ namespace WindBot.Game.AI.Decks
         private bool MagicianOfDarkChaosActivate()
         {
             if (ShouldWaitForGallantThief() || Card.Location != CardLocation.MonsterZone ||
-                DefaultCheckWhetherCardIsNegated(Card))
+                DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             // The facedown-banish effect is independent of the Graveyard
@@ -1696,7 +1696,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool TheFallenTheVirtuousActivate()
         {
-            if (ShouldWaitForGallantThief() || DefaultCheckWhetherCardIsNegated(Card) ||
+            if (ShouldWaitForGallantThief() || DefaultIsEffectLikelyToBeNegated(Card) ||
                 !HasFallenExtraDeckCost())
                 return false;
 
@@ -1706,7 +1706,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool SpellShatteringSwordActivate()
         {
-            if (ShouldWaitForGallantThief() || DefaultCheckWhetherCardIsNegated(Card))
+            if (ShouldWaitForGallantThief() || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             // This is a delayed trigger from the Graveyard. The activating
@@ -1787,7 +1787,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool SpatialTrunadeActivate()
         {
-            if (ShouldWaitForGallantThief() || DefaultCheckWhetherCardIsNegated(Card))
+            if (ShouldWaitForGallantThief() || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             return CanUseSpatialTrunadeOnEnemyField();
@@ -1795,7 +1795,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool DrollLockBirdActivate()
         {
-            if (ShouldWaitForGallantThief() || DefaultCheckWhetherCardIsNegated(Card) ||
+            if (ShouldWaitForGallantThief() || DefaultIsEffectLikelyToBeNegated(Card) ||
                 Duel.Player != 1 || Duel.LastChainPlayer != 1)
                 return false;
 

@@ -69,7 +69,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.Book, Book);
             AddExecutor(ExecutorType.Activate, CardId.Typhoon, () =>
             {
-                if (Duel.Player != 1 || Duel.Phase != DuelPhase.End || Duel.CurrentChain.Count > 0 || DefaultSpellWillBeNegated())
+                if (Duel.Player != 1 || Duel.Phase != DuelPhase.End || Duel.CurrentChain.Count > 0 || DefaultIsEffectLikelyToBeNegated(Card))
                     return false;
                 ClientCard set = Enemy.GetSpells().FirstOrDefault(c => c.IsFacedown() && !c.IsShouldNotBeTarget());
                 if (set == null)
@@ -82,7 +82,7 @@ namespace WindBot.Game.AI.Decks
             {
                 if (Card.Location == CardLocation.Grave)
                     return true;
-                if (Card.IsDisabled() || Bot.Deck.Count <= 3 ||
+                if (DefaultIsEffectLikelyToBeNegated(Card) || Bot.Deck.Count <= 3 ||
                     Bot.HasInHand(CardId.Kristya) && Bot.Graveyard.Count(c => c.HasRace(CardRace.Fairy)) == 4)
                     return false;
                 AI.SelectNumber(3);
@@ -132,7 +132,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Summon, CardId.Earth, () => Bot.HasInDeck(CardId.Venus) &&
                 (Duel.Turn == 1 || Bot.HasInHand(CardId.Hyperion)) && !Bot.HasInHand(CardId.Venus) &&
                 !Enemy.HasInMonstersZone(CardId.ThunderKing, true, false, true));
-            AddExecutor(ExecutorType.Summon, CardId.Guide, () => !DefaultCheckWhetherCardIsNegated(Card) &&
+            AddExecutor(ExecutorType.Summon, CardId.Guide, () => !DefaultWouldCardBeNegatedOnField(Card) &&
                 (Bot.HasInDeck(CardId.Sangan, CardId.Guide) || Bot.HasInHand(CardId.Sangan) || Bot.Hand.Count(c => c.IsCode(CardId.Guide)) > 1));
             AddExecutor(ExecutorType.MonsterSet, CardId.Trooper, () => Duel.Turn == 1 &&
                 !Bot.Hand.Any(c => c.IsCode(CardId.Envoy, CardId.Hyperion, CardId.Kristya, CardId.Call, CardId.Reborn)));
@@ -263,7 +263,7 @@ namespace WindBot.Game.AI.Decks
                 return false;
             if (Bot.GetFaceupMonsters().Count(c => c.IsCode(CardId.Ball)) != 2)
                 return base.Venus();
-            if (Card.IsDisabled() || Bot.LifePoints <= 500)
+            if (DefaultIsEffectLikelyToBeNegated(Card) || Bot.LifePoints <= 500)
                 return false;
             if (Duel.Turn == 1)
             {
@@ -470,7 +470,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool Call()
         {
-            if (Util.HasChainedTrap(0) || DefaultTrapWillBeNegated())
+            if (Util.HasChainedTrap(0) || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             bool threatened = Util.IsChainTarget(Card) || Duel.GetCurrentChainCard()?.IsCode(CardId.HeavyStorm) == true;
             bool defending = Duel.Player == 1 && Enemy.BattlingMonster != null && Bot.BattlingMonster == null;

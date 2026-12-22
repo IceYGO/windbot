@@ -464,7 +464,7 @@ namespace WindBot.Game.AI.Decks
         /// </summary>
         public bool CheckMarthaActivatable()
         {
-            return !marthaEffect1Activated && !DefaultIsCardNameNegated(CardId.ExosisterMartha) && Bot.HasInDeck(CardId.ExosisterElis)
+            return !marthaEffect1Activated && !DefaultIsEffectLikelyToBeNegated(CardId.ExosisterMartha, CardLocation.Hand) && Bot.HasInDeck(CardId.ExosisterElis)
                 && !Bot.GetMonsters().Any(card => card.IsFacedown() || !card.HasType(CardType.Xyz));
         }
 
@@ -950,7 +950,7 @@ namespace WindBot.Game.AI.Decks
             // negate before effect used
             foreach(ClientCard m in Enemy.GetMonsters())
             {
-                if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !m.IsDisabled() && Duel.LastChainPlayer != 0)
+                if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !DefaultWouldEffectBeNegated(m) && Duel.LastChainPlayer != 0)
                 {
                     if (Card.Location == CardLocation.Hand)
                     {
@@ -987,7 +987,7 @@ namespace WindBot.Game.AI.Decks
                 }
             }
             if ( (LastChainCard == null || LastChainCard.Controller != 1 || LastChainCard.Location != CardLocation.MonsterZone
-                || LastChainCard.IsDisabled() || LastChainCard.IsShouldNotBeTarget() || LastChainCard.IsShouldNotBeSpellTrapTarget()) )
+                || !DefaultShouldNegateLastChain() || LastChainCard.IsShouldNotBeTarget() || LastChainCard.IsShouldNotBeSpellTrapTarget()) )
                 return false;
             // negate monsters
             if (Card.Location == CardLocation.Hand)
@@ -1445,7 +1445,7 @@ namespace WindBot.Game.AI.Decks
             {
                 CardId.ExosisterElis, CardId.ExosisterStella, CardId.ExosisterIrene, CardId.ExosisterSophia, CardId.ExosisterMartha
             };
-            if (Card.IsDisabled() || !canTransformList.Contains(Card.Id))
+            if (DefaultIsEffectLikelyToBeNegated(Card) || !canTransformList.Contains(Card.Id))
             {
                 return false;
             }
@@ -1663,7 +1663,7 @@ namespace WindBot.Game.AI.Decks
 
                 ClientCard LastChainCard = Util.GetLastChainCard();
                 if (LastChainCard != null && LastChainCard.Controller == 1 && LastChainCard.Location == CardLocation.MonsterZone &&
-                !LastChainCard.IsDisabled() && !LastChainCard.IsShouldNotBeTarget() && !LastChainCard.IsShouldNotBeMonsterTarget())
+                DefaultShouldNegateLastChain() && !LastChainCard.IsShouldNotBeTarget() && !LastChainCard.IsShouldNotBeMonsterTarget())
                 {
                     gibrineEffect1Activated = true;
                     AI.SelectCard(LastChainCard);
@@ -2355,7 +2355,7 @@ namespace WindBot.Game.AI.Decks
         public bool ExosisterIreneSummonCheck()
         {
             if (irenaEffect1Activated || CheckLessOperation(CardLocation.Hand)
-                || DefaultWouldCardBeNegatedOnField(Card) || DefaultIsCardNameNegated(CardId.ExosisterElis))
+                || DefaultWouldCardBeNegatedOnField(Card) || DefaultIsEffectLikelyToBeNegated(CardId.ExosisterElis, CardLocation.Hand))
             {
                 return false;
             }
@@ -2377,7 +2377,7 @@ namespace WindBot.Game.AI.Decks
         /// </summary>
         public bool ExosisterForElisSummonCheck()
         {
-            if (elisEffect1Activated || DefaultIsCardNameNegated(CardId.ExosisterElis) || CheckLessOperation(CardLocation.Hand))
+            if (elisEffect1Activated || DefaultIsEffectLikelyToBeNegated(CardId.ExosisterElis, CardLocation.Hand) || CheckLessOperation(CardLocation.Hand))
             {
                 return false;
             }
@@ -2406,7 +2406,7 @@ namespace WindBot.Game.AI.Decks
         public bool AratamaSummonCheck()
         {
             if (sakitamaEffect1Activated || DefaultWouldCardBeNegatedOnField(Card)
-                || DefaultIsCardNameNegated(CardId.Sakitama))
+                || DefaultIsEffectLikelyToBeNegated(CardId.Sakitama, CardLocation.Hand))
             {
                 return false;
             }
@@ -2424,7 +2424,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool ForSakitamaSummonCheck()
         {
-            if (sakitamaEffect1Activated || DefaultIsCardNameNegated(CardId.Sakitama) || CheckLessOperation(CardLocation.Hand))
+            if (sakitamaEffect1Activated || DefaultIsEffectLikelyToBeNegated(CardId.Sakitama, CardLocation.Hand) || CheckLessOperation(CardLocation.Hand))
             {
                 return false;
             }
@@ -2603,7 +2603,7 @@ namespace WindBot.Game.AI.Decks
             bool searchMartha = true;
             bool searchStella = true;
             bool forMagnifica = false;
-            if (marthaEffect1Activated || DefaultIsCardNameNegated(CardId.ExosisterMartha)
+            if (marthaEffect1Activated || DefaultIsEffectLikelyToBeNegated(CardId.ExosisterMartha, CardLocation.Hand)
                 || !Bot.HasInDeck(CardId.ExosisterMartha) || !Bot.HasInDeck(CardId.ExosisterElis))
             {
                 searchMartha = false;

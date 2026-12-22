@@ -654,12 +654,12 @@ namespace WindBot.Game.AI.Decks
 
         public bool G_activate()
         {
-            return (Duel.Player == 1) && !DefaultCheckWhetherCardIsNegated(Card);
+            return (Duel.Player == 1) && !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         public bool NaturalExterio_eff()
         {
-            if (Duel.LastChainPlayer != 0)
+            if (!DefaultIsEffectLikelyToBeNegated(Card) && DefaultShouldNegateLastChain())
             {
                 AI.SelectCard(
                     _CardId.HarpiesFeatherDuster,
@@ -712,7 +712,7 @@ namespace WindBot.Game.AI.Decks
             // negate before effect used
             foreach(ClientCard m in Enemy.GetMonsters())
             {
-                if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !m.IsDisabled() && Duel.LastChainPlayer != 0)
+                if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !DefaultWouldEffectBeNegated(m) && Duel.LastChainPlayer != 0)
                 {
                     if (Card.Location == CardLocation.Hand)
                     {
@@ -760,7 +760,7 @@ namespace WindBot.Game.AI.Decks
                 }
             }
             if ( (LastChainCard == null || LastChainCard.Controller != 1 || LastChainCard.Location != CardLocation.MonsterZone
-                || LastChainCard.IsDisabled() || LastChainCard.IsShouldNotBeTarget() || LastChainCard.IsShouldNotBeSpellTrapTarget())
+                || !DefaultShouldNegateLastChain() || LastChainCard.IsShouldNotBeTarget() || LastChainCard.IsShouldNotBeSpellTrapTarget())
                 && !(Duel.Player == 1 && Duel.Phase > DuelPhase.Main2 && Bot.HasInHand(CardId.Multifaker) && Multifaker_candeckss() && !Multifaker_ssfromhand) )
                 return false;
             // negate monsters
@@ -789,11 +789,11 @@ namespace WindBot.Game.AI.Decks
 
         public bool Hand_act_eff()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: Card.IsCode(CardId.GO_SR))) return false;
             if (Card.IsCode(CardId.AB_JS) && Util.GetLastChainCard().HasSetcode(0x11e) && Util.GetLastChainCard().Location == CardLocation.Hand) // Danger! archtype hand effect
                 return false;
             if (Card.IsCode(CardId.GO_SR) && Card.Location == CardLocation.Hand && Bot.HasInMonstersZone(CardId.GO_SR)) return false;
-            return (Duel.LastChainPlayer == 1);
+            return (DefaultShouldNegateLastChain());
         }
 
         public bool WakingtheDragon_eff()
@@ -870,7 +870,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool GR_WC_activate()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             int warrior_count = 0;
             int pendulum_count = 0;
             int link_count = 0;
@@ -1096,7 +1096,7 @@ namespace WindBot.Game.AI.Decks
             }
             else
             {
-                if (Card.IsDisabled() && !Protocol_activing()) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card) && !Protocol_activing()) return false;
                 int next_card = 0;
                 bool choose_other = false;
                 bool can_choose_other = false;
@@ -1217,7 +1217,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool Hexstia_eff()
         {
-            if (Card.Location == CardLocation.MonsterZone && Duel.LastChainPlayer != 0 && (Protocol_activing() || !Card.IsDisabled()))
+            if (Card.Location == CardLocation.MonsterZone && Duel.LastChainPlayer != 0 && (Protocol_activing() || !DefaultIsEffectLikelyToBeNegated(Card)))
             {
                 ClientCard target =  Util.GetLastChainCard();
                 if (target != null
@@ -1636,7 +1636,7 @@ namespace WindBot.Game.AI.Decks
         public bool Protocol_negate()
         {
             // negate
-            if (ActivateDescription == Util.GetStringId(CardId.Protocol, 1) && (!Card.IsDisabled() || Protocol_activing()))
+            if (ActivateDescription == Util.GetStringId(CardId.Protocol, 1) && (!DefaultIsEffectLikelyToBeNegated(Card) || Protocol_activing()))
             {
                 if (!Should_counter()) return false;
                 if (is_should_not_negate()) return false;
@@ -1644,7 +1644,7 @@ namespace WindBot.Game.AI.Decks
                 foreach (ClientCard card in Bot.GetSpells())
                 {
                     if (card.IsCode(CardId.Protocol) && card.IsFaceup() && card != Card
-                        && (Card.IsFacedown() || !Card.IsDisabled()))
+                        && (Card.IsFacedown() || !DefaultIsEffectLikelyToBeNegated(Card)))
                     {
                         AI.SelectCard(card);
                         return true;
@@ -1673,7 +1673,7 @@ namespace WindBot.Game.AI.Decks
                 }
                 List<int> cost_list = new List<int>();
                 if (Util.ChainContainsCard(CardId.Manifestation)) cost_list.Add(CardId.Manifestation);
-                if (!Card.IsDisabled()) cost_list.Add(CardId.Protocol);
+                if (!DefaultIsEffectLikelyToBeNegated(Card)) cost_list.Add(CardId.Protocol);
                 cost_list.Add(CardId.Multifaker);
                 cost_list.Add(CardId.Marionetter);
                 cost_list.Add(CardId.Kunquery);
@@ -1800,7 +1800,7 @@ namespace WindBot.Game.AI.Decks
         public bool Spoofing_eff()
         {
             if (Util.ChainContainsCard(CardId.Spoofing)) return false;
-            if (Card.IsDisabled()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (!Util.ChainContainPlayer(0) && !Multifaker_ssfromhand && Multifaker_candeckss() && Bot.HasInHand(CardId.Multifaker) && Card.HasPosition(CardPosition.FaceDown))
             {
                 AI.SelectYesNo(false);
@@ -2276,7 +2276,7 @@ namespace WindBot.Game.AI.Decks
                     return true;
                 } else
                 {
-                    if (Card.IsDisabled() && !Enemy.HasInSpellZone(82732705, true)) return false;
+                    if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true)) return false;
                     ClientCard enemy_card = Enemy.BattlingMonster;
                     if (enemy_card == null) return false;
                     ClientCard self_card = Bot.BattlingMonster;

@@ -560,7 +560,7 @@ namespace WindBot.Game.AI.Decks
             // negate before effect used
             foreach (ClientCard m in Enemy.GetMonsters())
             {
-                if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !m.IsDisabled() && Duel.LastChainPlayer != 0)
+                if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !DefaultWouldEffectBeNegated(m) && Duel.LastChainPlayer != 0)
                 {
                     if (Card.Location == CardLocation.Hand)
                     {
@@ -604,7 +604,7 @@ namespace WindBot.Game.AI.Decks
                 }
             }
             if ((LastChainCard == null || LastChainCard.Controller != 1 || LastChainCard.Location != CardLocation.MonsterZone
-                || LastChainCard.IsDisabled() || LastChainCard.IsShouldNotBeTarget() || LastChainCard.IsShouldNotBeSpellTrapTarget()))
+                || !DefaultShouldNegateLastChain() || LastChainCard.IsShouldNotBeTarget() || LastChainCard.IsShouldNotBeSpellTrapTarget()))
                 return false;
             // negate monsters
             if (is_should_not_negate() && LastChainCard.Location == CardLocation.MonsterZone) return false;
@@ -701,8 +701,8 @@ namespace WindBot.Game.AI.Decks
         }
         private bool AshBlossomEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
-            return Duel.CurrentChain.Count > 0 && Duel.LastChainPlayer != 0;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
+            return DefaultShouldNegateLastChain();
         }
         public int CompareCardLink(ClientCard cardA, ClientCard cardB)
         {
@@ -755,7 +755,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (ActivateDescription == Util.GetStringId(CardId.AccesscodeTalker, 1))
             {
-                if (Card.IsDisabled()) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 if (Bot.Graveyard.Count(card => card != null && card.HasType(CardType.Link)) <= 0) return false;
                 IList<CardAttribute> attributes = GetAttUsed();
                 if (attributes == null || attributes.Count <= 0) { ResetFlag(); selectFlag[(int)Select.AccesscodeTalker] = true; return true; }
@@ -829,7 +829,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool GEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             return Duel.Player != 0;
         }
         private bool ThunderDragonColossusSummon_2()
@@ -878,7 +878,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (ActivateDescription == Util.GetStringId(CardId.PredaplantVerteAnaconda, 1))
             {
-                if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 if (Bot.LifePoints <= 2000) return false;
                 if (!Bot.HasInDeck(CardId.ThunderDragonFusion)) return false;
                 if (Bot.GetMonstersInMainZone().Count > 4 && Bot.GetMonstersInMainZone().Count(card => card != null && !card.IsExtraCard() && card.HasSetcode(0x11c) && card.HasType(CardType.Monster) && card.IsFaceup()) <= 0) return false;
@@ -1315,7 +1315,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Location == CardLocation.Hand)
             {
-                if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 List<ClientCard> banish_cards = new List<ClientCard>();
                 List<ClientCard> grave_cards = new List<ClientCard>();
                 foreach (var card in Bot.Banished)
@@ -1459,7 +1459,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Location == CardLocation.Hand)
             {
-                if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 if (handActivated) return false;
                 handActivated = true;
                 activate_ThunderDragonroar = true;
@@ -1687,7 +1687,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Location == CardLocation.Hand)
             {
-                if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 if (Duel.Player == 0)
                 {
                     if (IsShouldChainTunder())
@@ -1894,7 +1894,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Location == CardLocation.Hand)
             {
-                if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 if (HasInZoneNoActivate(CardId.BystialMagnamhut,CardLocation.Deck) && !Bot.HasInHand(CardId.BystialMagnamhut))
                     AI.SelectCard(CardId.BystialMagnamhut);
                 else if(HasInZoneNoActivate(CardId.BystialDruiswurm, CardLocation.Deck) && !Bot.HasInHand(CardId.BystialDruiswurm))
@@ -2072,7 +2072,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Location == CardLocation.Hand)
             {
-                if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 if (Duel.Player == 0)
                 {
                     if (IsShouldChainTunder())
@@ -2151,7 +2151,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool NormalThunderDragonEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             handActivated = true;
             ResetFlag();
             selectFlag[(int)Select.NormalThunderDragon] = true;

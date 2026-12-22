@@ -86,20 +86,20 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.SolemnWarning, DefaultSolemnWarning);
             AddExecutor(ExecutorType.Activate, CardId.SolemnJudgment, () => DefaultSolemnJudgment() &&
                 Duel.GetCurrentChainCard()?.IsCode(CardId.UpstartGoblin) != true);
-            AddExecutor(ExecutorType.Activate, CardId.Emptiness, () => Duel.Player == 1 && !DefaultTrapWillBeNegated() &&
+            AddExecutor(ExecutorType.Activate, CardId.Emptiness, () => Duel.Player == 1 && !DefaultIsEffectLikelyToBeNegated(Card) &&
                 Duel.LastChainPlayer != 0 && (Bot.GetMonsterCount() > 0 && !Util.IsOneEnemyBetter() ||
                 Duel.GetCurrentChainCard()?.IsCode(CardId.MonsterReborn, CardId.Ronintoadin) == true));
             AddExecutor(ExecutorType.Activate, CardId.Fragrance, () => Duel.Player == 1 &&
-                !Bot.HasInSpellZone(CardId.Fragrance, true, true) && !DefaultTrapWillBeNegated());
-            AddExecutor(ExecutorType.Activate, CardId.Nightmare, () => !Card.IsDisabled() &&
+                !Bot.HasInSpellZone(CardId.Fragrance, true, true) && !DefaultIsEffectLikelyToBeNegated(Card));
+            AddExecutor(ExecutorType.Activate, CardId.Nightmare, () => !DefaultIsEffectLikelyToBeNegated(Card) &&
                 Duel.LastSummonedCards.Any(c => c.Controller == 1 && c.IsFaceup() && !c.HasType(CardType.Link) && !c.HasType(CardType.Token)));
-            AddExecutor(ExecutorType.Activate, CardId.Dweller, () => !Card.IsDisabled() && (Duel.Player == 1 ||
+            AddExecutor(ExecutorType.Activate, CardId.Dweller, () => !DefaultIsEffectLikelyToBeNegated(Card) && (Duel.Player == 1 ||
                 Duel.Phase == DuelPhase.Main1 && Enemy.GetFaceupMonsters().Any(c => c.IsCode(CardId.Minerva, CardId.ToadallyAwesome))));
             AddExecutor(ExecutorType.Activate, CardId.Juragedo, BattleBoost);
             AddExecutor(ExecutorType.Activate, CardId.Lightning, () => Enemy.BattlingMonster != null && DefaultNumberS39UtopiaTheLightningEffect());
             AddExecutor(ExecutorType.Activate, CardId.Utopia, () => Duel.Player == 1 && Enemy.BattlingMonster != null &&
                 (Bot.BattlingMonster == null || Enemy.BattlingMonster.Attack >= Bot.BattlingMonster.GetDefensePower()));
-            AddExecutor(ExecutorType.Activate, CardId.UtopiaPrime, () => Bot.LifePoints > 10 && !Card.IsDisabled() &&
+            AddExecutor(ExecutorType.Activate, CardId.UtopiaPrime, () => Bot.LifePoints > 10 && !DefaultIsEffectLikelyToBeNegated(Card) &&
                 !Util.IsTurn1OrMain2() && Enemy.GetSpellCount() == 0 && Enemy.GetMonsters().All(c => c.IsFaceup() && c.IsSpecialSummoned) &&
                 Enemy.LifePoints <= Util.GetTotalAttackingMonsterAttack(0) + 300 * Enemy.GetMonsterCount());
             AddExecutor(ExecutorType.Activate, CardId.Exciton, () => Duel.LastChainPlayer != 0 && DefaultEvilswarmExcitonKnightEffect());
@@ -111,22 +111,22 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.MysticPlasmaZone, () => !Bot.HasInSpellZone(CardId.MysticPlasmaZone, true, true));
             AddExecutor(ExecutorType.Activate, CardId.Universe, Universe);
 
-            AddExecutor(ExecutorType.Activate, CardId.Duster, () => Enemy.GetSpellCount() > 0 && !DefaultSpellWillBeNegated());
-            AddExecutor(ExecutorType.Activate, CardId.Reinforcement, () => Bot.HasInDeck(CardId.Castor) && !DefaultSpellWillBeNegated());
-            AddExecutor(ExecutorType.Activate, CardId.Ophion, () => !Card.IsDisabled() &&
+            AddExecutor(ExecutorType.Activate, CardId.Duster, () => Enemy.GetSpellCount() > 0 && !DefaultIsEffectLikelyToBeNegated(Card));
+            AddExecutor(ExecutorType.Activate, CardId.Reinforcement, () => Bot.HasInDeck(CardId.Castor) && !DefaultIsEffectLikelyToBeNegated(Card));
+            AddExecutor(ExecutorType.Activate, CardId.Ophion, () => !DefaultIsEffectLikelyToBeNegated(Card) &&
                 (Card.Overlays.Count > 1 || Bot.GetFaceupMonsters().Any(c => c != Card && c.IsCode(CardId.Ophion) && c.HasXyzMaterial() && !c.IsDisabled())));
-            AddExecutor(ExecutorType.Activate, CardId.Allure, () => Bot.Deck.Count >= 2 && !DefaultSpellWillBeNegated() &&
+            AddExecutor(ExecutorType.Activate, CardId.Allure, () => Bot.Deck.Count >= 2 && !DefaultIsEffectLikelyToBeNegated(Card) &&
                 (Bot.Hand.Count(c => c.HasAttribute(CardAttribute.Dark)) >= 3 ||
                 Bot.Hand.Any(c => c.HasAttribute(CardAttribute.Dark)) && !HasOpening() &&
                 !Bot.GetFaceupMonsters().Any(c => c.Level == 4) && !(Bot.HasInHand(CardId.Mandragora) &&
                     Enemy.GetMonsterCount() > Bot.GetMonsterCount() && Bot.Hand.Count(c => c.HasSetcode(0xa)) >= 2)));
             AddExecutor(ExecutorType.SpSummon, CardId.Mandragora, () => !enemyResolvedEffectIdList.Contains(CardId.MaxxC) || Bot.GetMonsterCount() == 0);
-            AddExecutor(ExecutorType.Activate, CardId.Dai, () => !DefaultSpellWillBeNegated() &&
+            AddExecutor(ExecutorType.Activate, CardId.Dai, () => !DefaultIsEffectLikelyToBeNegated(Card) &&
                 !(Bot.HasInHand(CardId.Rabbit) && Bot.GetCardCountInDeck(CardId.Heliotrope) == 2));
-            AddExecutor(ExecutorType.Activate, CardId.Rabbit, () => !Card.IsDisabled());
+            AddExecutor(ExecutorType.Activate, CardId.Rabbit, () => !DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true));
             AddExecutor(ExecutorType.Summon, CardId.Rabbit, () => Bot.GetCardCountInDeck(CardId.Heliotrope) >= 2 &&
                 !Bot.HasInSpellZone(CardId.Emptiness, true, true) && !Enemy.HasInSpellZone(CardId.Emptiness, true, true) &&
-                !DefaultCheckWhetherCardIsNegated(Card) && !enemyResolvedEffectIdList.Contains(CardId.MaxxC));
+                !DefaultWouldCardBeNegatedOnField(Card, leavesFieldAsCost: true) && !enemyResolvedEffectIdList.Contains(CardId.MaxxC));
             AddExecutor(ExecutorType.Activate, CardId.Kerykeion, Kerykeion);
             AddExecutor(ExecutorType.Summon, CardId.Kerykeion, () => Bot.Graveyard.Count(c => c.HasSetcode(0xa)) >= 2);
             AddExecutor(ExecutorType.Summon, CardId.Castor, () => Bot.Hand.Any(c => c != Card && c.HasSetcode(0xa)));
@@ -155,11 +155,11 @@ namespace WindBot.Game.AI.Decks
                 return true;
             });
 
-            AddExecutor(ExecutorType.Activate, CardId.Bahamut, () => !Card.IsDisabled() &&
+            AddExecutor(ExecutorType.Activate, CardId.Bahamut, () => !DefaultIsEffectLikelyToBeNegated(Card) &&
                 Enemy.GetFaceupMonsters().Any(c => !c.IsShouldNotBeTarget() && !c.IsShouldNotBeMonsterTarget()));
             AddExecutor(ExecutorType.Activate, CardId.Castel, () =>
             {
-                if (Card.IsDisabled() || ActivateDescription != Util.GetStringId(CardId.Castel, 1))
+                if (DefaultIsEffectLikelyToBeNegated(Card) || ActivateDescription != Util.GetStringId(CardId.Castel, 1))
                     return false;
                 var monsters = Enemy.GetMonsters().Where(DefaultFaceUpAndCanBeMonsterTarget).ToList();
                 ClientCard target = PrioritySpell() ?? Util.GetProblematicEnemyMonster(monsters, 1950) ??
@@ -248,7 +248,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool Kerykeion()
         {
-            if (Card.IsDisabled())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             if (ActivateDescription == Util.GetStringId(CardId.Kerykeion, 1))
             {
@@ -272,7 +272,7 @@ namespace WindBot.Game.AI.Decks
         private bool Pandemic()
         {
             ClientCard source = Duel.GetCurrentChainCard();
-            if (source == null || source.Controller != 1 || !(source.IsSpell() || source.IsTrap()) || DefaultSpellWillBeNegated() ||
+            if (source == null || source.Controller != 1 || !(source.IsSpell() || source.IsTrap()) || DefaultIsEffectLikelyToBeNegated(Card) ||
                 Duel.CurrentChain.Any(c => c.Controller == 0 && c.IsCode(CardId.InfestationPandemic)))
                 return false;
             List<ClientCard> swarm = Bot.GetFaceupMonsters().Where(c => c.HasSetcode(0xa)).ToList();
@@ -289,7 +289,7 @@ namespace WindBot.Game.AI.Decks
         private bool Infection()
         {
             if (Card.IsFacedown())
-                return !DefaultTrapWillBeNegated();
+                return !DefaultIsEffectLikelyToBeNegated(Card);
             // 翻开永续陷阱时，询问是否同时使用效果（94）之前，陷阱自身已经加入连锁。
             int chainCount = Duel.CurrentChainInfo.Count;
             if (ActivateDescription == 94 && chainCount > 0)
@@ -320,7 +320,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool Revive()
         {
-            if (Duel.LastChainPlayer == 0 || DefaultTrapWillBeNegated())
+            if (Duel.LastChainPlayer == 0 || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             ClientCard target = Bot.Graveyard.Where(c => c.HasType(CardType.Xyz) && c.IsCanRevive())
                 .OrderByDescending(c => c.IsCode(CardId.Ophion) && !Bot.HasInMonstersZone(CardId.Ophion, true, false, true))
@@ -387,7 +387,7 @@ namespace WindBot.Game.AI.Decks
             }
             ClientCard target = Bot.GetSpells().Where(c => c.IsCode(CardId.Emptiness, CardId.Fragrance, CardId.Infection) &&
                 !Card.TargetCards.Contains(c)).OrderByDescending(c => c.IsCode(CardId.Emptiness)).FirstOrDefault();
-            if (target == null || Card.IsDisabled())
+            if (target == null || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             AI.SelectCard(0);
             AI.SelectNextCard(target);

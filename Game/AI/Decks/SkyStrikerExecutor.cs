@@ -944,7 +944,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool RayeEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card, leavesFieldAsCost: true))
+            if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true))
                 return false;
             if (Card.Location == CardLocation.Grave)
             {
@@ -1013,7 +1013,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool KagariEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             ClientCard target = Bot.GetGraveyardSpells().FirstOrDefault(card => card.IsCode(CardId.Engage));
             if (target == null && EmptyMainMonsterZone() && Util.GetProblematicEnemyMonster() != null)
@@ -1039,7 +1039,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool HayateEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             if (Bot.HasInMonstersZone(CardId.BorrelswordDragon, true) &&
                 !Bot.HasInGraveyard(CardId.Raye) && Bot.HasInDeck(CardId.Raye))
@@ -1249,7 +1249,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool CrystronHalqifibraxEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             AI.SelectCard(CardId.GlowUpBulb, CardId.EffectVeiler, CardId.GhostOgre, CardId.AshBlossom);
             return true;
@@ -1257,7 +1257,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool LinkuribohEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card, leavesFieldAsCost: true))
+            if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true))
                 return false;
             if (Card.Location != CardLocation.Grave)
                 return Duel.Player == 1 && Bot.BattlingMonster != null;
@@ -1550,7 +1550,7 @@ namespace WindBot.Game.AI.Decks
         private bool ShizukuFirstEndPhaseEffect()
         {
             if (Duel.Player != 0 || Duel.Phase != DuelPhase.End ||
-                DefaultCheckWhetherCardIsNegated(Card) ||
+                DefaultIsEffectLikelyToBeNegated(Card) ||
                 !Bot.HasInSpellZone(CardId.Multirole, true, true) ||
                 Bot.HasInGraveyard(CardId.WidowAnchor) || !Bot.HasInDeck(CardId.WidowAnchor) ||
                 Bot.GetSpellCountWithoutField() >= 5)
@@ -1573,7 +1573,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool ShizukuEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             AI.SelectCard(GetSkyStrikerSearchPriority(true));
             return true;

@@ -401,7 +401,7 @@ namespace WindBot.Game.AI.Decks
         private bool KingsSarcophagusEffect()
         {
             if (Card.Location != CardLocation.SpellZone
-                || DefaultCheckWhetherCardIsNegated(Card))
+                || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (!(Duel.Phase == DuelPhase.Main1 || Duel.Phase == DuelPhase.Main2))
@@ -452,7 +452,7 @@ namespace WindBot.Game.AI.Decks
                         || _aleisterSearchedInvocation);
             }
 
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (Bot.Hand.Count < 2)
@@ -598,8 +598,8 @@ namespace WindBot.Game.AI.Decks
 
         private bool InvokedMechabaEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
-            if (Duel.LastChainPlayer != 1) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
+            if (!DefaultShouldNegateLastChain()) return false;
 
             // 选择消息只会给出与被连锁效果同种类的手牌，按资源价值提供统一优先级即可。
             AI.SelectCard(
@@ -637,7 +637,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool ImsetyEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
             if (Card.Location == CardLocation.Hand)
             {
@@ -659,7 +659,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool HapiEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
             List<ClientCard> ownTargets = Bot.Graveyard.Concat(Bot.Banished)
                 .Where(c => !HasActiveKingsSarcophagus() || !c.IsCode(HorusMonsterIds))
@@ -699,7 +699,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool MekkKnightPurpleNightfallEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
             bool needsTradeInMaterial =
                 Bot.HasInHand(CardId.TradeIn) &&
@@ -737,7 +737,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool MekkKnightIndigoEclipseEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
             if (!HasMekkKnightSummonInHand())
                 return false;
@@ -795,7 +795,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool AleisterEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Location == CardLocation.Hand)
             {
                 ClientCard fusion = Bot.BattlingMonster;
@@ -861,7 +861,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool MinervaEffect()
         {
-            return !DefaultCheckWhetherCardIsNegated(Card);
+            return !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool Number38Summon()
@@ -873,10 +873,10 @@ namespace WindBot.Game.AI.Decks
 
         private bool Number38Effect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
             if (ActivateDescription == Util.GetStringId(CardId.Number38HopeHarbingerDragonTitanicGalaxy, 0))
-                return Duel.LastChainPlayer == 1;
+                return DefaultShouldNegateLastChain();
 
             return true;
         }
@@ -894,7 +894,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool GarunixEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
             if (ActivateDescription == Util.GetStringId(CardId.GarunixEternityHyangOfTheFireKings, 0)
                 || (ActivateDescription == -1 && Card.Location == CardLocation.MonsterZone))
@@ -925,7 +925,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool DingirsuEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (ActivateDescription == 96)
                 return true;
 
@@ -963,7 +963,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool ZombieVampireEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             _zombieVampireEffectUsed = true;
             return true;
         }
@@ -1012,7 +1012,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool ZeusEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
             if (ActivateDescription == -1
                 || ActivateDescription == Util.GetStringId(CardId.DivineArsenalAAZEUSSkyThunder, 2))
@@ -1066,7 +1066,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool SPLittleKnightEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
             if (ActivateDescription == -1
                 || ActivateDescription == Util.GetStringId(CardId.SPLittleKnight, 0))

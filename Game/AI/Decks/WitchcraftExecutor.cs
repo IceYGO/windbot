@@ -1140,11 +1140,10 @@ namespace WindBot.Game.AI.Decks
             // negate
             if (ActivateDescription == Util.GetStringId(CardId.MadameVerre, 1))
             {
-                if (Card.IsDisabled()) return false;
                 if (CheckLastChainNegated()) return false;
 
                 // negate before activate
-                if (Enemy.MonsterZone.GetFirstMatchingCard(card => card.IsMonsterShouldBeDisabledBeforeItUseEffect() && !card.IsDisabled()) != null)
+                if (Enemy.MonsterZone.GetFirstMatchingCard(card => card.IsMonsterShouldBeDisabledBeforeItUseEffect() && !DefaultWouldEffectBeNegated(card)) != null)
                 {
                     SelectDiscardSpell();
                     return true;
@@ -2231,6 +2230,7 @@ namespace WindBot.Game.AI.Decks
         public bool BorreloadSavageDragonActivate()
         {
             // equip
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (ActivateDescription == -1
                 || ActivateDescription == Util.GetStringId(CardId.BorreloadSavageDragon, 0))
             {
@@ -2240,7 +2240,7 @@ namespace WindBot.Game.AI.Decks
                 return true;
             }
             // negate
-            if (DefaultIsEffectLikelyToBeNegated(Card) || Duel.LastChainPlayer != 1) return false;
+            if (!DefaultShouldNegateLastChain()) return false;
             if (Util.GetLastChainCard().HasSetcode(0x11e) && Util.GetLastChainCard().Location == CardLocation.Hand) return false;
             return false;
         }
@@ -2338,7 +2338,7 @@ namespace WindBot.Game.AI.Decks
         // activate of BorrelswordDragon
         public bool BorrelswordDragonActivate()
         {
-            if (Card.IsDisabled())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             if (ActivateDescription == Util.GetStringId(CardId.BorrelswordDragon, 1) ||
                 (Duel.Player == 0 && Bot.BattlingMonster == Card && Enemy.BattlingMonster != null && ActivateDescription == -1))

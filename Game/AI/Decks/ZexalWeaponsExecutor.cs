@@ -165,7 +165,7 @@ namespace WindBot.Game.AI.Decks
             if (ActivateDescription == Util.GetStringId(CardId.ZwLionArms, 0))
                 return true;
             if (ActivateDescription == Util.GetStringId(CardId.ZwLionArms, 1))
-                return !Card.IsDisabled() && ZwWeapon();
+                return !DefaultIsEffectLikelyToBeNegated(Card) && ZwWeapon();
             return false;
         }
 

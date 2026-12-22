@@ -687,7 +687,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool AshBlossomActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard().IsCode(_CardId.MaxxC))
             {
                 if (CheckAtAdvantage() && Duel.Turn > 1)
@@ -700,16 +700,16 @@ namespace WindBot.Game.AI.Decks
 
         public bool MaxxCActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card) || Duel.LastChainPlayer == 0) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card) || Duel.LastChainPlayer == 0) return false;
             return DefaultMaxxC();
         }
 
         public bool InfiniteImpermanenceActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             foreach (ClientCard m in Enemy.GetMonsters())
             {
-                if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !m.IsDisabled() && Duel.LastChainPlayer != 0)
+                if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !DefaultWouldEffectBeNegated(m) && Duel.LastChainPlayer != 0)
                 {
                     if (Card.Location == CardLocation.Hand)
                     {
@@ -745,7 +745,7 @@ namespace WindBot.Game.AI.Decks
                 }
             }
             if ((LastChainCard == null || LastChainCard.Controller != 1 || LastChainCard.Location != CardLocation.MonsterZone
-                || LastChainCard.IsDisabled() || LastChainCard.IsShouldNotBeTarget() || LastChainCard.IsShouldNotBeSpellTrapTarget()))
+                || !DefaultShouldNegateLastChain() || LastChainCard.IsShouldNotBeTarget() || LastChainCard.IsShouldNotBeSpellTrapTarget()))
                 return false;
 
             if (Card.Location == CardLocation.Hand)
@@ -772,7 +772,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool CrossoutDesignatorActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
                 int code = Util.GetLastChainCard().Id;
@@ -795,7 +795,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool CalledbytheGraveActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card) || !CheckLastChainShouldNegate())
+            if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate())
             {
                 return false;
             }
@@ -1087,13 +1087,8 @@ namespace WindBot.Game.AI.Decks
         public List<ClientCard> GetMonsterListForTargetNegate(bool canBeTarget = false, CardType selfType = 0)
         {
             List<ClientCard> resultList = new List<ClientCard>();
-            if (DefaultWouldEffectBeNegated(Card))
-            {
-                return resultList;
-            }
-
             ClientCard target = Enemy.MonsterZone.FirstOrDefault(card => card?.Data != null
-                    && card.IsMonsterShouldBeDisabledBeforeItUseEffect() && card.IsFaceup() && !card.IsShouldNotBeTarget()
+                    && card.IsMonsterShouldBeDisabledBeforeItUseEffect() && !DefaultWouldEffectBeNegated(card) && card.IsFaceup() && !card.IsShouldNotBeTarget()
                     && CheckCanBeTargeted(card, canBeTarget, selfType)
                     && !currentNegateCardList.Contains(card));
             if (target != null)
@@ -1101,10 +1096,9 @@ namespace WindBot.Game.AI.Decks
                 resultList.Add(target);
             }
 
-            foreach (ClientCard chainingCard in Duel.CurrentChain)
+            foreach (ClientCard chainingCard in DefaultGetChainingMonstersToNegate())
             {
-                if (chainingCard.Location == CardLocation.MonsterZone && chainingCard.Controller == 1 && !chainingCard.IsDisabled()
-                && CheckCanBeTargeted(chainingCard, canBeTarget, selfType) && !currentNegateCardList.Contains(chainingCard))
+                if (CheckCanBeTargeted(chainingCard, canBeTarget, selfType) && !currentNegateCardList.Contains(chainingCard))
                 {
                     resultList.Add(chainingCard);
                 }
@@ -1543,7 +1537,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (!CanContinueStep1()) return false;
             if (Card.Location != CardLocation.MonsterZone) return false;
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             int pick = 0;
             if (goldstart || undergroundstart)
             {
@@ -1566,7 +1560,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool Step1_WhiteRabbit_SS_FromBanished()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (enemyActivateLancea) return false;
             if (Card.Id != CardId.MalissP_WhiteRabbit) return false;
             if (Card.Location != CardLocation.Removed) return false;
@@ -1582,7 +1576,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Id != CardId.MalissP_WhiteRabbit) return false;
             if (Card.Location != CardLocation.MonsterZone) return false;
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
             int trapToSet = PickMalissTrapToSet();
             if (trapToSet == 0) return false;
@@ -1610,7 +1604,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool Dormouse_SS_FromBanished()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Id != CardId.MalissP_Dormouse) return false;
             if (Card.Location != CardLocation.Removed) return false;
             if (enemyActivateLancea) return false;
@@ -1623,7 +1617,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool ChessyCat_SS_FromBanished()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Id != CardId.MalissP_ChessyCat) return false;
             if (Card.Location != CardLocation.Removed) return false;
             if (enemyActivateLancea) return false;
@@ -1791,7 +1785,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool OneBody_Backup_SS()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             bool haveLinkAnchor = Bot.HasInMonstersZone(CardId.Linguriboh) || Bot.HasInMonstersZone(CardId.SplashMage);
             if (!haveLinkAnchor) return false;
             if (Card.Location != CardLocation.Hand) return false;
@@ -1801,7 +1795,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool OneBody_Backup_SearchWizard()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (!Card.IsCode(CardId.BackupIgnister)) return false;
 
             if (Bot.Hand.Count == 0) return false;
@@ -1883,7 +1877,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool OneBody_Wizard_SS()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (!Bot.HasInMonstersZone(CardId.Linguriboh) && !Bot.HasInMonstersZone(CardId.SALAMANGREAT_ALMIRAJ)) return false;
             if (Card.Location != CardLocation.Hand) return false;
 
@@ -1971,7 +1965,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Id != CardId.MalissP_ChessyCat) return false;
             if (Card.Location != CardLocation.MonsterZone) return false;
-            if (DefaultWouldEffectBeNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
             ClientCard target = null;
 
@@ -2066,7 +2060,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool Step2_RedRansom_Search()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             int chooseId = 0;
             bool shouldUG = ShouldSearchUnderground();
             if (shouldUG)
@@ -2102,7 +2096,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool Step2_SplashMage_ReviveP()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (step2Done) return false;
 
             if (!Bot.HasInMonstersZone(CardId.SplashMage)) return false;
@@ -2116,7 +2110,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool Step2N_SplashMage_ReviveP()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (!Bot.HasInMonstersZone(CardId.SplashMage)) return false;
 
             int pick = PickPFromGYForSplash();
@@ -2160,7 +2154,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool Step2_Fallback_Wizard_AfterSplashNegated()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (!splashNegatedThisTurn) return false;
             if (Card.Location != CardLocation.Hand) return false;
 
@@ -2174,7 +2168,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool Step2_Fallback_Backup_AfterSplashNegated()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (!splashNegatedThisTurn) return false;
             if (Card.Location != CardLocation.Hand) return false;
 
@@ -2286,7 +2280,7 @@ namespace WindBot.Game.AI.Decks
             if (cost == null) return false;
             foreach (ClientCard m in Enemy.GetMonsters())
             {
-                if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !m.IsDisabled() && Duel.LastChainPlayer != 0)
+                if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !DefaultWouldEffectBeNegated(m) && Duel.LastChainPlayer != 0)
                 {
                     if (Card.Location == CardLocation.Hand)
                     {
@@ -2299,7 +2293,7 @@ namespace WindBot.Game.AI.Decks
             }
             ClientCard LastChainCard = Util.GetLastChainCard();
             if ((LastChainCard == null || LastChainCard.Controller != 1 || LastChainCard.Location != CardLocation.MonsterZone
-                || LastChainCard.IsDisabled() || LastChainCard.IsShouldNotBeTarget() || LastChainCard.IsShouldNotBeSpellTrapTarget()))
+                || !DefaultShouldNegateLastChain() || LastChainCard.IsShouldNotBeTarget() || LastChainCard.IsShouldNotBeSpellTrapTarget()))
                 return false;
 
             if (Card.Location == CardLocation.Hand)
@@ -2344,7 +2338,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool Flow3_BackupIgnister_AfterMakeIt3()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (!madeIt3) return false;
             if (Card.Location != CardLocation.Hand) return false;
 
@@ -2353,7 +2347,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool Flow3_WizardIgnister_AfterMakeIt3()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (!madeIt3) return false;
             if (Card.Location != CardLocation.Hand) return false;
 
@@ -2366,7 +2360,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool RR_SS_FromBanished()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Id != CardId.MalissQ_RedRansom) return false;
             if (Card.Location != CardLocation.Removed) return false;
             if (GetMMZCount() >= 5) return false;
@@ -2406,7 +2400,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool Wicckid_SearchTuner()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (!Bot.HasInDeck(CardId.BackupIgnister)) return false;
             var cost = PickGYCyberseForWicckidCost_Safe();
             if (cost == null)
@@ -2421,14 +2415,14 @@ namespace WindBot.Game.AI.Decks
         }
         private bool LinkDecoder_ReviveFromGY()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Location != CardLocation.Grave) { return false; }
             if (Allied_End) { return false; }
             return true;
         }
         private bool Transcode_ReviveLink3OrLower()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Location != CardLocation.MonsterZone) return false;
 
             var prefer = Bot.Graveyard.GetFirstMatchingCard(c => c.IsCode(CardId.CyberseWicckid))
@@ -2446,7 +2440,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool Allied_NegateBanish()
         {
-            if (DefaultWouldEffectBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
             var allied = Bot.MonsterZone.GetFirstMatchingCard(m => m != null && m.IsCode(CardId.AlliedCodeTalkerIgnister));
             if (allied == null || allied.IsDisabled()) return false;
             bool haveAnyLink = Bot.GetMonsters().Any(m => m != null && m.HasType(CardType.Link) && !m.IsCode(CardId.AlliedCodeTalkerIgnister));
@@ -2489,7 +2483,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Id != CardId.MalissP_Dormouse) return false;
             if (Card.Location != CardLocation.MonsterZone) return false;
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (enemyActivateLancea) return false;
             if (!HasFreeMMZ()) return false;
 
@@ -2552,7 +2546,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool Allied_OnSummonTrigger()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             var me = Bot.MonsterZone.GetFirstMatchingCard(m => m != null && m.IsCode(CardId.AlliedCodeTalkerIgnister));
             if (me == null) return false;
 
@@ -2759,7 +2753,7 @@ namespace WindBot.Game.AI.Decks
         */
         private bool ssFromHandMH()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Location != CardLocation.Hand) return false;
             if (GetMMZCount() > 3) return false;
             if (enemyActivateLancea) return false;
@@ -2819,7 +2813,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool Step1_MH_FromHand()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Location != CardLocation.Hand) return false;
             if (Bot.GetMonsterCount() > 1) return false;
             if (enemyActivateLancea) return false;
@@ -2870,7 +2864,7 @@ namespace WindBot.Game.AI.Decks
         private bool returnFromBanish()
         {
             if (Bot.LifePoints <= 300) return false;
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Location != CardLocation.Removed) return false;
 
             var mh = Bot.Banished.GetFirstMatchingCard(
@@ -2884,7 +2878,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool WB_OnSummon_BanishGY()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Location != CardLocation.MonsterZone) return false;
 
             const int MAX_PICKS = 3;
@@ -3048,7 +3042,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool WB_OnBanished_SelfSS()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Location != CardLocation.Removed) return false;
             if (GetMMZCount() >= 5) return false;
             if (Bot.LifePoints <= 900)
@@ -3071,7 +3065,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool WB_SetMalissTrap()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (ActivateDescription != Util.GetStringId(CardId.MalissQ_WhiteBinder, 1)) return false;
             if (Card.Location != CardLocation.MonsterZone) return false;
 
@@ -3237,7 +3231,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (ActivateDescription != Util.GetStringId(CardId.MalissQ_HeartsCrypter, 0)) return false;
             if (Card.Location != CardLocation.MonsterZone) return false;
-            if (DefaultWouldEffectBeNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
             RefreshNoChainWindows();
 
@@ -3292,7 +3286,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool HC_OnBanished_SpecialSummon()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Location != CardLocation.Removed) return false;
 
             if (GetMMZCount() >= 5)
@@ -3768,7 +3762,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool FirewallBounce_OnOppSummon()
         {
-            if (DefaultCheckWhetherCardIdIsNegated(Card.Id)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (ActivateDescription != Util.GetStringId(CardId.FirewallDragon, 0))
                 return false;
 

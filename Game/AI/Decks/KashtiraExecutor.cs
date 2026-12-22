@@ -416,7 +416,7 @@ namespace WindBot.Game.AI.Decks
             // negate before effect used
             foreach (ClientCard m in Enemy.GetMonsters())
             {
-                if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !m.IsDisabled() && Duel.LastChainPlayer != 0)
+                if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !DefaultWouldEffectBeNegated(m) && Duel.LastChainPlayer != 0)
                 {
                     if (Card.Location == CardLocation.Hand)
                     {
@@ -460,7 +460,7 @@ namespace WindBot.Game.AI.Decks
                 }
             }
             if ((LastChainCard == null || LastChainCard.Controller != 1 || LastChainCard.Location != CardLocation.MonsterZone
-                || LastChainCard.IsDisabled() || LastChainCard.IsShouldNotBeTarget() || LastChainCard.IsShouldNotBeSpellTrapTarget()))
+                || !DefaultShouldNegateLastChain() || LastChainCard.IsShouldNotBeTarget() || LastChainCard.IsShouldNotBeSpellTrapTarget()))
                 return false;
             // negate monsters
             if (is_should_not_negate() && LastChainCard.Location == CardLocation.MonsterZone) return false;
@@ -935,7 +935,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool KashtiraAriseHeartEffect()
         {
-            if (Card.IsDisabled()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (ActivateDescription == Util.GetStringId(CardId.KashtiraAriseHeart, 1))
             {
                 return true;
@@ -1102,7 +1102,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool KashtiraFenrirEffect()
         {
-            if (Card.IsDisabled()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (ActivateDescription == Util.GetStringId(CardId.KashtiraFenrir, 1))
             {
                 IList<int> cardsId = new List<int>();
@@ -1272,7 +1272,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool KashtiraUnicornEffect()
         {
-            if (Card.IsDisabled()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (ActivateDescription == Util.GetStringId(CardId.KashtiraUnicorn, 1))
             {
                 if ((!Bot.HasInHand(CardId.KashtiraPapiyas) && !active_KashtiraPapiyas_1)

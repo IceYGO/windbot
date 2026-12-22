@@ -576,7 +576,7 @@ namespace WindBot.Game.AI.Decks
                     stage_locked = null;
                     return true;
                 }
-                if (Enemy.GetMonsterCount() > 0 && Util.GetBestEnemyMonster().Attack >= Util.GetBestAttack(Bot) && !Bot.HasInHand(CardId.White) && !DefaultCheckWhetherCardIdIsNegated(CardId.White))
+                if (Enemy.GetMonsterCount() > 0 && Util.GetBestEnemyMonster().Attack >= Util.GetBestAttack(Bot) && !Bot.HasInHand(CardId.White) && !DefaultIsEffectLikelyToBeNegated(CardId.White, CardLocation.Hand))
                 {
                     AI.SelectCard(CardId.White, CardId.Yellow, CardId.Pink, CardId.Red);
                     stage_locked = null;
@@ -609,17 +609,17 @@ namespace WindBot.Game.AI.Decks
 
         public bool Hand_act_eff()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: Card.IsCode(CardId.Ghost))) return false;
             if (Card.IsCode(CardId.Urara) && Util.GetLastChainCard().HasSetcode(0x11e) && Util.GetLastChainCard().Location == CardLocation.Hand) // Danger! archtype hand effect
                 return false;
             if (Card.IsCode(CardId.Urara) && Bot.HasInHand(CardId.LockBird) && Bot.HasInSpellZone(CardId.Re)) return false;
             if (Card.IsCode(CardId.Ghost) && Card.Location == CardLocation.Hand && Bot.HasInMonstersZone(CardId.Ghost)) return false;
-            return (Duel.LastChainPlayer == 1);
+            return (DefaultShouldNegateLastChain());
         }
 
         public bool Exterio_counter()
         {
-            if (Duel.LastChainPlayer == 1)
+            if (DefaultShouldNegateLastChain())
             {
                 AI.SelectCard(Useless_List());
                 return true;
@@ -629,7 +629,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool G_act()
         {
-            return Duel.Player == 1 && !DefaultCheckWhetherCardIsNegated(Card);
+            return Duel.Player == 1 && !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         public bool Pink_eff()
@@ -732,7 +732,7 @@ namespace WindBot.Game.AI.Decks
         public bool Red_ss()
         {
             if ((Util.ChainContainsCard(CardId.DarkHole) || Util.ChainContainsCard(_CardId.InterruptedKaijuSlumber) || Util.ChainContainsCard(_CardId.TorrentialTribute)) && Util.ChainContainsCard(CardId.Red)) return false;
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Duel.LastChainPlayer == 0 && Util.GetLastChainCard().IsCode(CardId.Red))
             {
                 foreach (ClientCard m in Bot.GetMonsters())
@@ -889,7 +889,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool White_eff()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Duel.Phase >= DuelPhase.Main2) return false;
             if (Duel.Phase > DuelPhase.Main1 && Duel.Phase < DuelPhase.Main2)
             {
@@ -946,7 +946,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool LockBird_act()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Duel.Player == 0 || lockbird_used) return false;
             lockbird_useful = true;
             if (Bot.HasInSpellZone(CardId.Re))
@@ -985,7 +985,7 @@ namespace WindBot.Game.AI.Decks
                 }
                 return false;
             }
-            if (Bot.HasInHand(CardId.Pink) && DefaultCheckWhetherCardIdIsNegated(CardId.Pink))
+            if (Bot.HasInHand(CardId.Pink) && DefaultIsEffectLikelyToBeNegated(CardId.Pink, CardLocation.Hand))
             {
                 AI.SelectCard(CardId.Pink);
                 return true;
@@ -1646,7 +1646,7 @@ namespace WindBot.Game.AI.Decks
             {
                 ClientCard white = Bot.Hand.FirstOrDefault(card => card.IsCode(CardId.White));
                 if (IsTrickstar(attacker) && white != null && !white_eff_used
-                    && !DefaultIsCardNameNegated(CardId.White))
+                    && !DefaultIsEffectLikelyToBeNegated(CardId.White, CardLocation.Hand))
                     attacker.RealPower += attacker.Attack;
             }
             return base.OnPreBattleBetween(attacker, defender);

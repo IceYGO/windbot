@@ -181,7 +181,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool Trooper()
         {
-            if (Card.IsDisabled() || Bot.Deck.Count <= 4)
+            if (DefaultIsEffectLikelyToBeNegated(Card) || Bot.Deck.Count <= 4)
                 return false;
             AI.SelectNumber(3);
             return true;
@@ -222,9 +222,9 @@ namespace WindBot.Game.AI.Decks
 
         private bool Lonefire()
         {
-            if (Card.IsDisabled())
+            if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true))
                 return false;
-            ClientCard dandy = Bot.GetFaceupMonsters().FirstOrDefault(c => c.IsCode(CardId.Dandy));
+            ClientCard dandy = DefaultIsEffectLikelyToBeNegated(Card) ? null : Bot.GetFaceupMonsters().FirstOrDefault(c => c.IsCode(CardId.Dandy));
             bool tune = dandy != null || CanTune(1, tribute: Card);
             if (!Bot.HasInDeck(CardId.Lonefire, CardId.Dandy) && !tune)
                 return false;

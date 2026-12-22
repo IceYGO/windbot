@@ -1922,7 +1922,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool EvaEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             List<ClientCard> cards = Bot.GetGraveyardMonsters().Where(card => card != null && card.HasAttribute(CardAttribute.Light) && card.HasRace(CardRace.Fairy) && card != Card).ToList();
             if (cards.Count <= 0) return false;
             activate_Eva = true;
@@ -1958,7 +1958,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool MudoratheSwordOracleEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(
+            if (DefaultIsEffectLikelyToBeNegated(
                 Card, leavesFieldAsCost: Card.Location == CardLocation.MonsterZone)) return false;
             if (Card.Location == CardLocation.Hand)
             {
@@ -2157,7 +2157,7 @@ namespace WindBot.Game.AI.Decks
             }
             else
             {
-                if (Card.IsDisabled()) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 //activate_TearlamentsRulkallos_1 = true;
                 return true;
             }
@@ -2295,7 +2295,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (ActivateDescription == Util.GetStringId(CardId.TearlamentsKitkallos, 1))
             {
-                if (Card.IsDisabled()) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 if (AllActivated() && !Bot.HasInGraveyard(CardId.TearlamentsKaleidoHeart) && !Bot.HasInGraveyard(CardId.TearlamentsRulkallos)
                     && !Bot.HasInGraveyard(CardId.TearlamentsKitkallos)) return false;
                 if(Bot.HasInMonstersZone(CardId.ElShaddollWinda,true,false,true)) AI.SelectCard(CardId.ElShaddollWinda);
@@ -2333,7 +2333,7 @@ namespace WindBot.Game.AI.Decks
             }
             else
             {
-                if (Card.IsDisabled()) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 if (!IS_YGOPRO) select_TearlamentsKitkallos = true;
                 activate_TearlamentsKitkallos_1 = true;
                 return true;

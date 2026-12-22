@@ -1009,7 +1009,7 @@ namespace WindBot.Game.AI.Decks
                 && c.IsFaceup()
                 && c.IsCode(CardId.OfficiatorOfDoomSamuel));
             if (samuel == null || samuel.IsDisabled()
-                || DefaultWouldEffectBeNegated(samuel)
+                || DefaultIsEffectLikelyToBeNegated(samuel)
                 || samuel.Overlays == null || samuel.Overlays.Count <= 0)
             {
                 return null;
@@ -1752,13 +1752,8 @@ namespace WindBot.Game.AI.Decks
 
         private bool IsOpponentChainWorthNegating(ClientCard card)
         {
-            if (card == null || card.Controller != 1 || card.IsDisabled())
-                return false;
-            if (currentNegateCardList.Contains(card))
-                return false;
-
-
-            return true;
+            return card != null && !currentNegateCardList.Contains(card)
+                && Duel.CurrentChainInfo.Any(info => info.RelatedCard == card && DefaultShouldNegateLastChain(info));
         }
 
         private List<ClientCard> GetEnemyFieldPriority(IEnumerable<ClientCard> source = null, bool targetableOnly = true)
@@ -1843,7 +1838,7 @@ namespace WindBot.Game.AI.Decks
                 && card.Controller == 1
                 && card.Location == CardLocation.MonsterZone
                 && card.IsFaceup()
-                && !card.IsDisabled()
+                && !DefaultWouldEffectBeNegated(card)
                 && card.IsCode(
                     CardId.Varudras,
                     CardId.EvolzarLars,
@@ -5118,7 +5113,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool GhostBelleActivate()
         {
-            if (!CanUseEarthMonsterEffects() || DefaultWouldEffectBeNegated(Card))
+            if (!CanUseEarthMonsterEffects() || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             return DefaultGhostBelleAndHauntedMansion();
         }
@@ -5148,7 +5143,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool DominusImpulseActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
 
@@ -5170,13 +5165,13 @@ namespace WindBot.Game.AI.Decks
 
         private bool VortexOfTimeActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card) || Duel.LastChainPlayer != 1)
+            if (DefaultIsEffectLikelyToBeNegated(Card) || Duel.LastChainPlayer != 1)
                 return false;
             if (!HasFaceupCall() || !Bot.GetMonsters().Any(IsZombie))
                 return false;
 
             ClientCard last = Util.GetLastChainCard();
-            if (last == null || last.IsDisabled())
+            if (last == null || !DefaultShouldNegateLastChain())
                 return false;
 
             int ourZombieCount = Bot.GetMonsters().Count(IsZombie);
@@ -5190,7 +5185,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool DoomkingBalerdrochActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
 
@@ -5202,7 +5197,7 @@ namespace WindBot.Game.AI.Decks
                 return false;
 
 
-            if (Duel.LastChainPlayer == 1 && Duel.CurrentChain.Count > 0 && !last.IsDisabled())
+            if (DefaultShouldNegateLastChain())
             {
                 doomkingOptionPending = true;
                 doomkingPreferNegate = true;
@@ -5220,7 +5215,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool VarudrasActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             if (IsFriendlyChainInProgress())
             {
@@ -5245,6 +5240,7 @@ namespace WindBot.Game.AI.Decks
                 && (ActivateDescription == negateOrBattleDesc
                     || ActivateDescription == -1))
             {
+                if (!DefaultShouldNegateLastChain()) return false;
                 ClientCard last = Util.GetLastChainCard();
                 if (!CanVarudrasNegateCurrentChain())
                 {
@@ -5303,7 +5299,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool EvolzarLarsActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card) || Duel.LastChainPlayer != 1)
+            if (DefaultIsEffectLikelyToBeNegated(Card) || !DefaultShouldNegateLastChain())
                 return false;
             return Enemy.GetMonsters().Any(c => c.IsFaceup() && !c.IsDisabled() && !c.IsShouldNotBeTarget())
                 || Enemy.GetSpells().Any(c => c.IsFaceup() && !c.IsDisabled() && !c.IsShouldNotBeTarget());
@@ -5312,7 +5308,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool TerraformingActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card) || !DefaultCheckWhetherBotCanSearch())
+            if (DefaultIsEffectLikelyToBeNegated(Card) || !DefaultCheckWhetherBotCanSearch())
                 return false;
             if (Bot.HasInHand(CardId.DeltaOfInvitation)
                 || Bot.HasInSpellZone(CardId.DeltaOfInvitation, faceUp: true))
@@ -5325,7 +5321,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool DeltaOfInvitationActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (Card.Location == CardLocation.SpellZone && Card.IsFaceup())
@@ -5359,7 +5355,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool EctoplasmicFortificationActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (Bot.GetMonsterCount() == 0 && DefaultCheckWhetherBotCanSearch())
@@ -5385,7 +5381,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool StareOfTheSnakeHairHandActivate()
         {
-            if (Card.Location != CardLocation.Hand || DefaultWouldEffectBeNegated(Card))
+            if (Card.Location != CardLocation.Hand || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
 
@@ -5409,7 +5405,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool StareOfTheSnakeHairFieldActivate()
         {
-            if (Card.Location != CardLocation.MonsterZone || DefaultWouldEffectBeNegated(Card))
+            if (Card.Location != CardLocation.MonsterZone || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (pendingSnakehairDisableTarget != null)
@@ -5431,7 +5427,7 @@ namespace WindBot.Game.AI.Decks
         private bool PumpkingHandActivate()
         {
             if (Card.Location != CardLocation.Hand
-                || DefaultWouldEffectBeNegated(Card)
+                || DefaultIsEffectLikelyToBeNegated(Card)
                 || HasConfirmedOpenStateBattleLethal())
             {
                 return false;
@@ -5472,7 +5468,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool PumpkingSummonActivate()
         {
-            if (Card.Location != CardLocation.MonsterZone || DefaultWouldEffectBeNegated(Card))
+            if (Card.Location != CardLocation.MonsterZone || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             if (!HasOpenMainMonsterZone() || pumpkingSummonEffectAttempted)
                 return false;
@@ -5650,7 +5646,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool FoolishBurialActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card) || HasImmediatePumpkingActionPending()
+            if (DefaultIsEffectLikelyToBeNegated(Card) || HasImmediatePumpkingActionPending()
                 || eldlichRouteRank10CommitPending)
                 return false;
 
@@ -5726,7 +5722,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool HublotActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             int xyzDescription = Util.GetStringId(Card.Id, 2);
@@ -5888,7 +5884,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool OfficiatingReverieActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (Card.Location == CardLocation.Hand)
@@ -5951,7 +5947,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool ArmyOfTheHauntedActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             if (eldlichRouteRank10CommitPending)
             {
@@ -6008,7 +6004,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool CallOfTheHauntedActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card) || !HasOpenMainMonsterZone())
+            if (DefaultIsEffectLikelyToBeNegated(Card) || !HasOpenMainMonsterZone())
                 return false;
             if (Duel.Player == 1 && IsFriendlyChainInProgress())
             {
@@ -6172,7 +6168,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool MezukiActivate()
         {
-            if (!CanUseEarthMonsterEffects() || DefaultWouldEffectBeNegated(Card)
+            if (!CanUseEarthMonsterEffects() || DefaultIsEffectLikelyToBeNegated(Card)
                 || eldlichRouteRank10CommitPending)
                 return false;
             if (Card.Location != CardLocation.Grave || !HasOpenMainMonsterZone())
@@ -6214,7 +6210,7 @@ namespace WindBot.Game.AI.Decks
                 return false;
 
 
-            if (DefaultWouldEffectBeNegated(Card)
+            if (DefaultIsEffectLikelyToBeNegated(Card)
                 || Card.Location != CardLocation.Grave
                 || vampireGraceReviveCommittedThisTurn
                 || Duel.Player != 0
@@ -6240,7 +6236,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool ChangshiTheSpiridaoActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (Card.Location == CardLocation.MonsterZone)
@@ -6265,7 +6261,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool EldlichTheGoldenLordActivate()
         {
-            if (!CanUseLightMonsterEffects() || DefaultWouldEffectBeNegated(Card))
+            if (!CanUseLightMonsterEffects() || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             bool hasHandSpellTrapCost = Bot.Hand.Any(c => c != Card
@@ -6321,7 +6317,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool GreatMammothActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (pendingMammothDestroyTarget != null)
@@ -6963,7 +6959,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool PumpkingGreatGhostKingActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             int searchDescription = Util.GetStringId(CardId.PumpkingTheGreatGhostKing, 1);
@@ -7004,7 +7000,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool DhampirVampireSheridanActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (Card.Location == CardLocation.MonsterZone
@@ -7025,7 +7021,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool OfficiatorOfDoomSamuelActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (Card.Location == CardLocation.Grave)
@@ -7125,7 +7121,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool WollowActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card) || Enemy.Graveyard.Count == 0
+            if (DefaultIsEffectLikelyToBeNegated(Card) || Enemy.Graveyard.Count == 0
                 || IsFriendlyChainInProgress())
             {
                 return false;
@@ -7180,7 +7176,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool TheUndyingLegionActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card) || Duel.Player != 1)
+            if (DefaultIsEffectLikelyToBeNegated(Card) || Duel.Player != 1)
                 return false;
             if (IsFriendlyChainInProgress())
             {
@@ -7206,7 +7202,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool FallenAngelActivate()
         {
-            bool activate = Card.Location == CardLocation.Grave && !DefaultWouldEffectBeNegated(Card);
+            bool activate = Card.Location == CardLocation.Grave && !DefaultIsEffectLikelyToBeNegated(Card);
             if (activate && eldlichRouteRank10CommitPending)
                 DebugRoute("ACCEPT Fallen Angel GY trigger: summon Mad Golden for Rank 10 line");
             return activate;
@@ -7246,7 +7242,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool EldlichTheMadGoldenLordActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card) || eldlichRouteRank10CommitPending)
+            if (DefaultIsEffectLikelyToBeNegated(Card) || eldlichRouteRank10CommitPending)
                 return false;
             return Bot.GetMonsters().Any(c => c != Card && IsZombie(c))
                 && GetMadGoldenSafeControlTarget() != null;
@@ -7254,7 +7250,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool FlyingMaryActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (Card.Location == CardLocation.MonsterZone)
@@ -7299,7 +7295,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool VampireSuckerActivate()
         {
-            if (DefaultWouldEffectBeNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
 

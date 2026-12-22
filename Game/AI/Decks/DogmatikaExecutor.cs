@@ -393,14 +393,9 @@ namespace WindBot.Game.AI.Decks
         public List<ClientCard> GetMonsterListForTargetNegate(bool canBeMonsterTarget = false, bool canBeTrapTarget = false)
         {
             List<ClientCard> resultList = new List<ClientCard>();
-            if (DefaultIsEffectLikelyToBeNegated(Card))
-            {
-                return resultList;
-            }
-
             // negate before used
             ClientCard target = Enemy.MonsterZone.FirstOrDefault(card => card?.Data != null
-                    && card.IsMonsterShouldBeDisabledBeforeItUseEffect() && card.IsFaceup() && !card.IsShouldNotBeTarget()
+                    && card.IsMonsterShouldBeDisabledBeforeItUseEffect() && !DefaultWouldEffectBeNegated(card) && card.IsFaceup() && !card.IsShouldNotBeTarget()
                     && (!canBeMonsterTarget || !card.IsShouldNotBeMonsterTarget()) && (!canBeTrapTarget || !card.IsShouldNotBeSpellTrapTarget())
                     && !currentNegateMonsterList.Contains(card));
             if (target != null)
@@ -409,10 +404,9 @@ namespace WindBot.Game.AI.Decks
             }
 
             // negate monster effect on the field
-            foreach (ClientCard chainingCard in Duel.CurrentChain)
+            foreach (ClientCard chainingCard in DefaultGetChainingMonstersToNegate())
             {
-                if (chainingCard.Location == CardLocation.MonsterZone && chainingCard.Controller == 1 && !chainingCard.IsDisabled()
-                && (!canBeMonsterTarget || !chainingCard.IsShouldNotBeMonsterTarget()) && (!canBeTrapTarget || !chainingCard.IsShouldNotBeSpellTrapTarget())
+                if ((!canBeMonsterTarget || !chainingCard.IsShouldNotBeMonsterTarget()) && (!canBeTrapTarget || !chainingCard.IsShouldNotBeSpellTrapTarget())
                 && !chainingCard.IsShouldNotBeTarget() && !currentNegateMonsterList.Contains(chainingCard))
                 {
                     resultList.Add(chainingCard);
@@ -461,7 +455,7 @@ namespace WindBot.Game.AI.Decks
         {
             ClientCard selectResult = null;
             // Ntss
-            if (baseAtk <= 2500 && Bot.HasInExtra(CardId.ElderEntityNtss) && !DefaultIsCardNameNegated(CardId.ElderEntityNtss))
+            if (baseAtk <= 2500 && Bot.HasInExtra(CardId.ElderEntityNtss) && !DefaultIsEffectLikelyToBeNegated(CardId.ElderEntityNtss, CardLocation.Grave))
             {
                 List<ClientCard> destroyList = GetNormalEnemyTargetList(true, false);
                 if (destroyList.Count() > 0)
@@ -478,7 +472,7 @@ namespace WindBot.Game.AI.Decks
             }
 
             // Garura
-            if (baseAtk <= 1500 && Bot.HasInExtra(CardId.GaruraWingsOfResonantLife) && !DefaultIsCardNameNegated(CardId.GaruraWingsOfResonantLife)
+            if (baseAtk <= 1500 && Bot.HasInExtra(CardId.GaruraWingsOfResonantLife) && !DefaultIsEffectLikelyToBeNegated(CardId.GaruraWingsOfResonantLife, CardLocation.Grave)
                 && !activatedCardIdList.Contains(CardId.GaruraWingsOfResonantLife) && DefaultCheckWhetherBotCanDraw())
             {
                 selectResult = Bot.ExtraDeck.FirstOrDefault(card => card.IsCode(CardId.GaruraWingsOfResonantLife));
@@ -489,7 +483,7 @@ namespace WindBot.Game.AI.Decks
             }
 
             // Ash Dragon
-            if (baseAtk <= 2500 && Bot.HasInExtra(CardId.TitanikladTheAshDragon) && !DefaultIsCardNameNegated(CardId.TitanikladTheAshDragon)
+            if (baseAtk <= 2500 && Bot.HasInExtra(CardId.TitanikladTheAshDragon) && !DefaultIsEffectLikelyToBeNegated(CardId.TitanikladTheAshDragon, CardLocation.Grave)
                 && !discardExtraThisTurn.Contains(CardId.TitanikladTheAshDragon) && DefaultCheckWhetherBotCanSearch())
             {
                 bool successFlag = !activatedCardIdList.Contains(CardId.DogmatikaEcclesia) && Bot.HasInDeck(CardId.DogmatikaEcclesia);

@@ -187,7 +187,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool PotOfDesireseff()
         {
-            return Bot.Deck.Count > 14 && !DefaultWouldEffectBeNegated(Card);
+            return Bot.Deck.Count > 14 && !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         // activate of PotofExtravagance
