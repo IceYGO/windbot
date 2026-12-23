@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using YGOSharp.OCGWrapper;
 using YGOSharp.OCGWrapper.Enums;
 using WindBot;
 using WindBot.Game;
@@ -14,6 +15,7 @@ namespace WindBot.Game.AI.Decks
         public class CardId
         {
             public const int NibiruThePrimalBeing = 27204311;
+            public const int PrimalBeingToken = 27204312;
             public const int AmazonessWarChief = 50486289;
             public const int AmazonessFighterInstantKillDance = 44618916;
             public const int HarpieLadyAlluringDance = 17101624;
@@ -45,6 +47,7 @@ namespace WindBot.Game.AI.Decks
             public const int UnderworldGoddessOfTheClosedWorld = 98127546;
             public const int DragunityLordGeorgius = 70522875;
             public const int CrystronHalqifibraxPrism = 65400671;
+            public const int PrismToken = 65400672;
             public const int SPLittleKnight = 29301450;
             public const int CrossSheep = 50277355;
             public const int CherubiniEbonAngelOfTheBurningAbyss = 58699500;
@@ -145,6 +148,13 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.CrystronHalqifibraxPrism, PrismEffect);
             AddExecutor(ExecutorType.Activate, CardId.CrossSheep, CrossSheepEffect);
             AddExecutor(ExecutorType.Activate, CardId.TornadoDragon, TornadoEffect);
+            // Recheck removal after a response to Call, before any new material plays.
+            AddExecutor(ExecutorType.Activate, Rescue, () => Card.Location == CardLocation.SpellZone &&
+                CallNeedsRemoval() && RescueEnemyTarget(Enemy.GetMonsters()) != null && RescueEffect());
+            AddExecutor(ExecutorType.Activate, Formation, () => CallNeedsRemoval() &&
+                Bot.GetMonsters().Any(IsRescueEnabler) && FormationEffect());
+            AddExecutor(ExecutorType.GoToBattlePhase, () => _callAttackRestriction &&
+                _callSweeper != null && CanPlanBattle() && CanPlanAttack(_callSweeper));
             AddExecutor(ExecutorType.Activate, CardId.ZapperShrimp, ShrimpEffect);
             AddExecutor(ExecutorType.Activate, Fighter, FighterEffect);
             AddExecutor(ExecutorType.Activate, Princess, PrincessEffect);
@@ -170,12 +180,13 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.Number60DugaresTheTimeless, DugaresEffect);
             AddExecutor(ExecutorType.SpSummon, CardId.CherubiniEbonAngelOfTheBurningAbyss, OpeningCherubiniSummon);
             AddExecutor(ExecutorType.Activate, CardId.CherubiniEbonAngelOfTheBurningAbyss, CherubiniEffect);
-            AddExecutor(ExecutorType.SpSummon, CardId.DragunityLordGeorgius, GeorgiusSummon);
+            AddExecutor(ExecutorType.SpSummon, CardId.DragunityLordGeorgius, PrismGeorgiusSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.CrystronHalqifibraxPrism, OpeningPrismSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.BaronneDeFleur, OpeningBaronneSummon);
-            AddExecutor(ExecutorType.Activate, Call, CallEffect);
+            AddExecutor(ExecutorType.Activate, Call, CallSearchEffect);
             AddExecutor(ExecutorType.Activate, Mirror, () => Card.Location != CardLocation.Grave && !SearchLocked());
-            AddExecutor(ExecutorType.SpellSet, Rescue, () => !Bot.HasInSpellZone(Rescue));
+            AddExecutor(ExecutorType.SpellSet, Rescue, () => !Bot.HasInSpellZone(Rescue) &&
+                Bot.GetSpellCountWithoutField() < 5);
             AddExecutor(ExecutorType.Activate, Rescue, RescueEffect);
             AddExecutor(ExecutorType.Activate, Harpie, HarpieFromHand);
             // Keep Harpie in hand to dodge targeting or return Fighter after a failed Mirror.
@@ -206,7 +217,9 @@ namespace WindBot.Game.AI.Decks
                 AddExecutor(ExecutorType.SpellSet, id, DefensiveSet);
             AddExecutor(ExecutorType.SpSummon, CardId.TornadoDragon, TornadoFallbackSummon);
             AddExecutor(ExecutorType.MonsterSet, DefensiveMonsterSet);
-            AddExecutor(ExecutorType.Repos, DefaultMonsterRepos);
+            AddExecutor(ExecutorType.Repos, AmazonessRepos);
+            // Evaluate the final board only after all summons, fusion effects and position changes.
+            AddExecutor(ExecutorType.Activate, Call, CallMultiAttackEffect);
         }
 
         public override bool OnSelectHand()
@@ -259,6 +272,8 @@ namespace WindBot.Game.AI.Decks
             base.OnMove(card, previousControler, previousLocation, currentControler, currentLocation);
             if (card == _callSweeper && (currentControler != 0 || currentLocation != (int)CardLocation.MonsterZone))
                 _callSweeper = null;
+            if (card == _pendingCallSweeper && (currentControler != 0 || currentLocation != (int)CardLocation.MonsterZone))
+                _pendingCallSweeper = null;
         }
 
         // The core records a successful Normal Summon in LastSummonedCards but
@@ -294,9 +309,9 @@ namespace WindBot.Game.AI.Decks
                 _harpieUsed |= card.IsCode(Harpie);
             }
             if (Duel.LastChainLocation == CardLocation.SpellZone)
-                _usedSearch.Add(card.Id);
+                _usedSearch.Add(card.GetNonAltartCode());
             if (Duel.LastChainLocation == CardLocation.MonsterZone && card.IsCode(Chief, Harpie))
-                _usedSearch.Add(card.Id);
+                _usedSearch.Add(card.GetNonAltartCode());
             if (Duel.LastChainLocation == CardLocation.MonsterZone && card.IsCode(CardId.DominusteerRosepamela))
                 _usedSearch.Add(CardId.DominusteerRosepamela);
             if (Duel.LastChainLocation == CardLocation.Grave && card.IsCode(Mirror))
@@ -364,8 +379,11 @@ namespace WindBot.Game.AI.Decks
                     _callSweeper = _pendingCallSweeper != null && _pendingCallSweeper.Controller == 0 &&
                         _pendingCallSweeper.Location == CardLocation.MonsterZone ? _pendingCallSweeper : null;
                 }
+                // S:P's summon trigger targets one card. Its quick effect targets two.
                 _noDirectAttack |= info.IsActivateCode(CardId.SPLittleKnight) &&
-                    info.ActivateDescription == Util.GetStringId(CardId.SPLittleKnight, 0);
+                    (info.ActivateDescription == Util.GetStringId(CardId.SPLittleKnight, 0) ||
+                     info.ActivateDescription != Util.GetStringId(CardId.SPLittleKnight, 1) &&
+                     info.Targets.Count == 1);
             }
         }
 
@@ -739,7 +757,9 @@ namespace WindBot.Game.AI.Decks
                 info.Targets.Any(c => own.Contains(c) && c.IsCode(Sword, Augusta, CardId.BaronneDeFleur)));
             bool window = Duel.CurrentChain.Count == 0 || urgent || Duel.Phase == DuelPhase.Main2;
             int advantage = enemy.Count + enemy.Count(IsThreat) - own.Count -
-                own.Count(c => !c.IsDisabled() && c.IsCode(Sword, Augusta, CardId.BaronneDeFleur));
+                own.Count(c => !c.IsDisabled() && (c.IsCode(Augusta) ||
+                    c.IsCode(Sword) && !_swordNegate || c.IsCode(CardId.BaronneDeFleur) && !_baronneNegateUsed ||
+                    c.IsCode(CardId.DragunityLordGeorgius) && c.EquipCards.Count > 0));
             if (Duel.Player == 0)
                 return window && enemy.Count >= 3 && enemy.Count(IsThreat) >= 2 && advantage >= 4;
             return window && enemy.Count >= 2 && (advantage >= 2 || urgent && advantage > 0);
@@ -907,13 +927,13 @@ namespace WindBot.Game.AI.Decks
         private ClientCard LowValueCost(ClientCard source)
         {
             bool needsMainZone = Bot.GetMonstersInMainZone().Count >= 5 && source.IsCode(Princess);
-            var field = Bot.GetMonstersInMainZone().Where(c => c != source && !c.IsCode(Sword, Augusta,
+            var field = Bot.GetMonstersInMainZone().Where(c => c != source && c != _callSweeper && !c.IsCode(Sword, Augusta,
                 CardId.BaronneDeFleur, CardId.DragunityLordGeorgius, CardId.SPLittleKnight));
             ClientCard expendable = field.Where(c => c.IsDisabled() || _usedSearch.Contains(c.Id) &&
                 (!c.IsCode(Caster) || _casterFusion)).OrderBy(c => c.Attack).FirstOrDefault();
             if (needsMainZone)
                 return expendable;
-            return Bot.Hand.FirstOrDefault(c => c != source && Bot.Hand.Count(h => h.IsCode(c.Id)) > 1)
+            return Bot.Hand.FirstOrDefault(c => c != source && Bot.Hand.Any(h => h != c && h.CurrentCode == c.CurrentCode))
                 ?? Bot.Hand.FirstOrDefault(c => c != source &&
                     (c.IsCode(CardId.MulcharmyFuwalos) && Bot.GetFieldCount() > 0 ||
                      _purgeHandLock && c.IsCode(CardId.AshBlossomJoyousSpring)))
@@ -1011,7 +1031,10 @@ namespace WindBot.Game.AI.Decks
             }
             if (Card.IsDisabled() || !OwnMain())
                 return false;
-            int send = !HasRevivalTuner() ? CherubiniTuners.FirstOrDefault(id => Bot.HasInDeck(id)) : 0;
+            int send = 0;
+            if (!HasRevivalTuner())
+                send = Bot.HasInHand(CardId.DominusPurge) && Bot.HasInDeck(CardId.AshBlossomJoyousSpring)
+                    ? CardId.AshBlossomJoyousSpring : CherubiniTuners.FirstOrDefault(id => Bot.HasInDeck(id));
             if (send == 0 && !OpeningLinkEngine())
                 send = !Bot.HasInGraveyard(Caster) && Bot.HasInDeck(Caster) ? Caster :
                     !Bot.HasInGraveyard(Princess) && Bot.HasInDeck(Princess) ? Princess : 0;
@@ -1199,7 +1222,7 @@ namespace WindBot.Game.AI.Decks
             AI.SelectMaterials(materials, hint);
             if (Type == ExecutorType.SpSummon)
             {
-                _plannedExtraSummon = Card.Id;
+                _plannedExtraSummon = Card.GetNonAltartCode();
                 _plannedExtraMaterials = materials.ToList();
             }
             return true;
@@ -1440,14 +1463,19 @@ namespace WindBot.Game.AI.Decks
             return false;
         }
 
-        private bool GeorgiusSummon()
+        private bool PrismGeorgiusSummon()
         {
             ClientCard prism = Bot.GetMonsters().FirstOrDefault(c => c.IsFaceup() &&
                 c.IsCode(CardId.CrystronHalqifibraxPrism));
             ClientCard luin = Bot.GetMonsters().FirstOrDefault(c => c.IsFaceup() && c.IsCode(CardId.DragunityKnightLuin));
             ClientCard shrimp = Bot.GetMonsters().FirstOrDefault(c => c.IsFaceup() && c.IsCode(CardId.ZapperShrimp));
             ClientCard tuner = shrimp ?? luin;
-            if (prism != null && tuner != null && SelectExtraMaterials(new[] { prism, tuner }, HintMsg.LinkMaterial))
+            return prism != null && tuner != null && SelectExtraMaterials(new[] { prism, tuner }, HintMsg.LinkMaterial);
+        }
+
+        private bool GeorgiusSummon()
+        {
+            if (PrismGeorgiusSummon())
                 return true;
             if (OpeningLinkEngine() && !_prismUsed && IdleCanSummonExtra(CardId.CrystronHalqifibraxPrism))
                 return false;
@@ -1488,7 +1516,7 @@ namespace WindBot.Game.AI.Decks
                     (!c.IsCode(Fighter) || CanAccessFormation() || CanRecoverFighter() || CanSearchFighterForSheep()))
                     .OrderBy(c => c.IsCode(Fighter)).ToList();
                 foreach (ClientCard first in bodies)
-                    foreach (ClientCard second in bodies.Where(c => c != first && !c.IsCode(first.Id)))
+                    foreach (ClientCard second in bodies.Where(c => c.CurrentCode != first.CurrentCode))
                         if (SelectExtraMaterials(new[] { first, second }, HintMsg.LinkMaterial))
                             return true;
             }
@@ -1518,7 +1546,7 @@ namespace WindBot.Game.AI.Decks
                 return false;
             var spare = SpareMaterials().Where(c => !c.HasType(CardType.Link)).ToList();
             foreach (ClientCard first in spare)
-                foreach (ClientCard second in spare.Where(c => c != first && !c.IsCode(first.Id)))
+                foreach (ClientCard second in spare.Where(c => c.CurrentCode != first.CurrentCode))
                 {
                     int remaining = Bot.Hand.Concat(Bot.GetMonsters()).Count(c =>
                         c != first && c != second && c.IsCode(Caster, Chief, Fighter, Princess));
@@ -1531,11 +1559,34 @@ namespace WindBot.Game.AI.Decks
             return false;
         }
 
+        private bool ReserveSheepRevival(int linkedZones)
+        {
+            if (Duel.Player != 0 || Duel.Turn <= 1 || StopFeedingDraws(CardLocation.Grave) ||
+                Bot.GetMonsters().Any(c => c.IsFaceup() && c.HasType(CardType.Fusion) &&
+                    (linkedZones & (1 << c.Sequence)) != 0))
+                return false;
+            bool mirrorLive = !_mirrorFusion && (Bot.HasInGraveyard(Mirror) ||
+                UnusedSpell(Mirror) && !SearchLocked() && Bot.HasInDeck(Harpie) &&
+                !DefaultCheckWhetherBotWillBeBanished(CardType.Spell, CardLocation.SpellZone));
+            bool fusionSource = !_casterFusion && Bot.HasInMonstersZone(Caster, true, false, true) || mirrorLive;
+            var amazoness = Bot.Hand.Concat(Bot.GetMonsters())
+                .Where(c => c.IsMonster() && c.HasSetcode(0x4)).ToList();
+            bool canMakeFusion = amazoness.Count >= 2 &&
+                (Bot.HasInExtra(Sword) ||
+                 Bot.HasInExtra(Augusta) && amazoness.Any(c => c.HasType(CardType.Fusion)));
+            return fusionSource && CanFuse() && canMakeFusion &&
+                Bot.Graveyard.Any(c => c.IsMonster() && c.IsCanRevive() && c.Data != null &&
+                    c.Data.Level >= 1 && c.Data.Level <= 4);
+        }
+
         private bool CrossSheepEffect()
         {
             if (Card.IsDisabled())
                 return false;
             int linkedZones = Card.GetLinkedZones();
+            if (ReserveSheepRevival(linkedZones) && (linkedZones & 0x1f) != 0 &&
+                Enumerable.Range(0, 5).Any(i => (linkedZones & (1 << i)) != 0 && Bot.MonsterZone[i] == null))
+                return false;
             if (Bot.GetMonsters().Any(c => c.IsFaceup() && c.HasType(CardType.Fusion) &&
                 (linkedZones & (1 << c.Sequence)) != 0) && StopFeedingDraws(CardLocation.Grave))
                 return false;
@@ -1640,10 +1691,19 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.IsDisabled())
                 return false;
-            if (ActivateDescription == Util.GetStringId(Sword, 0))
-                return !StopFeedingDraws() || Bot.GetMonsterCount() <= 1;
-            if (ActivateDescription != Util.GetStringId(Sword, 2))
+            // Generic effect-yes/no prompts can represent either optional trigger.
+            // Never accept an unclassified free-chain negate without its cost and target.
+            bool generic = ActivateDescription == -1 || ActivateDescription == 0 || ActivateDescription == 221;
+            if (ActivateDescription == Util.GetStringId(Sword, 1) ||
+                generic && Duel.Phase == DuelPhase.Damage && !OpponentResponse())
                 return true;
+            if (ActivateDescription == Util.GetStringId(Sword, 0) ||
+                generic && Card.LastLocation == CardLocation.Extra &&
+                Duel.LastSummonPlayer == 0 && Duel.LastSummonedCards.Contains(Card) &&
+                !OpponentResponse() && !FreshIdleDecision())
+                return !StopFeedingDraws() || Bot.GetMonsterCount() <= 1;
+            if (!generic && ActivateDescription != Util.GetStringId(Sword, 2))
+                return false;
 
             ClientCard target = ActivatingEnemyMonster();
             if (target == null && FreshIdleDecision() && Duel.CurrentChain.Count == 0)
@@ -1655,7 +1715,7 @@ namespace WindBot.Game.AI.Decks
             if (_swordNegate)
                 return false;
             ClientCard tribute = SwordTributeTarget(Bot.GetMonsters(), Card);
-            if (tribute == null)
+            if (tribute == null || tribute == _callSweeper && !OpponentResponse())
                 return false;
             if (tribute == Card && !Util.IsChainTarget(Card))
             {
@@ -1679,8 +1739,10 @@ namespace WindBot.Game.AI.Decks
 
         private ClientCard SwordTributeTarget(IEnumerable<ClientCard> legal, ClientCard sword)
         {
-            var own = legal.Where(c => c.Controller == 0 && c.Location == CardLocation.MonsterZone).ToList();
-            ClientCard disposable = own.Where(c => c != sword && !c.IsExtraCard() &&
+            // Prism's tokens cannot be released even for a non-summon cost.
+            var own = legal.Where(c => c.Controller == 0 && c.Location == CardLocation.MonsterZone &&
+                c.Id != CardId.PrismToken).ToList();
+            ClientCard disposable = own.Where(c => c != sword && c != _callSweeper && !c.IsExtraCard() &&
                 (c.HasType(CardType.Token) || c.IsDisabled() ||
                  c.IsCode(Caster, Chief, Fighter, Princess, Harpie) && _usedSearch.Contains(c.Id) &&
                     (!c.IsCode(Caster) || _casterFusion) ||
@@ -1897,17 +1959,35 @@ namespace WindBot.Game.AI.Decks
             return true;
         }
 
+        private bool PendingRemoval(ClientCard monster)
+        {
+            // While resolving Formation, higher chain links have already finished.
+            int count = Duel.SolvingChainIndex > 0 ? Duel.SolvingChainIndex - 1 : Duel.CurrentChainInfo.Count;
+            for (int i = 0; i < count; i++)
+            {
+                ChainInfo link = Duel.CurrentChainInfo[i];
+                if (link.ActivatePlayer != 0 || !link.Targets.Contains(monster) ||
+                    Duel.NegatedChainIndexList.Contains(i + 1))
+                    continue;
+                if (link.IsActivateCode(CardId.SPLittleKnight) ||
+                    link.IsActivateCode(Rescue) && link.ActivateLocation == CardLocation.SpellZone ||
+                    link.IsActivateCode(CardId.BaronneDeFleur) &&
+                    link.ActivateDescription == Util.GetStringId(CardId.BaronneDeFleur, 0))
+                    return true;
+            }
+            return false;
+        }
+
         private bool FormationEffect()
         {
-            var revives = Bot.Graveyard.Concat(Bot.Banished).Where(c => c.IsCanRevive() &&
-                (c.Location != CardLocation.Removed || c.IsFaceup()) &&
-                c.IsCode(Caster, Chief, Fighter, Princess, Harpie, Sword, Augusta)).ToList();
+            var revives = FormationRevives().ToList();
             if (revives.Count == 0)
                 return false;
             int enablers = Bot.GetMonsters().Count(IsRescueEnabler);
-            int threats = Enemy.GetMonsters().Count(c => IsThreat(c) && !Util.IsChainTarget(c));
+            var remaining = Enemy.GetMonsters().Where(c => !PendingRemoval(c)).ToList();
+            int threats = remaining.Count(IsThreat);
             bool canDisrupt = enablers >= 1 && threats >= 1 ||
-                enablers >= 2 && Enemy.GetMonsters().Count(c => !Util.IsChainTarget(c)) >= 2;
+                enablers >= 2 && remaining.Count >= 2;
             bool freshBody = revives.Any(c => !_usedSearch.Contains(c.Id) && !Bot.HasInMonstersZone(c.Id));
             if (Duel.Player == 0)
             {
@@ -1937,15 +2017,15 @@ namespace WindBot.Game.AI.Decks
                 return OwnMain() && (!StopFeedingDraws(CardLocation.Grave | CardLocation.Removed) || canDisrupt) && (canDisrupt || freshBody);
             }
             bool threateningAttack = Duel.Phase == DuelPhase.BattleStart &&
-                Enemy.GetMonsters().Any(c => c.IsAttack() && c.Attack >= 1800);
-            bool developedBoard = threats >= 2 || enablers >= 2 && Enemy.GetMonsterCount() >= 3;
-            bool importantSummon = Duel.LastSummonPlayer == 1 && Enemy.GetMonsters().Any(c =>
-                Duel.LastSummonedCards.Contains(c) && c.IsFaceup() && !c.IsDisabled() && !Util.IsChainTarget(c) &&
+                remaining.Any(c => c.IsAttack() && c.Attack >= 1800);
+            bool developedBoard = threats >= 2 || enablers >= 2 && remaining.Count >= 3;
+            bool importantSummon = Duel.LastSummonPlayer == 1 && remaining.Any(c =>
+                Duel.LastSummonedCards.Contains(c) && c.IsFaceup() && !c.IsDisabled() &&
                 (c.IsFloodgate() || c.IsMonsterDangerous() || c.IsExtraCard() && (c.Attack >= 1800 || c.LinkCount >= 2)));
             // Stealing a monster does not negate its current Chain Link. Prefer a
             // meaningful board change rather than spending the revival on a starter.
             return canDisrupt && (importantSummon || developedBoard && OpponentResponse() ||
-                threats >= 1 && OpponentResponse() && Enemy.GetMonsters().Any(c => c.IsFloodgate() && !c.IsDisabled()) ||
+                threats >= 1 && OpponentResponse() && remaining.Any(c => c.IsFloodgate() && !c.IsDisabled()) ||
                 threateningAttack) || Duel.Phase == DuelPhase.End && (freshBody || canDisrupt);
         }
 
@@ -1962,9 +2042,18 @@ namespace WindBot.Game.AI.Decks
                 (!_callAttackRestriction || _callSweeper == card);
         }
 
-        private bool CallEffect()
+        private bool CallNeedsRemoval()
         {
-            if (Duel.Player == 1 && Card.Location != CardLocation.Grave)
+            return _callSweeper != null && FreshIdleDecision() && CanPlanBattle() &&
+                CanPlanAttack(_callSweeper) && Enemy.GetMonsters().Any(c =>
+                    IsThreat(c) && !SafeBattle(_callSweeper, c, false));
+        }
+
+        private bool CallSearchEffect()
+        {
+            if (Card.Location == CardLocation.Grave)
+                return false;
+            if (Duel.Player == 1)
             {
                 if (SearchLocked() || _usedSearch.Contains(Call) ||
                     Duel.CurrentChain.Count != 0 && (!OpponentResponse() || OpponentRecoveryPending()))
@@ -1981,34 +2070,37 @@ namespace WindBot.Game.AI.Decks
             }
             if (!OwnMain())
                 return false;
-            if (Card.Location != CardLocation.Grave)
-            {
-                if (OpeningLine() && !FreshIdleDecision())
-                    return false;
-                if (OpeningLine() && !_casterFusion && Bot.HasInMonstersZone(Caster, true) &&
-                    (IdleCanActivate(Chief, CardLocation.Hand) ||
-                     IdleCanActivate(Mirror, CardLocation.Hand) || IdleCanActivate(Mirror, CardLocation.SpellZone) ||
-                     IdleCanActivate(Rescue, CardLocation.SpellZone)))
-                    return false;
-                if (OpeningLinkEngine() && CanPrepareTuner() && CanAccessFormation() &&
-                    (OpeningAugustaAvailable() && IdleCanActivate(Mirror, CardLocation.Grave) ||
-                     _openingDugares && Bot.HasInGraveyard(Fighter) && IdleCanActivate(Rescue, CardLocation.Grave) ||
-                     Bot.HasInMonstersZone(Sword) && Bot.HasInMonstersZone(Princess) &&
-                         Bot.HasInGraveyard(Caster) && !Bot.HasInMonstersZone(Caster) &&
-                         (IdleCanActivate(Formation, CardLocation.Hand) || IdleCanActivate(Formation, CardLocation.SpellZone)) ||
-                     Bot.HasInMonstersZone(CardId.CherubiniEbonAngelOfTheBurningAbyss) &&
-                         IdleCanSummonExtra(CardId.CrossSheep) ||
-                     Bot.HasInMonstersZone(CardId.CrossSheep) &&
-                         (IdleCanActivate(Formation, CardLocation.Hand) || IdleCanActivate(Formation, CardLocation.SpellZone) ||
-                          IdleCanActivate(Rescue, CardLocation.Grave))))
-                    return false;
-                if (SearchLocked() && (!CanPlanBattle() || Bot.HasInGraveyard(Caster) ||
-                    !Bot.HasInDeck(Caster) || !Enemy.GetMonsters().Any(c =>
-                        Bot.GetMonsters().Any(a => CanPlanAttack(a) && ProfitableSwap(a, c)))))
-                    return false;
-                _callDump = SearchLocked();
-                return true;
-            }
+            if (OpeningLine() && !FreshIdleDecision())
+                return false;
+            if (OpeningLine() && !_casterFusion && Bot.HasInMonstersZone(Caster, true) &&
+                (IdleCanActivate(Chief, CardLocation.Hand) ||
+                 IdleCanActivate(Mirror, CardLocation.Hand) || IdleCanActivate(Mirror, CardLocation.SpellZone) ||
+                 IdleCanActivate(Rescue, CardLocation.SpellZone)))
+                return false;
+            if (OpeningLinkEngine() && CanPrepareTuner() && CanAccessFormation() &&
+                (OpeningAugustaAvailable() && IdleCanActivate(Mirror, CardLocation.Grave) ||
+                 _openingDugares && Bot.HasInGraveyard(Fighter) && IdleCanActivate(Rescue, CardLocation.Grave) ||
+                 Bot.HasInMonstersZone(Sword) && Bot.HasInMonstersZone(Princess) &&
+                     Bot.HasInGraveyard(Caster) && !Bot.HasInMonstersZone(Caster) &&
+                     (IdleCanActivate(Formation, CardLocation.Hand) || IdleCanActivate(Formation, CardLocation.SpellZone)) ||
+                 Bot.HasInMonstersZone(CardId.CherubiniEbonAngelOfTheBurningAbyss) &&
+                     IdleCanSummonExtra(CardId.CrossSheep) ||
+                 Bot.HasInMonstersZone(CardId.CrossSheep) &&
+                     (IdleCanActivate(Formation, CardLocation.Hand) || IdleCanActivate(Formation, CardLocation.SpellZone) ||
+                      IdleCanActivate(Rescue, CardLocation.Grave))))
+                return false;
+            if (SearchLocked() && (!CanPlanBattle() || Bot.HasInGraveyard(Caster) ||
+                !Bot.HasInDeck(Caster) || !Enemy.GetMonsters().Any(c =>
+                    Bot.GetMonsters().Any(a => CanPlanAttack(a) && ProfitableSwap(a, c)))))
+                return false;
+            _callDump = SearchLocked();
+            return true;
+        }
+
+        private bool CallMultiAttackEffect()
+        {
+            if (Card.Location != CardLocation.Grave || !FreshIdleDecision() || Duel.CurrentChain.Count != 0)
+                return false;
             if (!CanPlanBattle() || _callAttackRestriction || Enemy.GetMonsterCount() < 2)
                 return false;
             var attackers = Bot.GetMonsters().Where(CanPlanAttack).ToList();
@@ -2019,6 +2111,11 @@ namespace WindBot.Game.AI.Decks
             if (baseline.Damage >= Enemy.LifePoints)
                 return false;
             BattleEstimate baselineRemoval = EstimateBattle(attackers, defenders, null, null, false);
+            // A safe Perfectron battle already threatens a wipe. Do not lock it
+            // out for a non-lethal sweep; do not count uncertain burn as lethal.
+            bool dragonCanClear = attackers.Any(a => a.IsCode(CardId.PerfectronHydradriveDragon) &&
+                !a.IsDisabled() && defenders.Any(d => !d.IsMonsterHasPreventActivationEffectInBattle() &&
+                    SafeBattle(a, d, false)));
             ClientCard sweeper = null;
             BattleEstimate best = null;
             foreach (ClientCard candidate in attackers.Where(c => c.HasSetcode(0x4)))
@@ -2027,6 +2124,8 @@ namespace WindBot.Game.AI.Decks
                 // single-sweeper plan against the unrestricted group of attackers.
                 BattleEstimate plan = EstimateBattle(new[] { candidate }, defenders, null, candidate, false);
                 BattleEstimate damagePlan = EstimateBattle(new[] { candidate }, defenders, null, candidate, true);
+                if (dragonCanClear && damagePlan.Damage < Enemy.LifePoints)
+                    continue;
                 if (damagePlan.Damage >= Enemy.LifePoints)
                     plan = damagePlan;
                 if (plan.Removed < 2 || !(plan.Threats > baselineRemoval.Threats || plan.Removed > baselineRemoval.Removed ||
@@ -2048,7 +2147,7 @@ namespace WindBot.Game.AI.Decks
         private bool ProfitableSwap(ClientCard own, ClientCard enemy)
         {
             if (own == null || enemy == null || !own.HasSetcode(0x4) || !enemy.IsFaceup() ||
-                enemy.Attack <= own.Attack)
+                enemy.IsMonsterHasPreventActivationEffectInBattle() || enemy.Attack <= own.Attack)
                 return false;
             if (Duel.Player == 0)
                 return own.IsAttack() && (enemy.IsAttack() || enemy.Attack > enemy.Defense && own.Attack <= enemy.Defense);
@@ -2081,6 +2180,29 @@ namespace WindBot.Game.AI.Decks
             return a.Damage > b.Damage;
         }
 
+        // DefaultExecutor evaluates battle modifiers through mutable RealPower fields.
+        // Keep those changes local to this hypothetical battle, including early exits.
+        private bool TryBattlePowers(ClientCard attacker, ClientCard defender, int attack,
+            out int ownPower, out int enemyPower, bool includeSwap = false)
+        {
+            int oldAttack = attacker.RealPower, oldDefense = defender.RealPower;
+            try
+            {
+                attacker.RealPower = attack;
+                defender.RealPower = defender.GetDefensePower();
+                bool allowed = includeSwap ? OnPreBattleBetween(attacker, defender) :
+                    base.OnPreBattleBetween(attacker, defender);
+                ownPower = attacker.RealPower;
+                enemyPower = defender.RealPower;
+                return allowed;
+            }
+            finally
+            {
+                attacker.RealPower = oldAttack;
+                defender.RealPower = oldDefense;
+            }
+        }
+
         private BattleEstimate EstimateBattle(IList<ClientCard> attackers, IList<ClientCard> defenders,
             ClientCard doubled, ClientCard sweeper, bool damageFirst)
         {
@@ -2100,30 +2222,31 @@ namespace WindBot.Game.AI.Decks
                     natural[i,j] = swap[i,j] = -1;
                     if (!d.IsFaceup() || d.IsMonsterInvincible())
                         continue;
-                    a.RealPower = direct[i];
-                    d.RealPower = d.GetDefensePower();
-                    if (!base.OnPreBattleBetween(a, d))
+                    int power, opposing;
+                    if (!TryBattlePowers(a, d, direct[i], out power, out opposing))
                         continue;
-                    if (a.RealPower > d.RealPower)
-                        natural[i,j] = d.IsAttack() ? a.RealPower - d.RealPower : 0;
-                    else if (maySwap && ProfitableSwap(a, d) && d.Attack > a.RealPower)
+                    if (power > opposing)
+                        natural[i,j] = d.IsAttack() ? power - opposing : 0;
+                    else if (maySwap && ProfitableSwap(a, d) && d.Attack > power)
                     {
                         int ownPower = d.Attack;
-                        int enemyPower = d.IsAttack() ? direct[i] : d.RealPower;
+                        int enemyPower = d.IsAttack() ? direct[i] : opposing;
                         if (ownPower > enemyPower)
                             swap[i,j] = d.IsAttack() ? ownPower - enemyPower : 0;
                     }
                 }
             return SearchBattle(own, enemy, natural, swap, direct, (1 << own.Count) - 1,
-                (1 << enemy.Count) - 1, maySwap, own.IndexOf(sweeper), false, damageFirst,
+                (1 << enemy.Count) - 1, maySwap, own.IndexOf(sweeper), false, -1, damageFirst,
                 new Dictionary<int, BattleEstimate>());
         }
 
         private BattleEstimate SearchBattle(IList<ClientCard> own, IList<ClientCard> enemy,
             int[,] natural, int[,] swap, int[] direct, int attackers, int defenders, bool maySwap,
-            int sweeper, bool sweepAttacked, bool damageFirst, Dictionary<int, BattleEstimate> memo)
+            int sweeper, bool sweepAttacked, int swapSource, bool damageFirst, Dictionary<int, BattleEstimate> memo)
         {
-            int key = attackers | (defenders << 7) | (maySwap ? 1 << 14 : 0) | (sweepAttacked ? 1 << 15 : 0);
+            // The same remaining defenders may be reached with different stolen ATK.
+            int key = attackers | (defenders << 7) | (maySwap ? 1 << 14 : 0) |
+                (sweepAttacked ? 1 << 15 : 0) | ((swapSource + 1) << 16);
             BattleEstimate cached;
             if (memo.TryGetValue(key, out cached))
                 return cached;
@@ -2146,12 +2269,24 @@ namespace WindBot.Game.AI.Decks
                     for (int j = 0; j < enemy.Count; j++)
                     {
                         if ((defenders & (1 << j)) == 0) continue;
-                        bool usesSwap = natural[i,j] < 0;
-                        int damage = usesSwap && maySwap ? swap[i,j] : natural[i,j];
+                        bool usesSwap = maySwap && natural[i,j] < 0;
+                        int damage = usesSwap ? swap[i,j] : natural[i,j];
+                        if (i == sweeper && swapSource >= 0)
+                        {
+                            ClientCard a = own[i], d = enemy[j];
+                            if (!d.IsFaceup() || d.IsMonsterInvincible())
+                                continue;
+                            int power, opposing;
+                            if (!TryBattlePowers(a, d, enemy[swapSource].Attack, out power, out opposing) ||
+                                power <= opposing)
+                                continue;
+                            damage = d.IsAttack() ? power - opposing : 0;
+                        }
                         if (damage < 0) continue;
                         BattleEstimate continuation = SearchBattle(own, enemy, natural, swap, direct,
                             i == sweeper ? attackers : attackers & ~(1 << i), defenders & ~(1 << j),
-                            maySwap && !usesSwap, sweeper, sweepAttacked || i == sweeper, damageFirst, memo);
+                            maySwap && !usesSwap, sweeper, sweepAttacked || i == sweeper,
+                            usesSwap && i == sweeper ? j : swapSource, damageFirst, memo);
                         var candidate = new BattleEstimate
                         {
                             Damage = damage + continuation.Damage,
@@ -2168,14 +2303,15 @@ namespace WindBot.Game.AI.Decks
             return best;
         }
 
-        private bool SafeBattle(ClientCard attacker, ClientCard defender, bool allowTrade)
+        private bool SafeBattle(ClientCard attacker, ClientCard defender, bool allowTrade, int minimumDamage = 0)
         {
-            attacker.RealPower = attacker.GetAttackPower();
-            defender.RealPower = defender.GetDefensePower();
-            if (!OnPreBattleBetween(attacker, defender))
+            int power, opposing;
+            if (!TryBattlePowers(attacker, defender, attacker.GetAttackPower(), out power, out opposing, true))
                 return false;
-            return attacker.RealPower > defender.RealPower ||
-                allowTrade && defender.IsAttack() && attacker.RealPower == defender.RealPower &&
+            if (minimumDamage > 0)
+                return defender.IsAttack() && power - opposing >= minimumDamage;
+            return power > opposing ||
+                allowTrade && defender.IsAttack() && power == opposing &&
                     IsThreat(defender) && !attacker.IsCode(Sword, Augusta, CardId.BaronneDeFleur,
                         CardId.DragunityLordGeorgius, CardId.UnderworldGoddessOfTheClosedWorld);
         }
@@ -2227,26 +2363,32 @@ namespace WindBot.Game.AI.Decks
                 }
                 foreach (ClientCard attacker in attackers)
                     foreach (ClientCard defender in defenders.Where(c => c.IsFaceup() && c.IsAttack() && !c.IsMonsterInvincible()))
-                        if (SafeBattle(attacker, defender, false) && attacker.RealPower - defender.RealPower >= Enemy.LifePoints)
+                        if (SafeBattle(attacker, defender, false, Enemy.LifePoints))
                             return AI.Attack(attacker, defender);
+                // A cheap Princess attack must not spend the only swap on the
+                // smallest monster before the full-board plan gets a chance.
+                BattleEstimate clear = defenders.All(c => c.IsFaceup())
+                    ? EstimateBattle(attackers, defenders, null, _callSweeper, false) : null;
+                if (clear != null && clear.FirstDefender != null && _callSweeper != null)
+                    return AI.Attack(clear.FirstAttacker, clear.FirstDefender);
                 ClientCard princess = attackers.FirstOrDefault(c => c.IsCode(Princess) && !c.IsDisabled() &&
                     LowValueCost(c) != null && Bot.HasInDeck(Caster, Fighter, Chief));
                 if (princess != null)
                 {
                     ClientCard target = defenders.Where(c => c.IsFaceup() && SafeBattle(princess, c, false))
                         .OrderBy(c => c.GetDefensePower()).FirstOrDefault();
-                    if (target == null && !_fighterBattleUsed && Bot.HasInMonstersZone(Fighter, true))
-                        target = defenders.Where(c => c.IsFaceup() && !c.IsMonsterDangerous() && !c.IsMonsterInvincible())
+                    if (target == null && !_fighterBattleUsed && Bot.HasInMonstersZone(Fighter, true, false, true))
+                        target = defenders.Where(c => c.IsFaceup() && !c.IsMonsterDangerous() && !c.IsMonsterInvincible() &&
+                            !c.IsMonsterHasPreventActivationEffectInBattle())
                             .OrderBy(c => c.GetDefensePower()).FirstOrDefault();
+                    if (target != null && clear != null && clear.FirstDefender != null &&
+                        CanUseCasterSwap() && ProfitableSwap(princess, target))
+                        return AI.Attack(clear.FirstAttacker, clear.FirstDefender);
                     if (target != null)
                         return AI.Attack(princess, target);
                 }
-                if (defenders.All(c => c.IsFaceup()))
-                {
-                    BattleEstimate clear = EstimateBattle(attackers, defenders, null, _callSweeper, false);
-                    if (clear.FirstAttacker != null && clear.FirstDefender != null)
-                        return AI.Attack(clear.FirstAttacker, clear.FirstDefender);
-                }
+                if (clear != null && clear.FirstDefender != null)
+                    return AI.Attack(clear.FirstAttacker, clear.FirstDefender);
             }
             return null;
         }
@@ -2275,6 +2417,39 @@ namespace WindBot.Game.AI.Decks
                     Bot.BattlingMonster.CanDirectAttack && !_noDirectAttack);
         }
 
+        private bool AmazonessRepos()
+        {
+            if (!Card.IsFaceup() || Card.HasType(CardType.Link))
+                return DefaultMonsterRepos();
+            bool restricted = _amazonessAttackOnly && !Card.HasSetcode(0x4) ||
+                _callAttackRestriction && Card != _callSweeper;
+            if (restricted && Card.Attack <= Card.Defense)
+                return Card.IsAttack();
+            if (!restricted && CanPlanBattle() && !Card.Attacked && Card.HasSetcode(0x4))
+            {
+                var targets = Enemy.GetMonsters().Where(d => d.IsFaceup() && d.IsAttack() &&
+                    d.Attack > Card.Attack && !d.IsMonsterInvincible() && !d.IsMonsterDangerous() &&
+                    !d.IsMonsterHasPreventActivationEffectInBattle()).ToList();
+                if (targets.Count > 0)
+                {
+                    if (Card.IsCode(Princess) && !Card.IsDisabled() && !_fighterBattleUsed &&
+                        Bot.HasInMonstersZone(Fighter, true, false, true) && LowValueCost(Card) != null &&
+                        Bot.HasInDeck(Caster, Fighter, Chief) && !StopFeedingDraws(CardLocation.Deck))
+                        return Card.IsDefense();
+                    if (CanUseCasterSwap())
+                    {
+                        if (Card.IsAttack())
+                            return false;
+                        if (!Bot.GetMonsters().Any(a => CanPlanAttack(a) && targets.Any(d => ProfitableSwap(a, d))))
+                            return true;
+                        if (!Enemy.GetMonsters().Any(d => d.IsFaceup() && Card.Attack > d.GetDefensePower()))
+                            return false;
+                    }
+                }
+            }
+            return DefaultMonsterRepos();
+        }
+
         private bool DefensiveSet()
         {
             int id = Card.IsCode(CardId.DominusPurge) ? CardId.DominusPurge :
@@ -2291,7 +2466,9 @@ namespace WindBot.Game.AI.Decks
                 Bot.GetSpellCountWithoutField() == 4 && Bot.HasInHand(Formation) && !Bot.HasInSpellZone(Formation))
                 return false;
             if (Card.IsCode(CardId.InfiniteImpermanence) && Bot.GetFieldCount() == 0 &&
-                Bot.Hand.All(c => c.IsCode(CardId.InfiniteImpermanence)))
+                (Bot.Hand.All(c => c.IsCode(CardId.InfiniteImpermanence)) ||
+                 Bot.Hand.Count(c => c.IsCode(CardId.InfiniteImpermanence)) >= 2 &&
+                 !Bot.Hand.Any(c => c.IsCode(Rescue, Call, Formation, CardId.DominusPurge))))
                 return false;
             return !Card.IsCode(Call) || Bot.GetSpellCountWithoutField() < 3;
         }
@@ -2346,6 +2523,31 @@ namespace WindBot.Game.AI.Decks
                         (IdleCanSummonExtra(CardId.CherubiniEbonAngelOfTheBurningAbyss) || IdleCanSummonExtra(CardId.CrossSheep))));
         }
 
+        private ClientCard DiscardChoice(IEnumerable<ClientCard> cards, bool rose)
+        {
+            bool fieldOccupied = Bot.GetFieldCount() > 0;
+            bool loadMirror = !_mirrorFusion && !Bot.HasInGraveyard(Mirror) &&
+                (SearchLocked() || !Bot.HasInDeck(Harpie)) &&
+                !DefaultCheckWhetherBotWillBeBanished(CardType.Spell, CardLocation.Hand);
+            bool recover = Bot.HasInGraveyard(Rescue) ||
+                Bot.HasInHandOrInSpellZone(Formation) && !_usedSearch.Contains(Formation);
+            return cards.OrderBy(c => rose && c.IsCode(CardId.DominusPurge))
+                .ThenByDescending(c => _purgeHandLock && c.IsCode(CardId.AshBlossomJoyousSpring))
+                .ThenByDescending(c => fieldOccupied && c.IsCode(CardId.MulcharmyFuwalos))
+                .ThenByDescending(c => loadMirror && c.IsCode(Mirror))
+                .ThenByDescending(c => rose && c.IsCode(CardId.DominusteerRosepamela))
+                .ThenByDescending(c => Bot.Hand.Count(h => h.CurrentCode == c.CurrentCode) > 1)
+                .ThenByDescending(c => recover && c.IsCode(Fighter, Harpie) && !Bot.HasInGraveyard(c.Id))
+                .ThenBy(c => c.IsCode(Caster, Chief, Call, Rescue)).FirstOrDefault();
+        }
+
+        private IEnumerable<ClientCard> FormationRevives()
+        {
+            return Bot.Graveyard.Concat(Bot.Banished).Where(c => c.IsCanRevive() &&
+                (c.Location != CardLocation.Removed || c.IsFaceup()) &&
+                c.IsCode(Caster, Chief, Fighter, Princess, Harpie, Sword, Augusta));
+        }
+
         private int[] SpellOrder()
         {
             bool needCaster = !Bot.HasInMonstersZone(Caster, true) && !_usedSearch.Contains(Caster) && !_casterFusion &&
@@ -2353,6 +2555,13 @@ namespace WindBot.Game.AI.Decks
             int[] spells = needCaster
                 ? new[] { Rescue, Call, Mirror, Formation }
                 : new[] { Call, Mirror, Formation, Rescue };
+            // Preserve access to the starter unless we already have it or
+            // cannot search with Call. Formation needs a worthwhile next board.
+            if (Duel.Turn > 1 && (!needCaster || Bot.HasInHand(Caster) || SearchLocked()) &&
+                Enemy.GetMonsters().Count(c => !PendingRemoval(c) && IsThreat(c)) >= 2 &&
+                Bot.GetMonsters().Any(IsRescueEnabler) && Bot.GetMonstersInMainZone().Count < 5 &&
+                FormationRevives().Any())
+                spells = new[] { Formation, Call, Mirror, Rescue };
             return spells.OrderBy(id => _usedSearch.Contains(id) || Bot.HasInHandOrInSpellZone(id)).ToArray();
         }
 
@@ -2557,7 +2766,7 @@ namespace WindBot.Game.AI.Decks
                             TornadoTargets(cards).FirstOrDefault() ?? cards.FirstOrDefault(c => c.Controller == 1);
                     else if (hint == HintMsg.RemoveXyz || hint == HintMsg.DeattachFrom ||
                         cards.All(c => c.Location == CardLocation.Overlay))
-                        selected = (!_fighterUsed && Bot.HasInGraveyard(Rescue) ? Pick(cards, Fighter) : null) ??
+                        selected = (!_fighterUsed && !Bot.HasInGraveyard(Fighter) && Bot.HasInGraveyard(Rescue) ? Pick(cards, Fighter) : null) ??
                             Pick(cards, Harpie, Fighter, CardId.DominusteerRosepamela) ?? cards.FirstOrDefault();
                 }
             }
@@ -2565,7 +2774,9 @@ namespace WindBot.Game.AI.Decks
             {
                 if (info.IsActivateCode(Formation))
                     selected = cards.Where(c => c.Controller == 1)
-                        .OrderBy(c => Util.IsChainTarget(c))
+                        .OrderBy(PendingRemoval)
+                        .ThenByDescending(c => c.IsFaceup() && c.IsCode(Augusta) && !c.IsDisabled() &&
+                            Enemy.GetMonsters().Any(m => m != c && m.IsFaceup() && m.HasSetcode(0x4)))
                         .ThenByDescending(c => c.IsFaceup() && c.IsFloodgate() && !c.IsDisabled())
                         .ThenByDescending(c => c.IsFaceup() && c.IsExtraCard() && !c.IsDisabled())
                         .ThenByDescending(IsThreat).ThenByDescending(c => c.Attack).FirstOrDefault();
@@ -2639,11 +2850,12 @@ namespace WindBot.Game.AI.Decks
                             .OrderByDescending(c => c.Location == CardLocation.Grave), Harpie, Fighter) ??
                             Pick(cards.OrderByDescending(c => c.Location == CardLocation.Grave), Harpie, Fighter);
                 }
-                else if (info.IsActivateCode(CardId.BaronneDeFleur))
-                    selected = BaronneReviveTarget(cards);
                 else if (info.IsActivateCode(CardId.CrystronHalqifibraxPrism))
-                    selected = OpeningLine() && Bot.HasInExtra(CardId.DragunityLordGeorgius) &&
-                        Bot.HasInExtra(CardId.DragunityKnightLuin)
+                    selected = (OpeningLine() && Bot.HasInExtra(CardId.DragunityLordGeorgius) &&
+                        Bot.HasInExtra(CardId.DragunityKnightLuin) ||
+                        Duel.Turn > 1 && Enemy.GetSpells().Count(IsUsefulBackrowTarget) >= 2 &&
+                        EnemyTarget(true, Enemy.GetSpells().Where(IsUsefulBackrowTarget)) != null &&
+                        cards.Any(c => c.IsCode(CardId.ZapperShrimp) && LowValueCost(c) != null))
                         ? Pick(cards, CardId.ZapperShrimp, CardId.DragunityKnightLuin)
                         : Pick(cards, CardId.DragunityKnightLuin, CardId.ZapperShrimp);
                 else if (info.IsActivateCode(CardId.DragunityLordGeorgius))
@@ -2664,13 +2876,11 @@ namespace WindBot.Game.AI.Decks
                     selected = (OpeningLine() && _openingDugares && CanLoadMirrorWithDugares() ? Pick(cards, Mirror) : null)
                         ?? (OpeningLine() && _openingDugares && !HasRevivalTuner() &&
                         !Bot.HasInDeck(CherubiniTuners) ? cards.Where(IsRevivalTuner).OrderBy(TunerPriority).FirstOrDefault() : null)
+                        ?? (_purgeHandLock ? Pick(cards, CardId.AshBlossomJoyousSpring) : null)
                         ?? (OpeningLine() && Bot.GetFieldCount() > 0 ? Pick(cards, CardId.MulcharmyFuwalos) : null)
                         ?? (OpeningLine() && _openingDugares && Bot.Hand.Count(c => c.IsCode(CardId.InfiniteImpermanence,
                             CardId.EffectVeiler)) >= 2 ? Pick(cards, CardId.NibiruThePrimalBeing) : null)
-                        ?? cards.OrderBy(c => Bot.Hand.Count(h => h.IsCode(c.Id)) < 2)
-                        .ThenBy(c => !c.IsCode(Mirror) || _mirrorFusion)
-                        .ThenBy(c => !c.IsCode(CardId.MulcharmyFuwalos))
-                        .ThenBy(c => c.IsCode(Caster, Chief, Call, Rescue)).FirstOrDefault();
+                        ?? DiscardChoice(cards, false);
                 else if (info.IsActivateCode(CardId.CrossSheep) && hint == HintMsg.SpSummon)
                     selected = (OpeningLine() && Bot.HasInExtra(CardId.CrystronHalqifibraxPrism)
                         ? cards.Where(IsRevivalTuner).OrderBy(TunerPriority).FirstOrDefault() : null)
@@ -2679,11 +2889,8 @@ namespace WindBot.Game.AI.Decks
                 {
                     if (info.ActivateLocation == CardLocation.Hand && hint == HintMsg.AddToHand)
                         selected = Pick(cards, CardId.DominusPurge);
-                    else if (cards.All(c => c.Location == CardLocation.Hand))
-                        selected = Pick(cards, CardId.DominusteerRosepamela) ??
-                            cards.Where(c => !c.IsCode(CardId.DominusPurge))
-                                .OrderBy(c => Bot.Hand.Count(h => h.IsCode(c.Id)) < 2)
-                                .ThenBy(c => c.IsCode(Caster, Chief, Call, Rescue)).FirstOrDefault();
+                    else if (hint == HintMsg.Discard && cards.All(c => c.Location == CardLocation.Hand))
+                        selected = DiscardChoice(cards, true);
                     else if (hint == HintMsg.Set)
                         selected = Pick(cards.OrderByDescending(c => c.Location == CardLocation.Grave), CardId.DominusPurge);
                 }
@@ -2744,6 +2951,16 @@ namespace WindBot.Game.AI.Decks
                 .ThenBy(c => c.Location == CardLocation.Hand).ThenBy(c => c.Attack).Take(min).ToList();
         }
 
+        public override CardPosition OnSelectPosition(int cardId, IList<CardPosition> positions)
+        {
+            if (!AI.HaveSelectedPosition() && positions.Contains(CardPosition.FaceUpDefence) &&
+                (cardId == CardId.PrimalBeingToken || (Duel.Turn == 1 || Duel.Player == 1) &&
+                 (cardId == Caster || cardId == Harpie || cardId == Princess || cardId == Fighter ||
+                  cardId == CardId.Number60DugaresTheTimeless || cardId == CardId.ZapperShrimp)))
+                return CardPosition.FaceUpDefence;
+            return base.OnSelectPosition(cardId, positions);
+        }
+
         public override int OnSelectPlace(int cardId, int player, CardLocation location, int available)
         {
             if (player == 0 && location == CardLocation.MonsterZone && OpeningLine())
@@ -2754,7 +2971,7 @@ namespace WindBot.Game.AI.Decks
                 if (sheep != null && !_sheepUsed && (available & sheep.GetLinkedZones() & 0x1f) != 0)
                     return available & sheep.GetLinkedZones() & 0x1f;
                 if (_plannedExtraSummon != 0 && (available & 0x60) != 0 &&
-                    (_plannedExtraSummon == CardId.CrossSheep || _plannedExtraSummon == 50277356 ||
+                    (_plannedExtraSummon == CardId.CrossSheep ||
                      _plannedExtraSummon == CardId.CherubiniEbonAngelOfTheBurningAbyss ||
                      _plannedExtraSummon == CardId.CrystronHalqifibraxPrism ||
                      _plannedExtraSummon == CardId.DragunityLordGeorgius))
@@ -2776,20 +2993,27 @@ namespace WindBot.Game.AI.Decks
             }
             if (player == 0 && location == CardLocation.SpellZone && (available & 0x1f) != 0)
             {
-                bool imperm = cardId == CardId.InfiniteImpermanence || cardId == 10045475;
+                NamedCard data = NamedCard.Get(cardId);
+                bool imperm = cardId == CardId.InfiniteImpermanence || data != null && data.Alias == CardId.InfiniteImpermanence;
                 // Prefer a live enemy column for Imperm; keep our Quick-Plays out of that column when possible.
                 int column = Enumerable.Range(0, 5).Where(i => (available & (1 << i)) != 0)
-                    .OrderByDescending(i => imperm ? Enemy.SpellZone[4 - i] != null : Enemy.SpellZone[4 - i] == null)
+                    .OrderBy(i => infiniteImpermanenceNegatedColumns.Contains(i))
+                    .ThenByDescending(i => imperm ? Enemy.SpellZone[4 - i] != null : Enemy.SpellZone[4 - i] == null)
                     .ThenBy(i => Bot.GetColumnCount(i)).First();
                 return 1 << column;
             }
             if (player == 0 && location == CardLocation.MonsterZone && !_sheepUsed &&
-                (cardId == Sword || cardId == Augusta))
+                (cardId == Sword || cardId == Augusta || NamedCard.Get(cardId)?.HasType(CardType.Synchro | CardType.Xyz) == true))
             {
                 ClientCard sheep = Bot.GetMonsters().FirstOrDefault(c => c.IsCode(CardId.CrossSheep) &&
                     c.IsFaceup() && !c.IsDisabled());
-                if (sheep != null && (available & sheep.GetLinkedZones()) != 0)
-                    return available & sheep.GetLinkedZones();
+                if (sheep != null && (available & sheep.GetLinkedZones() & 0x1f) != 0)
+                {
+                    int other = available & ~sheep.GetLinkedZones() & 0x1f;
+                    if (cardId != Sword && cardId != Augusta && other != 0 && ReserveSheepRevival(sheep.GetLinkedZones()))
+                        return other;
+                    return available & sheep.GetLinkedZones() & 0x1f;
+                }
             }
             return base.OnSelectPlace(cardId, player, location, available);
         }
@@ -2805,13 +3029,19 @@ namespace WindBot.Game.AI.Decks
             if (options.Contains(1190) && options.Contains(1191))
                 return options.IndexOf(_callDump ? 1191 : 1190);
             int skip = options.IndexOf(Util.GetStringId(Formation, 4));
-            if (skip >= 0 && Enemy.GetMonsterCount() > 0 && Enemy.GetMonsters().All(c => Util.IsChainTarget(c)))
+            if (skip < 0)
+                return base.OnSelectOption(options);
+            var remaining = Enemy.GetMonsters().Where(c => !PendingRemoval(c)).ToList();
+            if (Enemy.GetMonsterCount() > 0 && remaining.Count == 0)
                 return skip;
-            // Multiple threats or a developed field justify the mass removal;
-            // otherwise control is more useful than destroying a single body.
-            var remaining = Enemy.GetMonsters().Where(c => !Util.IsChainTarget(c)).ToList();
-            int threats = remaining.Count(IsThreat);
-            int[] order = threats >= 2 || remaining.Count >= 3
+            // Steal a key material instead of sending a small engine to the GY.
+            // Recheck space after the revival, before committing to control.
+            ClientCard protector = remaining.FirstOrDefault(c => c.IsFaceup() && c.IsCode(Augusta) && !c.IsDisabled());
+            var vulnerable = remaining.Where(c => protector == null || c == protector ||
+                !c.IsFaceup() || !c.HasSetcode(0x4)).ToList();
+            bool space = Bot.GetMonstersInMainZone().Count < 5;
+            int[] order = !space ? new[] { 3, 1, 4 } :
+                vulnerable.Count(IsThreat) >= 2 || vulnerable.Count >= 4
                 ? new[] { 3, 2, 1, 4 } : new[] { 2, 3, 1, 4 };
             foreach (int offset in order)
             {
