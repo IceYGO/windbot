@@ -20,6 +20,7 @@ namespace WindBot.Game
         public Duel Duel { get; private set; }
         public Executor Executor { get; set; }
 
+        private DuelLogger Log { get { return Game.Log; } }
         private Dialogs _dialogs;
 
         // record activated count to prevent infinite actions
@@ -46,6 +47,7 @@ namespace WindBot.Game
             {
                 if (exec.Type == ExecutorType.Surrender && exec.Func())
                 {
+                    Log?.Event("decision", new { action = "surrender", rule = Log.Number(exec) }, "Surrender");
                     _dialogs.SendSurrender();
                     Game.Surrender();
                 }
@@ -135,10 +137,7 @@ namespace WindBot.Game
         /// </summary>
         public void OnNewPhase()
         {
-            ClearPendingAttack();
-            _attackersWithInvalidPreselectedTarget.Clear();
-            ClearSelections();
-            _selectingPendulumSummon = false;
+            ResetPhaseSelections(Game.CurrentSTOCMessage);
             if (Duel.Player == 0 && Duel.Phase == DuelPhase.Draw)
             {
                 _dialogs.SendNewTurn();
@@ -163,14 +162,17 @@ namespace WindBot.Game
         /// <summary>
         /// Called when an attack has been declared and its battling monsters have been recorded.
         /// </summary>
-        public void OnAttack()
+        public void OnAttack(ClientCard attacker, bool direct)
         {
-            ClearPendingAttack();
+            // Direct attacks skip target selection, so the declaration confirms the preselection.
+            bool used = direct && _pendingAttacker == attacker && _pendingAttackTarget == null;
+            ClearPendingAttack(used ? "use" : "clear");
             _attackersWithInvalidPreselectedTarget.Clear();
         }
 
-        private void ClearPendingAttack()
+        private void ClearPendingAttack(string stage = "clear")
         {
+            Log?.Consume("attack", stage);
             _pendingAttacker = null;
             _pendingAttackTarget = null;
         }
@@ -224,13 +226,27 @@ namespace WindBot.Game
         /// </summary>
         public void OnChainEnd()
         {
-            ClearSelections();
+            ClearSelections(Game.CurrentSTOCMessage);
             Executor.OnChainEnd();
             CheckSurrender();
         }
 
-        private void ClearSelections()
+        internal void ResetPhaseSelections(string reason)
         {
+            ClearPendingAttack();
+            _attackersWithInvalidPreselectedTarget.Clear();
+            ClearSelections(reason);
+            _selectingPendulumSummon = false;
+        }
+
+        private void ClearSelections(string reason)
+        {
+            if (Log != null && (m_selector.Count > 0 || m_materialSelector != null || Log.Pending.Count > 0))
+            {
+                Log.Event("preselection", new { stage = "clear", pending = Log.Pending,
+                    cards = m_selector.Select(c => c.SelectionId), material = m_materialSelector?.SelectionId, reason });
+                Log.Pending.Clear();
+            }
             m_selector.Clear();
             m_position.Clear();
             m_selector_pointer = -1;
@@ -287,18 +303,18 @@ namespace WindBot.Game
 
             foreach (CardExecutor exec in Executor.Executors)
             {
-                if (exec.Type == ExecutorType.GoToMainPhase2 && battle.CanMainPhaseTwo && exec.Func()) // check if should enter main phase 2 directly
+                if (exec.Type == ExecutorType.GoToMainPhase2 && battle.CanMainPhaseTwo && Evaluate(exec)) // check if should enter main phase 2 directly
                 {
                     return ToMainPhase2();
                 }
-                if (exec.Type == ExecutorType.GoToEndPhase && battle.CanEndPhase && exec.Func()) // check if should enter end phase directly
+                if (exec.Type == ExecutorType.GoToEndPhase && battle.CanEndPhase && Evaluate(exec)) // check if should enter end phase directly
                 {
                     return ToEndPhase();
                 }
                 for (int i = 0; i < battle.ActivableCards.Count; ++i)
                 {
                     ClientCard card = battle.ActivableCards[i];
-                    if (ShouldExecute(exec, card, ExecutorType.Activate, battle.ActivableDescs[i]))
+                    if (ShouldExecute(exec, card, ExecutorType.Activate, battle.ActivableDescs[i], aiIndex: i))
                     {
                         _dialogs.SendChaining(card.Name);
                         return new BattlePhaseAction(BattlePhaseAction.BattleAction.Activate, battle.ActivableIndexes[i]);
@@ -331,13 +347,16 @@ namespace WindBot.Game
             // Check for the executor.
             BattlePhaseAction result = Executor.OnBattle(attackers, defenders);
             if (result != null)
+            {
+                if (Log != null) Log.Source = "callback";
                 return result;
+            }
 
             if (defenders.Count == 0)
             {
                 // Attack with the monster with the lowest attack first
                 ClientCard attacker = attackers[attackers.Count - 1];
-                return Attack(attacker, null);
+                return Chosen(Attack(attacker, null), "default_attack");
             }
             else
             {
@@ -347,21 +366,24 @@ namespace WindBot.Game
                     attacker.IsLastAttacker = (k == attackers.Count - 1);
                     result = Executor.OnSelectAttackTarget(attacker, defenders);
                     if (result != null)
+                    {
+                        if (Log != null) Log.Source = "callback";
                         return result;
+                    }
                 }
             }
 
             } // end of if (attackers.Count > 0)
 
             if (battle.CanMainPhaseTwo)
-                return ToMainPhase2();
+                return Chosen(ToMainPhase2(), "default_phase");
             if (battle.CanEndPhase)
-                return ToEndPhase();
+                return Chosen(ToEndPhase(), "default_phase");
 
-            Logger.DebugWriteLine("No monster to attack, but can't leave battle phase.", true);
+            Log?.Event("warning", new { detail = "No monster to attack, but can't leave battle phase." }, "No monster to attack, but can't leave battle phase.");
             BattlePhaseAction fallbackAction = Attack(battle.AttackableCards[0], (defenders.Count == 0) ? null : defenders[0]);
             ClearPendingAttack(); // A forced attack must not loop through cancellation.
-            return fallbackAction;
+            return Chosen(fallbackAction, "forced_fallback");
         }
 
         /// <summary>
@@ -383,7 +405,10 @@ namespace WindBot.Game
                 result = Executor.OnSelectPendulumSummon(cards, min, max);
                 result = ValidateCardSelection(result, cards, min, max, cancelable);
                 if (result != null)
+                {
+                    if (Log != null) Log.Source = "callback";
                     return result;
+                }
             }
 
             // Attack target selection uses GameMessage.SelectCard.
@@ -405,15 +430,15 @@ namespace WindBot.Game
                 if (_pendingAttackTarget != null && cards.Contains(_pendingAttackTarget))
                 {
                     var target = new List<ClientCard> { _pendingAttackTarget };
-                    ClearPendingAttack();
-                    return target;
+                    ClearPendingAttack("use");
+                    return Chosen(target, "attack_target");
                 }
                 ClearPendingAttack();
                 if (cancelable)
                 {
                     if (Duel.Fields[0].BattlingMonster != attacker)
                         _attackersWithInvalidPreselectedTarget.Add(attacker);
-                    return new List<ClientCard>();
+                    return Chosen(new List<ClientCard>(), "cancel_attack");
                 }
             }
 
@@ -421,14 +446,16 @@ namespace WindBot.Game
             result = Executor.OnSelectCard(cards, min, max, hint, cancelable);
             result = ValidateCardSelection(result, cards, min, max, cancelable);
             if (result != null)
+            {
+                if (Log != null) Log.Source = "callback";
                 return result;
+            }
 
             CardSelector selector = null;
             if (hint == HintMsg.FusionMaterial || hint == HintMsg.SynchroMaterial || hint == HintMsg.XyzMaterial || hint == HintMsg.LinkMaterial)
             {
                 if (m_materialSelector != null)
                 {
-                    //Logger.DebugWriteLine("m_materialSelector");
                     selector = m_materialSelector;
                 }
                 else
@@ -444,7 +471,10 @@ namespace WindBot.Game
 
                     result = ValidateCardSelection(result, cards, min, max, cancelable);
                     if (result != null)
+                    {
+                        if (Log != null) Log.Source = "callback";
                         return result;
+                    }
 
                     // Update the next selector.
                     selector = GetSelectedCards();
@@ -454,7 +484,6 @@ namespace WindBot.Game
             {
                 if (m_materialSelector != null && hint == m_materialSelectorHint)
                 {
-                    //Logger.DebugWriteLine("m_materialSelector hint match");
                     selector = m_materialSelector;
                 }
                 else
@@ -466,10 +495,14 @@ namespace WindBot.Game
 
             // If we selected a card, use this card.
             if (selector != null)
+            {
+                if (Log != null) Log.Source = "preselected";
                 return selector.Select(cards, min, max, hint);
+            }
+            if (Log != null) Log.Source = "default";
 
             if (hint == HintMsg.AttackTarget && cancelable)
-                Logger.DebugWriteLine("Attack target selection not covered by _pendingAttacker.", true);
+                Log?.Event("warning", new { detail = "Attack target selection not covered by _pendingAttacker." }, "Attack target selection not covered by _pendingAttacker.");
 
             if (min == 0 || cards.Count < min)
                 return new List<ClientCard>();
@@ -531,6 +564,7 @@ namespace WindBot.Game
 
             if (!validCount || selected.Distinct().Count() != selected.Count || selected.Any(card => card == null || !cards.Contains(card)))
             {
+                Log?.Event("warning", new { code = "INVALID_SELECTION", selected }, "Invalid selection");
                 Logger.WriteErrorLine("Invalid card selection returned by executor, using default selection.");
                 return null;
             }
@@ -554,7 +588,7 @@ namespace WindBot.Game
                 for (int i = 0; i < cards.Count; ++i)
                 {
                     ClientCard card = cards[i];
-                    if (ShouldExecute(exec, card, ExecutorType.Activate, descs[i], timing))
+                    if (ShouldExecute(exec, card, ExecutorType.Activate, descs[i], timing, i))
                     {
                         _dialogs.SendChaining(card.Name);
                         return i;
@@ -567,9 +601,11 @@ namespace WindBot.Game
                 {
                     // If the card is forced, we have to activate it.
                     _dialogs.SendChaining(cards[i].Name);
+                    if (Log != null) Log.Source = "forced_fallback";
                     return i;
                 }
             }
+            if (Log != null && !Log.HasChecks) Log.Source = "no_matching_rule";
             // Don't do anything.
             return -1;
         }
@@ -611,14 +647,10 @@ namespace WindBot.Game
         /// <returns>List of sorted cards.</returns>
         public IList<ClientCard> OnCardSorting(IList<ClientCard> cards)
         {
-
             IList<ClientCard> result = Executor.OnCardSorting(cards);
             if (result != null)
-                return result;
-            result = new List<ClientCard>();
-            // TODO: use selector
-            result = cards.ToList();
-            return result;
+                return Chosen(result, "callback");
+            return Chosen(cards.ToList(), "default");
         }
 
         /// <summary>
@@ -630,9 +662,10 @@ namespace WindBot.Game
         {
             foreach (CardExecutor exec in Executor.Executors)
             {
-                if (ShouldExecute(exec, card, ExecutorType.Activate, desc))
+                if (ShouldExecute(exec, card, ExecutorType.Activate, desc, aiIndex: 0))
                     return true;
             }
+            if (Log != null && !Log.HasChecks) Log.Source = "no_matching_rule";
             return false;
         }
 
@@ -647,12 +680,12 @@ namespace WindBot.Game
             CheckSurrender();
             foreach (CardExecutor exec in Executor.Executors)
             {
-            	if (exec.Type == ExecutorType.GoToEndPhase && main.CanEndPhase && exec.Func()) // check if should enter end phase directly
+                if (exec.Type == ExecutorType.GoToEndPhase && main.CanEndPhase && Evaluate(exec)) // check if should enter end phase directly
                 {
                     _dialogs.SendEndTurn();
                     return new MainPhaseAction(MainPhaseAction.MainAction.ToEndPhase);
                 }
-                if (exec.Type==ExecutorType.GoToBattlePhase && main.CanBattlePhase && exec.Func()) // check if should enter battle phase directly
+                if (exec.Type==ExecutorType.GoToBattlePhase && main.CanBattlePhase && Evaluate(exec)) // check if should enter battle phase directly
                 {
                     return new MainPhaseAction(MainPhaseAction.MainAction.ToBattlePhase);
                 }
@@ -662,28 +695,31 @@ namespace WindBot.Game
                 for (int i = 0; i < main.ActivableCards.Count; ++i)
                 {
                     ClientCard card = main.ActivableCards[i];
-                    if (ShouldExecute(exec, card, ExecutorType.Activate, main.ActivableDescs[i]))
+                    if (ShouldExecute(exec, card, ExecutorType.Activate, main.ActivableDescs[i], aiIndex: i))
                     {
                         _dialogs.SendActivate(card.Name);
                         return new MainPhaseAction(MainPhaseAction.MainAction.Activate, main.ActivableIndexes[i]);
                     }
                 }
-                foreach (ClientCard card in main.MonsterSetableCards)
+                for (int i = 0; i < main.MonsterSetableCards.Count; ++i)
                 {
-                    if (ShouldExecute(exec, card, ExecutorType.MonsterSet))
+                    ClientCard card = main.MonsterSetableCards[i];
+                    if (ShouldExecute(exec, card, ExecutorType.MonsterSet, aiIndex: i))
                     {
                         _dialogs.SendSetMonster();
                         return new MainPhaseAction(MainPhaseAction.MainAction.SetMonster, card.ActionIndex);
                     }
                 }
-                foreach (ClientCard card in main.ReposableCards)
+                for (int i = 0; i < main.ReposableCards.Count; ++i)
                 {
-                    if (ShouldExecute(exec, card, ExecutorType.Repos))
+                    ClientCard card = main.ReposableCards[i];
+                    if (ShouldExecute(exec, card, ExecutorType.Repos, aiIndex: i))
                         return new MainPhaseAction(MainPhaseAction.MainAction.Repos, card.ActionIndex);
                 }
-                foreach (ClientCard card in main.SpecialSummonableCards)
+                for (int i = 0; i < main.SpecialSummonableCards.Count; ++i)
                 {
-                    if (ShouldExecute(exec, card, ExecutorType.SpSummon))
+                    ClientCard card = main.SpecialSummonableCards[i];
+                    if (ShouldExecute(exec, card, ExecutorType.SpSummon, aiIndex: i))
                     {
                         ClientCard leftScale = Executor.Util.GetPZone(0, 0);
                         ClientCard rightScale = Executor.Util.GetPZone(0, 1);
@@ -694,14 +730,15 @@ namespace WindBot.Game
                         return new MainPhaseAction(MainPhaseAction.MainAction.SpSummon, card.ActionIndex);
                     }
                 }
-                foreach (ClientCard card in main.SummonableCards)
+                for (int i = 0; i < main.SummonableCards.Count; ++i)
                 {
-                    if (ShouldExecute(exec, card, ExecutorType.Summon))
+                    ClientCard card = main.SummonableCards[i];
+                    if (ShouldExecute(exec, card, ExecutorType.Summon, aiIndex: i))
                     {
                         _dialogs.SendSummon(card.Name);
                         return new MainPhaseAction(MainPhaseAction.MainAction.Summon, card.ActionIndex);
                     }
-                    if (ShouldExecute(exec, card, ExecutorType.SummonOrSet))
+                    if (ShouldExecute(exec, card, ExecutorType.SummonOrSet, aiIndex: i))
                     {
                         if (main.MonsterSetableCards.Contains(card) && Executor.OnSelectMonsterSummonOrSet(card))
                         {
@@ -712,13 +749,15 @@ namespace WindBot.Game
                         return new MainPhaseAction(MainPhaseAction.MainAction.Summon, card.ActionIndex);
                     }
                 }
-                foreach (ClientCard card in main.SpellSetableCards)
+                for (int i = 0; i < main.SpellSetableCards.Count; ++i)
                 {
-                    if (ShouldExecute(exec, card, ExecutorType.SpellSet))
+                    ClientCard card = main.SpellSetableCards[i];
+                    if (ShouldExecute(exec, card, ExecutorType.SpellSet, aiIndex: i))
                         return new MainPhaseAction(MainPhaseAction.MainAction.SetSpell, card.ActionIndex);
                 }
             }
 
+            if (Log != null) Log.Source = "default_phase";
             if (main.CanBattlePhase && (Duel.Fields[0].HasAttackingMonster() || !main.CanEndPhase))
                 return new MainPhaseAction(MainPhaseAction.MainAction.ToBattlePhase);
 
@@ -734,16 +773,17 @@ namespace WindBot.Game
         public int OnSelectOption(IList<int> options)
         {
             int selectorSelected = m_option;
+            Log?.Consume("option");
             m_option = -1;
 
             int result = Executor.OnSelectOption(options);
             if (result >= 0 && result < options.Count)
-                return result;
+                return Chosen(result, "callback");
 
             if (selectorSelected >= 0 && selectorSelected < options.Count)
-                return selectorSelected;
+                return Chosen(selectorSelected, "preselected");
 
-            return 0; // Always select the first option.
+            return Chosen(0, "default");
         }
 
         public uint OnSelectPlace(int cardId, int count, uint available)
@@ -751,6 +791,7 @@ namespace WindBot.Game
             if (count > 1)
             {
                 m_place = 0;
+                Log?.Consume("place", "discard", "multi_zone");
                 return OnSelectDisfield(cardId, count, available);
             }
 
@@ -807,10 +848,13 @@ namespace WindBot.Game
             }
 
             int selector_selected = m_place;
+            Log?.Consume("place");
             m_place = 0;
 
             int executor_selected = Executor.OnSelectPlace(cardId, player, location, filter);
 
+            if (Log != null)
+                Log.Source = (executor_selected & filter) > 0 ? "callback" : (selector_selected & filter) > 0 ? "preselected" : "default";
             if ((executor_selected & filter) > 0)
                 filter &= executor_selected;
             else if ((selector_selected & filter) > 0)
@@ -842,15 +886,20 @@ namespace WindBot.Game
         public uint OnSelectDisfield(int hint, int count, uint available)
         {
             int required = System.Math.Max(1, count);
-            uint executorSelected = Executor.OnSelectDisfield(hint, count, available) & available;
+            uint original = Executor.OnSelectDisfield(hint, count, available);
+            uint executorSelected = original & available;
             int executorSelectedCount = 0;
             for (uint pending = executorSelected; pending != 0; pending &= pending - 1u)
                 ++executorSelectedCount;
             bool selectsMirroredExtraMonsterZones =
                 (executorSelected & ((1u << 5) | (1u << 22))) == ((1u << 5) | (1u << 22))
                 || (executorSelected & ((1u << 6) | (1u << 21))) == ((1u << 6) | (1u << 21));
-            if (executorSelectedCount == required && !selectsMirroredExtraMonsterZones)
-                return executorSelected;
+            bool usable = executorSelectedCount == required && !selectsMirroredExtraMonsterZones;
+            if (original != 0 && (!usable || original != executorSelected))
+                Log?.Event("warning", new { code = "INVALID_SELECTION", source = "callback", callback = nameof(Executor.OnSelectDisfield),
+                    selected = original, masked = executorSelected, required, selectsMirroredExtraMonsterZones }, "Invalid zone selection");
+            if (usable)
+                return Chosen(executorSelected, original == executorSelected ? "callback" : "fallback");
 
             // Select zones in central order, opponent's zones first.
             IList<uint> zones = new List<uint>();
@@ -900,7 +949,7 @@ namespace WindBot.Game
                 selected |= zone;
                 --remaining;
             }
-            return selected;
+            return Chosen(selected, original == 0 ? "default" : "fallback");
         }
 
         /// <summary>
@@ -913,15 +962,16 @@ namespace WindBot.Game
         {
             CardPosition executor_selected = Executor.OnSelectPosition(cardId, positions);
 
+            bool hasPreference = m_position.Count > 0;
             CardPosition selector_selected = GetSelectedPosition();
 
             // Selects the selected position if available, the first available otherwise.
             if (positions.Contains(executor_selected))
-                return executor_selected;
+                return Chosen(executor_selected, "callback");
             if (positions.Contains(selector_selected))
-                return selector_selected;
+                return Chosen(selector_selected, hasPreference ? "preselected" : "default");
 
-            return positions[0];
+            return Chosen(positions[0], "default");
         }
 
         /// <summary>
@@ -940,31 +990,35 @@ namespace WindBot.Game
             IList<ClientCard> selected = Executor.OnSelectSum(cards, mandatoryCards, sum, min, max,
                 hint, exactEqual);
             if (IsValidSumSelection(selected, cards, mandatoryCards, sum, min, max, exactEqual))
-                return selected;
+                return Chosen(selected, "callback");
+            if (selected != null)
+                Log?.Event("warning", new { code = "INVALID_SELECTION", source = "callback",
+                    callback = nameof(Executor.OnSelectSum), selected }, "Invalid sum selection");
 
             if (hint == HintMsg.Release || hint == HintMsg.SynchroMaterial)
             {
-                if (m_materialSelector != null)
+                CardSelector selector = m_materialSelector;
+                string callback = null;
+                if (selector != null)
                 {
-                    CardSelector selector = m_materialSelector;
                     selected = selector.Select(cards, min, max, hint);
+                }
+                else if (hint == HintMsg.SynchroMaterial)
+                {
+                    callback = nameof(Executor.OnSelectSynchroMaterial);
+                    selected = Executor.OnSelectSynchroMaterial(cards, mandatoryCards, sum, min, max);
                 }
                 else
                 {
-                    switch (hint)
-                    {
-                        case HintMsg.SynchroMaterial:
-                            selected = Executor.OnSelectSynchroMaterial(cards, mandatoryCards,
-                                sum, min, max);
-                            break;
-                        case HintMsg.Release:
-                            selected = Executor.OnSelectRitualTribute(cards, mandatoryCards,
-                                sum, min, max, exactEqual);
-                            break;
-                    }
+                    callback = nameof(Executor.OnSelectRitualTribute);
+                    selected = Executor.OnSelectRitualTribute(cards, mandatoryCards, sum, min, max, exactEqual);
                 }
+                string source = selector == null ? "callback" : "preselected";
                 if (IsValidSumSelection(selected, cards, mandatoryCards, sum, min, max, exactEqual))
-                    return selected;
+                    return Chosen(selected, source);
+                if (selected != null)
+                    Log?.Event("warning", new { code = "INVALID_SELECTION", source, callback,
+                        selectionId = selector?.SelectionId, selected }, "Invalid sum selection");
             }
 
             IList<ClientCard> orderedCards = new List<ClientCard>();
@@ -984,10 +1038,11 @@ namespace WindBot.Game
 
             selected = FindSumSelection(orderedCards, mandatoryCards, sum, min, max, exactEqual);
             if (selected != null)
-                return selected;
+                return Chosen(selected, "default");
 
+            Log?.Event("error", "Fail to select sum.");
             Logger.WriteErrorLine("Fail to select sum.");
-            return new List<ClientCard>();
+            return Chosen(new List<ClientCard>(), "fallback");
         }
 
         private bool CanReachSum(IList<ClientCard> cards, int index, long currentSum, int min, int max)
@@ -1170,16 +1225,20 @@ namespace WindBot.Game
                 && selected.All(card => cards.Contains(card))
                 && IsValidTributeSelection(selected, min, max);
             if (validCancellation || validSelection)
-                return selected;
+                return Chosen(selected, "callback");
+            if (selected != null)
+                Log?.Event("warning", new { code = "INVALID_SELECTION", selected }, "Invalid tribute selection");
 
             List<ClientCard> sorted = new List<ClientCard>();
             sorted.AddRange(cards);
             sorted.Sort(CardContainer.CompareCardAttack);
 
+            if (Log != null) Log.Source = "default";
             IList<ClientCard> result = FindTributeSelection(sorted, min, max);
             if (result != null)
                 return result;
 
+            Log?.Event("error", "Fail to select tribute.");
             Logger.WriteErrorLine("Fail to select tribute.");
             return new List<ClientCard>();
         }
@@ -1216,10 +1275,11 @@ namespace WindBot.Game
         public bool OnSelectYesNo(int desc)
         {
             int selected = m_yesno;
+            Log?.Consume("yesno");
             m_yesno = -1;
             if (selected != -1)
-                return selected > 0;
-            return Executor.OnSelectYesNo(desc);
+                return Chosen(selected > 0, "preselected");
+            return Chosen(Executor.OnSelectYesNo(desc), "callback");
         }
 
         /// <summary>
@@ -1235,7 +1295,7 @@ namespace WindBot.Game
             enemy.BattlingMonster = null;
             enemy.UnderAttack = false;
             if (attacker == null || attacker.Controller != 0 || !bot.MonsterZone.Contains(attacker) || attacker.IsFacedown())
-                return false;
+                return Chosen(false, "invalid_attacker");
 
             // TODO: Prompt 30 omits direct attack eligibility, and the previous flag may be stale after the field changes.
             // Assume direct attacks are unavailable while defenders remain. This can miss a legal direct attack, but avoids committing to an unfavorable battle before prompt 31.
@@ -1245,7 +1305,7 @@ namespace WindBot.Game
             bool replay = Executor.OnSelectBattleReplay();
             if (!replay)
                 ClearPendingAttack();
-            return replay;
+            return Chosen(replay, "callback");
         }
 
         /// <summary>
@@ -1257,7 +1317,7 @@ namespace WindBot.Game
             if (attacker != null)
                 attacker.CanDirectAttack = true;
             bool preselectedAnswer = _pendingAttackTarget == null;
-            return Executor.OnSelectBattleDirectAttack(attacker, preselectedAnswer);
+            return Chosen(Executor.OnSelectBattleDirectAttack(attacker, preselectedAnswer), "callback");
         }
 
         /// <summary>
@@ -1268,16 +1328,20 @@ namespace WindBot.Game
         public int OnAnnounceCard(IList<int> avail)
         {
             int announced = m_announce;
+            Log?.Consume("announce");
             m_announce = 0;
 
             int selected = Executor.OnAnnounceCard(avail);
             if (avail.Contains(selected))
-                return selected;
+                return Chosen(selected, "callback");
             if (avail.Contains(announced))
-                return announced;
+                return Chosen(announced, "preselected");
             else if (announced > 0)
+            {
+                Log?.Event("warning", new { code = "PRESELECT_MISS", announced }, "Pre-announced card unavailable");
                 Logger.WriteErrorLine("Pre-announced card cant be used: " + announced);
-            return avail[0];
+            }
+            return Chosen(avail[0], "default");
         }
 
         // _ Others functions _
@@ -1297,40 +1361,42 @@ namespace WindBot.Game
         private int m_selector_pointer = -1;
         private IList<CardRace> m_races = new List<CardRace>();
 
+        private void AddSelection(CardSelector selector, bool insert = false)
+        {
+            if (!insert)
+                m_selector_pointer = m_selector.Count;
+            m_selector.Insert(m_selector_pointer, selector);
+            selector.Track(Log, m_selector_pointer, false);
+        }
+
         public void SelectCard(ClientCard card)
         {
-            m_selector_pointer = m_selector.Count();
-            m_selector.Add(new CardSelector(card));
+            AddSelection(new CardSelector(card));
         }
 
         public void SelectCard(IList<ClientCard> cards)
         {
-            m_selector_pointer = m_selector.Count();
-            m_selector.Add(new CardSelector(cards));
+            AddSelection(new CardSelector(cards));
         }
 
         public void SelectCard(int cardId)
         {
-            m_selector_pointer = m_selector.Count();
-            m_selector.Add(new CardSelector(cardId));
+            AddSelection(new CardSelector(cardId));
         }
 
         public void SelectCard(IList<int> ids)
         {
-            m_selector_pointer = m_selector.Count();
-            m_selector.Add(new CardSelector(ids));
+            AddSelection(new CardSelector(ids));
         }
 
         public void SelectCard(params int[] ids)
         {
-            m_selector_pointer = m_selector.Count();
-            m_selector.Add(new CardSelector(ids));
+            AddSelection(new CardSelector(ids));
         }
 
         public void SelectCard(CardLocation loc)
         {
-            m_selector_pointer = m_selector.Count();
-            m_selector.Add(new CardSelector(loc));
+            AddSelection(new CardSelector(loc));
         }
 
         public void SelectNextCard(ClientCard card)
@@ -1340,7 +1406,7 @@ namespace WindBot.Game
                 //Logger.WriteErrorLine("Called SelectNextCard() before SelectCard()");
                 m_selector_pointer = 0;
             }
-            m_selector.Insert(m_selector_pointer, new CardSelector(card));
+            AddSelection(new CardSelector(card), true);
         }
 
         public void SelectNextCard(IList<ClientCard> cards)
@@ -1350,7 +1416,7 @@ namespace WindBot.Game
                 //Logger.WriteErrorLine("Called SelectNextCard() before SelectCard()");
                 m_selector_pointer = 0;
             }
-            m_selector.Insert(m_selector_pointer, new CardSelector(cards));
+            AddSelection(new CardSelector(cards), true);
         }
 
         public void SelectNextCard(int cardId)
@@ -1360,7 +1426,7 @@ namespace WindBot.Game
                 //Logger.WriteErrorLine("Called SelectNextCard() before SelectCard()");
                 m_selector_pointer = 0;
             }
-            m_selector.Insert(m_selector_pointer, new CardSelector(cardId));
+            AddSelection(new CardSelector(cardId), true);
         }
 
         public void SelectNextCard(IList<int> ids)
@@ -1370,7 +1436,7 @@ namespace WindBot.Game
                 //Logger.WriteErrorLine("Called SelectNextCard() before SelectCard()");
                 m_selector_pointer = 0;
             }
-            m_selector.Insert(m_selector_pointer, new CardSelector(ids));
+            AddSelection(new CardSelector(ids), true);
         }
 
         public void SelectNextCard(params int[] ids)
@@ -1380,7 +1446,7 @@ namespace WindBot.Game
                 //Logger.WriteErrorLine("Called SelectNextCard() before SelectCard()");
                 m_selector_pointer = 0;
             }
-            m_selector.Insert(m_selector_pointer, new CardSelector(ids));
+            AddSelection(new CardSelector(ids), true);
         }
 
         public void SelectNextCard(CardLocation loc)
@@ -1390,7 +1456,7 @@ namespace WindBot.Game
                 //Logger.WriteErrorLine("Called SelectNextCard() before SelectCard()");
                 m_selector_pointer = 0;
             }
-            m_selector.Insert(m_selector_pointer, new CardSelector(loc));
+            AddSelection(new CardSelector(loc), true);
         }
 
         public void SelectThirdCard(ClientCard card)
@@ -1400,7 +1466,7 @@ namespace WindBot.Game
                 //Logger.WriteErrorLine("Called SelectThirdCard() before SelectCard()");
                 m_selector_pointer = 0;
             }
-            m_selector.Insert(m_selector_pointer, new CardSelector(card));
+            AddSelection(new CardSelector(card), true);
         }
 
         public void SelectThirdCard(IList<ClientCard> cards)
@@ -1410,7 +1476,7 @@ namespace WindBot.Game
                 //Logger.WriteErrorLine("Called SelectThirdCard() before SelectCard()");
                 m_selector_pointer = 0;
             }
-            m_selector.Insert(m_selector_pointer, new CardSelector(cards));
+            AddSelection(new CardSelector(cards), true);
         }
 
         public void SelectThirdCard(int cardId)
@@ -1420,7 +1486,7 @@ namespace WindBot.Game
                 //Logger.WriteErrorLine("Called SelectThirdCard() before SelectCard()");
                 m_selector_pointer = 0;
             }
-            m_selector.Insert(m_selector_pointer, new CardSelector(cardId));
+            AddSelection(new CardSelector(cardId), true);
         }
 
         public void SelectThirdCard(IList<int> ids)
@@ -1430,7 +1496,7 @@ namespace WindBot.Game
                 //Logger.WriteErrorLine("Called SelectThirdCard() before SelectCard()");
                 m_selector_pointer = 0;
             }
-            m_selector.Insert(m_selector_pointer, new CardSelector(ids));
+            AddSelection(new CardSelector(ids), true);
         }
 
         public void SelectThirdCard(params int[] ids)
@@ -1440,7 +1506,7 @@ namespace WindBot.Game
                 //Logger.WriteErrorLine("Called SelectThirdCard() before SelectCard()");
                 m_selector_pointer = 0;
             }
-            m_selector.Insert(m_selector_pointer, new CardSelector(ids));
+            AddSelection(new CardSelector(ids), true);
         }
 
         public void SelectThirdCard(CardLocation loc)
@@ -1450,41 +1516,45 @@ namespace WindBot.Game
                 //Logger.WriteErrorLine("Called SelectThirdCard() before SelectCard()");
                 m_selector_pointer = 0;
             }
-            m_selector.Insert(m_selector_pointer, new CardSelector(loc));
+            AddSelection(new CardSelector(loc), true);
         }
 
         public void SelectMaterials(ClientCard card, int hint = 0)
         {
-            m_materialSelector = new CardSelector(card);
-            m_materialSelectorHint = hint;
+            SetMaterialSelector(new CardSelector(card), hint);
         }
 
         public void SelectMaterials(IList<ClientCard> cards, int hint = 0)
         {
-            m_materialSelector = new CardSelector(cards);
-            m_materialSelectorHint = hint;
+            SetMaterialSelector(new CardSelector(cards), hint);
         }
 
         public void SelectMaterials(int cardId, int hint = 0)
         {
-            m_materialSelector = new CardSelector(cardId);
-            m_materialSelectorHint = hint;
+            SetMaterialSelector(new CardSelector(cardId), hint);
         }
 
         public void SelectMaterials(IList<int> ids, int hint = 0)
         {
-            m_materialSelector = new CardSelector(ids);
-            m_materialSelectorHint = hint;
+            SetMaterialSelector(new CardSelector(ids), hint);
         }
 
         public void SelectMaterials(CardLocation loc, int hint = 0)
         {
-            m_materialSelector = new CardSelector(loc);
+            SetMaterialSelector(new CardSelector(loc), hint);
+        }
+
+        private void SetMaterialSelector(CardSelector selector, int hint)
+        {
+            selector.Track(Log, -1, true, m_materialSelector?.SelectionId ?? 0);
+            m_materialSelector = selector;
             m_materialSelectorHint = hint;
         }
 
         public void CleanSelectMaterials()
         {
+            if (m_materialSelector != null)
+                Log?.Event("preselection", new { stage = "clear", selectionId = m_materialSelector.SelectionId, reason = Game.CurrentSTOCMessage });
             m_materialSelector = null;
             m_materialSelectorHint = 0;
         }
@@ -1505,6 +1575,7 @@ namespace WindBot.Game
             if (m_selector.Count > 0)
             {
                 selected = m_selector[m_selector.Count - 1];
+                Log?.Event("preselection", new { stage = "pop", selectionId = selected.SelectionId });
                 m_selector.RemoveAt(m_selector.Count - 1);
             }
             return selected;
@@ -1516,6 +1587,7 @@ namespace WindBot.Game
             if (m_position.Count > 0)
             {
                 selected = m_position[0];
+                Log?.Consume("position");
                 m_position.RemoveAt(0);
             }
             return selected;
@@ -1523,28 +1595,33 @@ namespace WindBot.Game
 
         public void SelectPosition(CardPosition pos)
         {
+            Log?.Queue("position", pos, true);
             m_position.Add(pos);
         }
 
         public void SelectPlace(int zones)
         {
             m_place = zones;
+            Log?.Queue("place", m_place);
         }
 
         public void SelectOption(int opt)
         {
             m_option = opt;
+            Log?.Queue("option", m_option);
         }
 
         public void SelectNumber(int number)
         {
             m_number = number;
+            Log?.Queue("number", m_number);
         }
 
         public void SelectAttribute(CardAttribute attribute)
         {
             m_attributes.Clear();
             m_attributes.Add(attribute);
+            Log?.Queue("attributes", m_attributes);
         }
 
         public void SelectAttributes(CardAttribute[] attributes)
@@ -1552,12 +1629,14 @@ namespace WindBot.Game
             m_attributes.Clear();
             foreach (CardAttribute attribute in attributes)
                 m_attributes.Add(attribute);
+            Log?.Queue("attributes", m_attributes);
         }
 
         public void SelectRace(CardRace race)
         {
             m_races.Clear();
             m_races.Add(race);
+            Log?.Queue("races", m_races);
         }
 
         public void SelectRaces(CardRace[] races)
@@ -1565,16 +1644,19 @@ namespace WindBot.Game
             m_races.Clear();
             foreach (CardRace race in races)
                 m_races.Add(race);
+            Log?.Queue("races", m_races);
         }
 
         public void SelectAnnounceID(int id)
         {
             m_announce = id;
+            Log?.Queue("announce", m_announce);
         }
 
         public void SelectYesNo(bool opt)
         {
             m_yesno = opt ? 1 : 0;
+            Log?.Queue("yesno", m_yesno);
         }
 
         /// <summary>
@@ -1585,11 +1667,12 @@ namespace WindBot.Game
         public int OnAnnounceNumber(IList<int> numbers)
         {
             int selected = m_number;
+            Log?.Consume("number");
             m_number = -1;
             if (numbers.Contains(selected))
-                return numbers.IndexOf(selected);
+                return Chosen(numbers.IndexOf(selected), "preselected");
 
-            return Program.Rand.Next(0, numbers.Count); // Returns a random number.
+            return Chosen(Program.Rand.Next(0, numbers.Count), "random"); // Returns a random number.
         }
 
         /// <summary>
@@ -1601,6 +1684,8 @@ namespace WindBot.Game
         public virtual IList<CardAttribute> OnAnnounceAttrib(int count, IList<CardAttribute> attributes)
         {
             IList<CardAttribute> foundAttributes = m_attributes.Where(attributes.Contains).Distinct().Take(count).ToList();
+            if (Log != null) Log.Source = foundAttributes.Count > 0 ? "preselected" : "default";
+            Log?.Consume("attributes");
             m_attributes.Clear();
             foreach (CardAttribute attribute in attributes)
             {
@@ -1622,6 +1707,8 @@ namespace WindBot.Game
         public virtual IList<CardRace> OnAnnounceRace(int count, IList<CardRace> races)
         {
             IList<CardRace> foundRaces = m_races.Where(races.Contains).Distinct().Take(count).ToList();
+            if (Log != null) Log.Source = foundRaces.Count > 0 ? "preselected" : "default";
+            Log?.Consume("races");
             m_races.Clear();
             foreach (CardRace race in races)
             {
@@ -1645,6 +1732,7 @@ namespace WindBot.Game
             {
                 _dialogs.SendDirectAttack(attacker.Name);
             }
+            Log?.Queue("attack", new { attacker, defender });
             _pendingAttacker = attacker;
             _pendingAttackTarget = defender;
             return new BattlePhaseAction(BattlePhaseAction.BattleAction.Attack, attacker.ActionIndex);
@@ -1660,19 +1748,60 @@ namespace WindBot.Game
             return new BattlePhaseAction(BattlePhaseAction.BattleAction.ToMainPhaseTwo);
         }
 
-        private bool ShouldExecute(CardExecutor exec, ClientCard card, ExecutorType type, int desc = -1, int timing = -1)
+        private T Chosen<T>(T value, string source)
+        {
+            if (Log != null) Log.Source = source;
+            return value;
+        }
+
+        private bool Evaluate(CardExecutor exec, ClientCard card = null, int desc = -1, int aiIndex = -1)
+        {
+            if (Log == null || Log.RequestId == 0)
+                return exec.Func == null || exec.Func();
+            int rule = Log.Number(exec);
+            Log.Rule = rule;
+            Log.CandidateIndex = aiIndex;
+            try
+            {
+                bool result = exec.Func == null || exec.Func();
+                Log.Check(card, desc, aiIndex, rule, result, exec.Func == null);
+                if (result) Log.Source = "executor";
+                return result;
+            }
+            finally
+            {
+                Log.Rule = 0;
+                Log.CandidateIndex = -1;
+            }
+        }
+
+        private bool ShouldExecute(CardExecutor exec, ClientCard card, ExecutorType type, int desc = -1, int timing = -1, int aiIndex = -1)
         {
             Executor.SetCard(type, card, desc, timing);
             if (card.Id != 0 && type == ExecutorType.Activate)
             {
-                if (_activatedCards.ContainsKey(card.Id) && _activatedCards[card.Id] >= 9)
-                    return false;
-                if (!Executor.OnPreActivate(card))
-                    return false;
+                bool limited = _activatedCards.ContainsKey(card.Id) && _activatedCards[card.Id] >= 9;
+                if (Log != null) Log.CandidateIndex = aiIndex;
+                try
+                {
+                    if (limited || !Executor.OnPreActivate(card))
+                    {
+                        if (Log != null && exec.Type == type && (exec.CardId == -1 || card.IsOriginalCode(exec.CardId)))
+                        {
+                            Log.Check(card, desc, aiIndex, Log.Number(exec), blocked: limited ? "ACTIVATION_LIMIT" : "OnPreActivate");
+                            if (limited) Log.Event("warning", new { code = "ACTIVATION_LIMIT", card }, "Activation limit");
+                        }
+                        return false;
+                    }
+                }
+                finally
+                {
+                    if (Log != null) Log.CandidateIndex = -1;
+                }
             }
             bool result = card != null && exec.Type == type &&
                 (exec.CardId == -1 || card.IsOriginalCode(exec.CardId)) &&
-                (exec.Func == null || exec.Func());
+                Evaluate(exec, card, desc, aiIndex);
             if (card.Id != 0 && type == ExecutorType.Activate && result)
             {
                 int count = card.IsDisabled() ? 3 : 1;
