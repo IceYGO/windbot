@@ -485,7 +485,6 @@ namespace WindBot.Game
             }
             if (type == 11) // HINT_ZONE
             {
-
                 _ai.OnHintZone(player, data);
             }
         }

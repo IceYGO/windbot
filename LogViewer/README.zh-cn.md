@@ -41,14 +41,6 @@ python LogViewer/logviewer.py duel.jsonl.gz --snapshot 827
 python LogViewer/logviewer.py --help
 ```
 
-Windows PowerShell 5.1 中可用以下命令查看默认 Debug 输出目录下最近保存的对局，并将复盘结果保存为 UTF-8 文本。这里显式指定管道两端的编码，避免中文卡名乱码。
-
-```powershell
-$log = Get-ChildItem .\bin\Debug\Logs -Recurse -Filter *.jsonl.gz | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-python -X utf8 LogViewer/logviewer.py $log.FullName --format llm | Set-Content -Encoding UTF8 review.txt
-```
-
 ## 可选的卡片数据库
 
 ```console

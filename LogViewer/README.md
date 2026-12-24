@@ -41,14 +41,6 @@ python LogViewer/logviewer.py duel.jsonl.gz --snapshot 827
 python LogViewer/logviewer.py --help
 ```
 
-In Windows PowerShell 5.1, these commands find the latest recording in the default Debug output directory and save a UTF-8 review. Setting the encoding on both sides of the pipe preserves non-ASCII names.
-
-```powershell
-$log = Get-ChildItem .\bin\Debug\Logs -Recurse -Filter *.jsonl.gz | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-python -X utf8 LogViewer/logviewer.py $log.FullName --format llm | Set-Content -Encoding UTF8 review.txt
-```
-
 ## Optional card database
 
 ```console
