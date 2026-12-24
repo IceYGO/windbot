@@ -1007,7 +1007,7 @@ namespace WindBot.Game.AI.Decks
             bool hasMandate = HasFaceupMandate();
             if (!hasMandate)
             {
-                return GetMysticalSpaceTyphoonTargetWithoutMandate();
+                return GetPreferredMstTarget(Enemy.GetSpells());
             }
 
             ClientCard activatedRadiant = GetOwnChainRadiantQuickPlay();
@@ -1051,9 +1051,8 @@ namespace WindBot.Game.AI.Decks
             return null;
         }
 
-        private ClientCard GetMysticalSpaceTyphoonTargetWithoutMandate()
+        private ClientCard GetPreferredMstTarget(IList<ClientCard> enemySpells)
         {
-            List<ClientCard> enemySpells = Enemy.GetSpells();
             ClientCard facedown = enemySpells.FirstOrDefault(c => c.IsFacedown());
             if (facedown != null)
             {
@@ -3489,8 +3488,10 @@ namespace WindBot.Game.AI.Decks
                 {
                     return new List<ClientCard> { storedTarget };
                 }
-                ClientCard preferred = GetMysticalSpaceTyphoonTarget();
-                if (preferred != null && cards.Contains(preferred))
+                List<ClientCard> enemySpells = cards.Where(c => c.Controller == 1).ToList();
+                ClientCard preferred = GetPreferredMstTarget(enemySpells) ?? enemySpells.FirstOrDefault()
+                    ?? FindMatchingCard(cards, GetOwnChainRadiantQuickPlay());
+                if (preferred != null)
                 {
                     return new List<ClientCard> { preferred };
                 }

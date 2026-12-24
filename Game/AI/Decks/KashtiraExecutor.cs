@@ -965,7 +965,7 @@ namespace WindBot.Game.AI.Decks
             if (Bot.HasInMonstersZone(CardId.KashtiraShangriIra,false,false,true) && !activate_KashtiraShangriIra) return false;
             if (activate_KashtiraShangriIra)
             {
-                List<ClientCard> materials = Bot.GetMonsters().GetMatchingCards(card => !card.IsExtraCard() && card.IsFaceup() && Card.HasSetcode(0x189)).ToList();
+                List<ClientCard> materials = Bot.GetMonsters().GetMatchingCards(card => !card.IsExtraCard() && card.IsFaceup() && card.HasSetcode(0x189)).ToList();
                 if (materials.Count() <= 0) return false;
                 materials.Sort(CardContainer.CompareCardAttack);
                 materials.Sort(CardContainer.CompareCardLevel);

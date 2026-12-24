@@ -2,6 +2,7 @@
 
 ## Current (latest)
 
+ - New deck: Amazoness
  - Support Base64-encoded custom deck lists via `DeckCode` or the `/runbot` parameter `deckcode`. `DeckCode` takes precedence over `DeckFile`
  - Add `Seed` for repeatable bot decisions
  - Go first by default unless the deck AI chooses otherwise.
