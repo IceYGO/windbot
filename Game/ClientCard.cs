@@ -58,7 +58,49 @@ namespace WindBot.Game
         /// <summary>The code for the original name under the rules. It resolves artwork and rule-name aliases and ignores name-changing effects.</summary>
         public int OriginalCodeRule => Data?.OriginalCodeRule ?? Id;
 
-        public int CurrentCode => Alias != 0 ? Alias : Id;
+        public int CurrentCode
+        {
+            get
+            {
+                int code = Alias != 0 ? Alias : Id;
+                if (Location != CardLocation.Grave || code != Id)
+                    return code;
+
+                if (IsDisabled() && LastLocation != CardLocation.MonsterZone)
+                    return code;
+
+                // Workaround:
+                // YGOPro queries the moved card before ocgcore re-enables effects and normally does not refresh the graveyard again.
+                // A monster leaving the field can still report a field-only disable (e.g. Effect Veiler) until that same refresh.
+                switch (Id)
+                {
+                    case 41721210: // Dark Magician the Dragon Knight
+                    case 47963370: // Magician of Chaos
+                    case 59400890: // Dark Magician of Destruction
+                    case 88570003: // Dark Magician, the Pharaoh's Servant
+                        return 46986414; // Dark Magician
+                    case 38517737: // Blue-Eyes Alternative White Dragon
+                        return 89631139; // Blue-Eyes White Dragon
+                    case 25451383: // Albion the Shrouded Dragon
+                    case 37683547: // Albaz the Ashen
+                    case 45005708: // The Bystial Aluber
+                        return 68468459; // Fallen of Albaz
+                    case 1142880: // Cyber Dragon Nachster
+                    case 23893227: // Cyber Dragon Core
+                    case 56364287: // Cyber Dragon Herz
+                    case 59281922: // Cyber Dragon Drei
+                        return 70095154; // Cyber Dragon
+                    case 17101624: // Harpie Lady the Seductive Dance
+                        return 76812113; // Harpie Lady
+                    case 84539520: // Amazoness Princess
+                        return 15951532; // Amazoness Queen
+                    case 80666118: // Scarlight Red Dragon Archfiend
+                        return 70902743; // Red Dragon Archfiend
+                    default:
+                        return code;
+                }
+            }
+        }
 
         public List<ClientCard> EquipCards { get; set; }
         public ClientCard EquipTarget;
