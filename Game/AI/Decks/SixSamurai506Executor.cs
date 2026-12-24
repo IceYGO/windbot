@@ -95,9 +95,9 @@ namespace WindBot.Game.AI.Decks
                 (!Card.IsCode(CardId.Oppression, CardId.Mask) || !Bot.HasInSpellZone(Card.Id)) && DefaultSpellSet());
         }
 
-        private bool HasPartner(int id)
+        private bool HasPartner(int id, ClientCard excluded = null)
         {
-            return Bot.GetFaceupMonsters().Any(c => c.HasSetcode(0x103d) && !c.IsCode(id));
+            return Bot.GetFaceupMonsters().Any(c => c != excluded && c.HasSetcode(0x103d) && !c.IsCode(id));
         }
 
         private bool Oppression()
@@ -161,8 +161,12 @@ namespace WindBot.Game.AI.Decks
             if (ActivateDescription != 96)
                 return true;
 
+            // 斩次被战斗破坏后仍能发动效果，但伤害步骤结束时必须留有异名六武众。
+            bool preservePartner = Duel.Player == 0 && Bot.BattlingMonster == Card && Card.IsCode(CardId.Zanji) &&
+                Enemy.BattlingMonster != null && Enemy.BattlingMonster.IsAttack() && Enemy.BattlingMonster.Attack > Card.Attack;
             ClientCard substitute = Bot.GetFaceupMonsters()
                 .Where(c => c != Card && c.HasSetcode(0x103d) && c.Attack < Card.Attack)
+                .Where(c => !preservePartner || HasPartner(CardId.Zanji, c))
                 .OrderBy(c => c.Attack).FirstOrDefault();
             if (substitute == null)
                 return false;

@@ -2824,7 +2824,7 @@ namespace WindBot.Game.AI.Decks
             foreach (ClientCard card in Bot.Hand)
             {
                 bool setFlag = false;
-                switch (Card.Id)
+                switch (card.Id)
                 {
                     case CardId.Terraforming:
                         setFlag |= Bot.HasInDeck(CardId.TreasuresOfTheKings) && DefaultCheckWhetherBotCanSearch();

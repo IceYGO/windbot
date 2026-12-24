@@ -648,14 +648,11 @@ namespace WindBot.Game.AI.Decks
             if (Enemy.HasInSpellZone(CardId.HarpiesFeatherDuster) && Card.IsFacedown())
                 return false;
 
-            foreach (ClientCard target in Duel.ChainTargets)
+            if (Card.IsFacedown() && Duel.ChainTargets.Any(target => target.Controller == 0
+                && target.Location == CardLocation.MonsterZone && target.IsFaceup() && target.CurrentCode == CardId.DarkMagician))
             {
-                if (target.CurrentCode == CardId.DarkMagician
-                    && Card.IsFacedown())
-                {
-                    AI.SelectYesNo(false);
-                    return true;
-                }
+                AI.SelectYesNo(false);
+                return true;
             }
 
             if (Enemy.HasInSpellZone(CardId.DarkHole) && Card.IsFacedown() &&
