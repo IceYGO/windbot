@@ -285,24 +285,6 @@ namespace WindBot.Game.AI.Decks
             return Enemy.GetMonsters().FirstOrDefault();
         }
 
-        private int CountSoulServantKinds()
-        {
-            HashSet<int> kinds = new HashSet<int>();
-            foreach (ClientField field in new[] { Bot, Enemy })
-            {
-                foreach (ClientCard card in field.GetMonsters().Concat(field.Graveyard))
-                {
-                    if (card == null)
-                        continue;
-                    if (card.IsCode(CardId.DarkMagician))
-                        kinds.Add(3);
-                    else if (card.IsCode(CardId.DarkMagicianGirl))
-                        kinds.Add(4);
-                }
-            }
-            return kinds.Count;
-        }
-
         /// <summary>
         /// 大怪（黑魔术师 / 毁灭 / 师徒 / 龙骑士）优先放在主要怪兽区（左·中·右），
         /// 把额外怪兽区留给链接怪兽（阿尼玛 / 死灵术师 / 塞勒涅）。
@@ -788,13 +770,9 @@ namespace WindBot.Game.AI.Decks
 
         private bool SoulServantEffect()
         {
+            // 服务器允许时直接抽卡（主轴常常是「毁灭在墓地」这一张，抽上来接眼光）
             if (Card.Location == CardLocation.Grave)
-            {
-                // 种类 ≥1 就抽（主轴常常是「毁灭在墓地」这一张，抽上来接眼光）
-                int kinds = CountSoulServantKinds();
-                AI.Game.Log?.Trace("SoulServant GY: kinds=" + kinds);
-                return kinds >= 1;
-            }
+                return true;
 
             if (Duel.Phase != DuelPhase.Main1 && Duel.Phase != DuelPhase.Main2)
                 return false;
