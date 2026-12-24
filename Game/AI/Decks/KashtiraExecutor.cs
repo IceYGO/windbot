@@ -265,7 +265,7 @@ namespace WindBot.Game.AI.Decks
                 List<ClientCard> resCards = new List<ClientCard>();
                 foreach (var card in copyCards)
                 {
-                    if (card != null && (keyCardsId.Contains(card.Id) || (card.Alias != 0 && keyCardsId.Contains(card.Alias))))
+                    if (card != null && card.IsCode(keyCardsId))
                         preCards.Add(card);
                     else resCards.Add(card);
                 }
@@ -547,32 +547,19 @@ namespace WindBot.Game.AI.Decks
             }
             return res.Count < 0 ? null : res;
         }
-        private IList<ClientCard> CardsIdToClientCards(IList<int> cardsId, IList<ClientCard> cardsList, bool uniqueId = true, bool alias = true)
+        private IList<ClientCard> CardsIdToClientCards(IList<int> cardsId, IList<ClientCard> cardsList, bool uniqueId = true)
         {
             if (cardsList?.Count() <= 0 || cardsId?.Count() <= 0) return new List<ClientCard>();
             List<ClientCard> res = new List<ClientCard>();
             foreach (var cardid in cardsId)
             {
-                List<ClientCard> cards = cardsList.Where(card => card != null && (card.Id == cardid || ((card.Alias != 0 && cardid == card.Alias) & alias))).ToList();
+                List<ClientCard> cards = cardsList.Where(card => card != null && card.IsCode(cardid)).ToList();
                 if (cards?.Count <= 0) continue;
                 cards.Sort(CardContainer.CompareCardAttack);
                 if (uniqueId) res.Add(cards.First());
                 else res.AddRange(cards);
             }
             return res;
-        }
-        private IList<int> ClientCardsToCardsId(IList<ClientCard> cardsList, bool uniqueId = false, bool alias = false)
-        {
-            if (cardsList == null) return null;
-            if (cardsList.Count <= 0) return new List<int>();
-            IList<int> res = new List<int>();
-            foreach (var card in cardsList)
-            {
-                if (card == null) continue;
-                if (card.Alias != 0 && alias && !(res.Contains(card.Alias) & uniqueId)) res.Add(card.Alias);
-                else if (card.Id != 0 && !(res.Contains(card.Id) & uniqueId)) res.Add(card.Id);
-            }
-            return res.Count < 0 ? null : res;
         }
         private bool DefaultRepos()
         {
@@ -1210,7 +1197,7 @@ namespace WindBot.Game.AI.Decks
             if (Card.Location != CardLocation.Hand)
             {
                 if (Bot.HasInDeck(CardId.KashtiraBigBang) && Bot.GetMonsters().GetMatchingCards(card => card != null && card.HasType(CardType.Xyz)
-                        && card.HasSetcode(0x189) && card.IsFaceup() && card.Overlays.Count > 0).Count > 0)
+                        && card.HasSetcode(0x189) && card.IsFaceup() && card.OverlayCount > 0).Count > 0)
                 {
                     AI.SelectCard(CardId.KashtiraBigBang);
                 }

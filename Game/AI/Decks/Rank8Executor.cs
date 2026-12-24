@@ -992,7 +992,7 @@ namespace WindBot.Game.AI.Decks
                 .Where(c => c.IsFaceup()
                     && c.HasType(CardType.Xyz)
                     && c.HasXyzMaterial())
-                .OrderByDescending(c => c.Overlays.Count)
+                .OrderByDescending(c => c.OverlayCount)
                 .ThenBy(c => c.Attack)
                 .FirstOrDefault();
             if (material == null)

@@ -124,24 +124,24 @@ namespace WindBot.Game
             if (key != 0)
             {
                 data["cardRef"] = key;
-                data["id"] = c.Id;
+                data["id"] = c.RawId;
             }
             return data;
         }
 
         private int CardRef(ClientCard c)
         {
-            if (c.Id == 0)
+            if (c.RawId == 0)
             {
                 refs.Remove(c);
                 knownIds.Remove(c);
                 return 0;
             }
             int key;
-            if (!refs.TryGetValue(c, out key) || knownIds[c] != c.Id)
+            if (!refs.TryGetValue(c, out key) || knownIds[c] != c.RawId)
             {
                 refs[c] = key = ++nextCard;
-                knownIds[c] = Remember(c.Id);
+                knownIds[c] = Remember(c.RawId);
             }
             return key;
         }
@@ -174,7 +174,7 @@ namespace WindBot.Game
                     if (i > 0) state.Append(',');
                     var c = duel.CurrentChainInfo[i];
                     state.AppendNumber("{\"ActivatePlayer\":", c.ActivatePlayer);
-                    state.AppendNumber(",\"ActivateId\":", c.ActivateId);
+                    state.AppendNumber(",\"ActivateId\":", c.ActivateRawId);
                     state.AppendNumber(",\"ActivateDescription\":", c.ActivateDescription);
                     state.AppendNumber(",\"ActivateLocation\":", (int)c.ActivateLocation);
                     state.AppendNumber(",\"ActivateSequence\":", c.ActivateSequence);

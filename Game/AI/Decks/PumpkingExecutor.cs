@@ -1010,7 +1010,7 @@ namespace WindBot.Game.AI.Decks
                 && c.IsCode(CardId.OfficiatorOfDoomSamuel));
             if (samuel == null || samuel.IsDisabled()
                 || IsCardEffectNegated(samuel)
-                || samuel.Overlays == null || samuel.Overlays.Count <= 0)
+                || samuel.OverlayCount <= 0)
             {
                 return null;
             }
@@ -1277,7 +1277,6 @@ namespace WindBot.Game.AI.Decks
 
 
             return Bot.GetMonsters().Any(xyz => xyz != null
-                && xyz.Overlays != null
                 && xyz.Overlays.Contains(CardId.VampireGrace));
         }
 
@@ -1715,8 +1714,7 @@ namespace WindBot.Game.AI.Decks
         {
             return Bot.GetMonsters()
                 .Where(c => IsKnownRank6ZombieXyz(c)
-                    && c.Overlays != null
-                    && c.Overlays.Count >= 1)
+                    && c.OverlayCount >= 1)
                 .ToList();
         }
 
@@ -2064,7 +2062,7 @@ namespace WindBot.Game.AI.Decks
         {
             return card != null && card.IsFaceup() && IsZombie(card)
                 && card.HasType(CardType.Xyz)
-                && (card.Overlays == null || card.Overlays.Count == 0);
+                && card.OverlayCount == 0;
         }
 
         private bool IsExpendableZombieLinkMaterial(ClientCard card)
@@ -2124,7 +2122,7 @@ namespace WindBot.Game.AI.Decks
 
             if (card.HasType(CardType.Xyz))
             {
-                int overlays = card.Overlays == null ? 0 : card.Overlays.Count;
+                int overlays = card.OverlayCount;
                 if (overlays == 0)
                     return 2;
 
@@ -2200,7 +2198,7 @@ namespace WindBot.Game.AI.Decks
             int bridgeValue = GetVampireSuckerBridgeValue(mandatoryEmz);
             string planLog = "SUCKER material plan="
                 + string.Join(",", plan.Select(c => c.Id + "#" + c.Sequence
-                    + "(mat=" + (c.Overlays == null ? 0 : c.Overlays.Count) + ")").ToArray())
+                    + "(mat=" + c.OverlayCount + ")").ToArray())
                 + " loss=" + loss + " value=" + bridgeValue
                 + " mandatoryEmz=" + (mandatoryEmz == null ? 0 : mandatoryEmz.Id);
             if (planLog != lastSuckerMaterialPlanLog)
@@ -2241,7 +2239,7 @@ namespace WindBot.Game.AI.Decks
             tokenLoss = GetVampireSuckerMaterialLoss(partner);
             int bridgeValue = GetVampireSuckerBridgeValue(mandatoryEmz);
             DebugRoute("SUCKER token plan partner=" + partner.Id + "#" + partner.Sequence
-                + " mat=" + (partner.Overlays == null ? 0 : partner.Overlays.Count)
+                + " mat=" + partner.OverlayCount
                 + " loss=" + tokenLoss + " value=" + bridgeValue
                 + " mandatoryEmz=" + (mandatoryEmz == null ? 0 : mandatoryEmz.Id));
             return tokenLoss <= bridgeValue;
@@ -2677,8 +2675,7 @@ namespace WindBot.Game.AI.Decks
                 && c.IsCode(CardId.OfficiatorOfDoomSamuel)
                 && c.IsFaceup());
             if (samuel != null
-                && samuel.Overlays != null
-                && samuel.Overlays.Count > 0
+                && samuel.OverlayCount > 0
                 && !samuelFieldEffectCommittedThisTurn
                 && Bot.HasInGraveyard(CardId.ChangshiTheSpiridao))
             {
@@ -4346,7 +4343,7 @@ namespace WindBot.Game.AI.Decks
                 score += 1800;
             if (card.HasType(CardType.Xyz))
             {
-                int materials = card.Overlays == null ? 0 : card.Overlays.Count;
+                int materials = card.OverlayCount;
                 score += 700 + materials * 500;
             }
             return score;
@@ -4367,8 +4364,7 @@ namespace WindBot.Game.AI.Decks
                         || c.IsMonsterDangerous()
                         || c.IsMonsterInvincible()
                         || (c.HasType(CardType.Xyz)
-                            && c.Overlays != null
-                            && c.Overlays.Count > 0)))
+                            && c.OverlayCount > 0)))
                 .OrderByDescending(ScoreUndyingFieldRemovalTarget)
                 .FirstOrDefault();
         }
@@ -5785,7 +5781,7 @@ namespace WindBot.Game.AI.Decks
                 return int.MinValue;
             }
 
-            int materials = card.Overlays == null ? 0 : card.Overlays.Count;
+            int materials = card.OverlayCount;
 
 
             int score = materials == 0 ? 10000 : -materials * 1000;
@@ -5820,13 +5816,13 @@ namespace WindBot.Game.AI.Decks
             ClientCard target = cards
                 .Where(c => GetReverieOverlayReloadScore(c) > int.MinValue)
                 .OrderByDescending(GetReverieOverlayReloadScore)
-                .ThenBy(c => c.Overlays == null ? 0 : c.Overlays.Count)
+                .ThenBy(c => c.OverlayCount)
                 .ThenByDescending(c => c.Attack)
                 .FirstOrDefault();
             if (target == null)
                 return null;
 
-            int materials = target.Overlays == null ? 0 : target.Overlays.Count;
+            int materials = target.OverlayCount;
             DebugRoute("Reverie banished reload target=" + target.Id
                 + " materials=" + materials
                 + " score=" + GetReverieOverlayReloadScore(target));
@@ -6733,7 +6729,7 @@ namespace WindBot.Game.AI.Decks
                 .Where(c => !c.IsCode(CardId.PumpkingTheGreatGhostKing)
                     || greatPumpkingBounceAttempted
                     || !HasSafeGreatPumpkingBounceTarget())
-                .OrderBy(c => c.Overlays.Count)
+                .OrderBy(c => c.OverlayCount)
                 .ThenBy(GetMaterialValue)
                 .FirstOrDefault();
             if (baseXyz == null)
@@ -6741,7 +6737,7 @@ namespace WindBot.Game.AI.Decks
 
             AI.SelectMaterials(new List<ClientCard> { baseXyz });
             DebugRoute("ACCEPT overlay Undying on loaded Rank 6 base="
-                + baseXyz.Id + " materials=" + baseXyz.Overlays.Count);
+                + baseXyz.Id + " materials=" + baseXyz.OverlayCount);
             return true;
         }
 
@@ -7013,8 +7009,7 @@ namespace WindBot.Game.AI.Decks
                 return false;
 
             if (Card.Location == CardLocation.MonsterZone
-                && Card.Overlays != null
-                && Card.Overlays.Count > 0
+                && Card.OverlayCount > 0
                 && GetSheridanSurplusRemovalTarget() != null)
             {
                 sheridanRemovalAttemptedThisTurn = true;
@@ -7043,7 +7038,7 @@ namespace WindBot.Game.AI.Decks
 
             if (Duel.Phase != DuelPhase.Main1 && Duel.Phase != DuelPhase.Main2)
                 return false;
-            if (Card.Overlays.Count <= 0 || !HasOpenMainMonsterZone())
+            if (Card.OverlayCount <= 0 || !HasOpenMainMonsterZone())
                 return false;
 
             List<ClientCard> reviveTargets = Bot.Graveyard
@@ -7142,10 +7137,10 @@ namespace WindBot.Game.AI.Decks
             bool summonOrSetEffect = desc == Util.GetStringId(
                 CardId.WollowFounderOfTheDrudgeDragons, 1);
 
-            if (shuffleEffect && Card.Overlays.Count < 1)
+            if (shuffleEffect && Card.OverlayCount < 1)
                 return false;
             if (summonOrSetEffect
-                && (Card.Overlays.Count < 2 || !HasOpenMainMonsterZone()))
+                && (Card.OverlayCount < 2 || !HasOpenMainMonsterZone()))
             {
                 return false;
             }
@@ -7349,7 +7344,7 @@ namespace WindBot.Game.AI.Decks
                 || activateId == CardId.FoolishBurial;
             if (keyPrompt)
             {
-                DebugRoute("SELECT prompt activateId=" + activateId
+                DebugRoute("SELECT prompt activateRawId=" + (chain?.ActivateRawId ?? 0)
                     + " hint=" + hint + " min=" + min + " max=" + max
                     + " pendingPump=" + pumpkingHandSelectionPending);
                 DebugCards("CANDIDATES", cards);
@@ -8325,7 +8320,7 @@ namespace WindBot.Game.AI.Decks
         {
             ClientCard liveUndying = cards.FirstOrDefault(c =>
                 c.IsCode(CardId.TheUndyingLegion)
-                && c.Overlays != null && c.Overlays.Count > 0);
+                && c.OverlayCount > 0);
             if (liveUndying != null)
             {
                 List<ClientCard> safeMaterials = cards
@@ -9137,7 +9132,7 @@ namespace WindBot.Game.AI.Decks
                 }
 
 
-                RecalculateStrategicPlan("chain solved id=" + chain.ActivateId);
+                RecalculateStrategicPlan("chain solved id=" + chain.ActivateRawId);
             }
 
             base.OnChainSolved(chainIndex);

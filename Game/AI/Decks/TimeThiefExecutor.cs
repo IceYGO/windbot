@@ -195,7 +195,7 @@ namespace WindBot.Game.AI.Decks
                 {
                     ClientCard target = cards
                         .Where(card => card.Controller == 0 && card.HasType(CardType.Xyz))
-                        .OrderByDescending(card => card.Attack + card.Overlays.Count * 300)
+                        .OrderByDescending(card => card.Attack + card.OverlayCount * 300)
                         .FirstOrDefault();
                     return SelectOneCard(target, cards, min, max);
                 }
@@ -385,7 +385,7 @@ namespace WindBot.Game.AI.Decks
                 .Where(card => card.Controller == 0 && card.IsFaceup() && card.HasType(CardType.Xyz))
                 .OrderByDescending(card => card.IsCode(XYZs.TimeThiefRedoer))
                 .ThenByDescending(card => card.HasSetcode(0x126))
-                .ThenBy(card => card.Overlays.Count)
+                .ThenBy(card => card.OverlayCount)
                 .FirstOrDefault();
             return SelectOneCard(target, cards, min, max);
         }
@@ -655,7 +655,7 @@ namespace WindBot.Game.AI.Decks
                 return Duel.Player == 0 &&
                     Duel.Phase == DuelPhase.Main1 &&
                     Bot.GetMonsters().Any(card => card.IsFaceup() &&
-                        card.HasType(CardType.Xyz) && card.Overlays.Count > 0);
+                        card.HasType(CardType.Xyz) && card.OverlayCount > 0);
             }
 
             return !DefaultSpellWillBeNegated() &&
@@ -679,7 +679,7 @@ namespace WindBot.Game.AI.Decks
             if (Card.Location == CardLocation.Hand)
             {
                 return Bot.GetMonsters().Any(card =>
-                    card.IsFaceup() && card.HasType(CardType.Xyz) && card.Overlays.Count > 0);
+                    card.IsFaceup() && card.HasType(CardType.Xyz) && card.OverlayCount > 0);
             }
 
             return Card.Location == CardLocation.MonsterZone;

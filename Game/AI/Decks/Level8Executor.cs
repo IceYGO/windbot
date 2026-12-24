@@ -867,7 +867,7 @@ namespace WindBot.Game.AI.Decks
             if (Card.IsFacedown())
                 return true;
             if (Card.IsCode(CardId.Number41BagooskaTheTerriblyTiredTapir) && Card.IsDefense())
-                return Card.Overlays.Count == 0;
+                return Card.OverlayCount == 0;
             return DefaultMonsterRepos();
         }
     }

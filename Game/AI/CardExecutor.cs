@@ -13,8 +13,7 @@ namespace WindBot.Game.AI
 
         public CardExecutor(ExecutorType type, int cardId, Func<bool> func, string file = "", int line = 0)
         {
-            NamedCard card = NamedCard.Get(cardId);
-            CardId = card != null && NamedCard.IsAltartAlias(card.Id, card.Alias) ? card.Alias : cardId;
+            CardId = NamedCard.GetNonAltartCode(cardId);
             Type = type;
             Func = func;
             if (Config.Debug && line > 0)

@@ -512,7 +512,7 @@ namespace WindBot.Game.AI.Decks
             if (hint == HintMsg.OperateCard && cards.All(card => card.Location == CardLocation.Removed))
             {
                 ClientCard source = Duel.GetCurrentChainCard();
-                if (source != null && source.Controller == 0 && source.IsOriginalCode(CardId.TheChaosCreator))
+                if (source != null && source.Controller == 0 && source.Id == CardId.TheChaosCreator)
                 {
                     var targets = cards.OrderBy(card => card.Controller)
                         .ThenByDescending(card => card.Controller == 0 && card.IsCode(CardId.ThunderDragonColossus, CardId.ThunderDragonTitan)).ToList();
@@ -736,13 +736,13 @@ namespace WindBot.Game.AI.Decks
                 return 0;
             return 1;
         }
-        private IList<ClientCard> CardsIdToClientCards(IList<int> cardsId, IList<ClientCard> cardsList, bool uniqueId = true, bool alias = true)
+        private IList<ClientCard> CardsIdToClientCards(IList<int> cardsId, IList<ClientCard> cardsList, bool uniqueId = true)
         {
             if (cardsList?.Count() <= 0 || cardsId?.Count() <= 0) return new List<ClientCard>();
             List<ClientCard> res = new List<ClientCard>();
             foreach (var cardid in cardsId)
             {
-                List<ClientCard> cards = cardsList.Where(card => card != null && (card.Id == cardid || ((card.Alias != 0 && cardid == card.Alias) & alias))).ToList();
+                List<ClientCard> cards = cardsList.Where(card => card != null && card.IsCode(cardid)).ToList();
                 if (cards?.Count <= 0) continue;
                 cards.Sort(CardContainer.CompareCardAttack);
                 if (uniqueId) res.Add(cards.First());
@@ -1331,7 +1331,7 @@ namespace WindBot.Game.AI.Decks
         {
             if(HasInZoneNoActivate(CardId.ThunderDragondark, CardLocation.Hand) && GetRemainingThunderCount() > 0) return true;
             if(HasInZoneNoActivate(CardId.ThunderDragonroar, CardLocation.Hand) && GetRemainingThunderCount() > 0) return true;
-            if(Bot.Hand.Any(card=> card != null && card.HasRace(CardRace.Thunder) && !card.IsOriginalCode(CardId.AloofLupine)
+            if(Bot.Hand.Any(card=> card != null && card.HasRace(CardRace.Thunder) && card.Id != CardId.AloofLupine
                && (HasInZoneNoActivate(CardId.ThunderDragondark, CardLocation.Deck) || HasInZoneNoActivate(CardId.ThunderDragonroar, CardLocation.Deck)))) return true;
             return false;
         }

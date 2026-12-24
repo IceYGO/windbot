@@ -146,7 +146,7 @@ namespace WindBot.Game
             if (key != 0)
             {
                 AppendNumber(",\"cardRef\":", key);
-                AppendNumber(",\"id\":", c.Id);
+                AppendNumber(",\"id\":", c.RawId);
             }
             buffer.Append('}');
         }
@@ -158,7 +158,7 @@ namespace WindBot.Game
             for (int i = 0; i < cards.Count; i++)
             {
                 var card = cards[i];
-                if (knownOnly && card.Id == 0) continue;
+                if (knownOnly && card.RawId == 0) continue;
                 if (!first) buffer.Append(',');
                 AppendCard(card);
                 first = false;
@@ -176,7 +176,7 @@ namespace WindBot.Game
                 buffer.Append("{\"card\":");
                 AppendCard(c);
                 buffer.Append(",\"stats\":");
-                if (c.Id == 0)
+                if (c.RawId == 0)
                     buffer.Append("null");
                 else
                 {
@@ -193,7 +193,7 @@ namespace WindBot.Game
                     AppendBoolean(",\"IsSpecialSummoned\":", c.IsSpecialSummoned);
                     buffer.Append('}');
                 }
-                AppendNumbers(",\"Overlays\":", c.Overlays);
+                AppendNumbers(",\"Overlays\":", c.RawOverlays);
                 buffer.Append(",\"EquipTarget\":");
                 AppendCard(c.EquipTarget);
                 AppendCards(",\"TargetCards\":", c.TargetCards);

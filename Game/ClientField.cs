@@ -63,7 +63,7 @@ namespace WindBot.Game
             _deckCardCounts = new Dictionary<int, int>();
             DeckTrackingActive = true;
             foreach (NamedCard card in cards)
-                IncrementDeckCardCount(card.Id);
+                IncrementDeckCardCount(card.NonAltartCode);
         }
 
         private void IncrementDeckCardCount(int cardId)
@@ -75,22 +75,8 @@ namespace WindBot.Game
 
         private int GetTrackedDeckCount(int cardId)
         {
-            int remaining = 0;
-            bool found = false;
-            foreach (KeyValuePair<int, int> pair in _deckCardCounts)
-            {
-                NamedCard card = NamedCard.Get(pair.Key);
-                if (pair.Key != cardId && (card == null || card.Alias != cardId || !NamedCard.IsAltartAlias(card.Id, card.Alias)))
-                    continue;
-                found = true;
-                remaining += pair.Value;
-            }
-            if (!found)
-            {
-                // at most cases we don't want to log this
-                // Logger.DebugWriteLine($"GetTrackedDeckCount: cardId {cardId} not found in the deck being used.");
-            }
-            return remaining;
+            int count;
+            return _deckCardCounts.TryGetValue(cardId, out count) ? count : 0;
         }
 
         internal void TrackAddToDeck(int cardId)
@@ -104,7 +90,7 @@ namespace WindBot.Game
                 Logger.WriteErrorLine("Deck tracking: an unknown card entered the deck.");
                 return;
             }
-            IncrementDeckCardCount(cardId);
+            IncrementDeckCardCount(NamedCard.GetNonAltartCode(cardId));
         }
 
         internal void TrackRemoveFromDeck(int cardId)
@@ -112,7 +98,8 @@ namespace WindBot.Game
             if (!DeckTrackingActive || _deckCardCounts == null)
                 return;
 
-            int count = 0;
+            cardId = NamedCard.GetNonAltartCode(cardId);
+            int count;
             if (cardId != 0 && _deckCardCounts.TryGetValue(cardId, out count) && count > 0)
             {
                 _deckCardCounts[cardId] = count - 1;
@@ -308,16 +295,23 @@ namespace WindBot.Game
             return SpellZone[5];
         }
 
+        // 抹杀之指名者可以除外规则上同名的另一张卡，普通的指定卡检索只接受原卡和异画。
+        public bool HasInDeckByOriginalCodeRule(int originalCodeRule)
+        {
+            return originalCodeRule > 0 && CanQueryDeck() && _deckCardCounts.Any(pair =>
+                pair.Value > 0 && NamedCard.GetOriginalCodeRule(pair.Key) == originalCodeRule);
+        }
+
         public bool HasInDeck(int cardId)
         {
             if (!CanQueryDeck()) return false;
-            return GetTrackedDeckCount(cardId) > 0;
+            return GetTrackedDeckCount(NamedCard.GetNonAltartCode(cardId)) > 0;
         }
 
         public bool HasInDeck(params int[] cardIds)
         {
             if (!CanQueryDeck()) return false;
-            return cardIds.Any(id => GetTrackedDeckCount(id) > 0);
+            return cardIds.Any(id => GetTrackedDeckCount(NamedCard.GetNonAltartCode(id)) > 0);
         }
 
         public bool HasInHand(int cardId)
@@ -502,13 +496,13 @@ namespace WindBot.Game
         public int GetCardCountInDeck(int cardId)
         {
             if (!CanQueryDeck()) return 0;
-            return GetTrackedDeckCount(cardId);
+            return GetTrackedDeckCount(NamedCard.GetNonAltartCode(cardId));
         }
 
         public int GetCardCountInDeck(IList<int> cardIds)
         {
             if (!CanQueryDeck()) return 0;
-            return cardIds.Sum(id => GetTrackedDeckCount(id));
+            return cardIds.Select(NamedCard.GetNonAltartCode).Distinct().Sum(GetTrackedDeckCount);
         }
 
         private static int GetCount(IEnumerable<ClientCard> cards)

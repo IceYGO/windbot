@@ -309,9 +309,9 @@ namespace WindBot.Game.AI.Decks
                 _harpieUsed |= card.IsCode(Harpie);
             }
             if (Duel.LastChainLocation == CardLocation.SpellZone)
-                _usedSearch.Add(card.GetNonAltartCode());
+                _usedSearch.Add(card.Id);
             if (Duel.LastChainLocation == CardLocation.MonsterZone && card.IsCode(Chief, Harpie))
-                _usedSearch.Add(card.GetNonAltartCode());
+                _usedSearch.Add(card.Id);
             if (Duel.LastChainLocation == CardLocation.MonsterZone && card.IsCode(CardId.DominusteerRosepamela))
                 _usedSearch.Add(CardId.DominusteerRosepamela);
             if (Duel.LastChainLocation == CardLocation.Grave && card.IsCode(Mirror))
@@ -1222,7 +1222,7 @@ namespace WindBot.Game.AI.Decks
             AI.SelectMaterials(materials, hint);
             if (Type == ExecutorType.SpSummon)
             {
-                _plannedExtraSummon = Card.GetNonAltartCode();
+                _plannedExtraSummon = Card.Id;
                 _plannedExtraMaterials = materials.ToList();
             }
             return true;
@@ -2993,8 +2993,7 @@ namespace WindBot.Game.AI.Decks
             }
             if (player == 0 && location == CardLocation.SpellZone && (available & 0x1f) != 0)
             {
-                NamedCard data = NamedCard.Get(cardId);
-                bool imperm = cardId == CardId.InfiniteImpermanence || data != null && data.Alias == CardId.InfiniteImpermanence;
+                bool imperm = cardId == CardId.InfiniteImpermanence;
                 // Prefer a live enemy column for Imperm; keep our Quick-Plays out of that column when possible.
                 int column = Enumerable.Range(0, 5).Where(i => (available & (1 << i)) != 0)
                     .OrderBy(i => infiniteImpermanenceNegatedColumns.Contains(i))

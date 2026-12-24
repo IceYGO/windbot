@@ -1,5 +1,6 @@
 ﻿using YGOSharp.OCGWrapper.Enums;
 using System.Collections.Generic;
+using System.Linq;
 using WindBot;
 using WindBot.Game;
 using WindBot.Game.AI;
@@ -523,7 +524,7 @@ namespace WindBot.Game.AI.Decks
         {
             foreach (CardExecutor exec in Executors)
             {
-                if (exec.Type == Type && Card.IsOriginalCode(exec.CardId))
+                if (exec.Type == Type && Card.Id == exec.CardId)
                     return false;
             }
             return Card.IsSpell();
@@ -533,7 +534,7 @@ namespace WindBot.Game.AI.Decks
         {
             foreach (CardExecutor exec in Executors)
             {
-                if (exec.Type == Type && Card.IsOriginalCode(exec.CardId))
+                if (exec.Type == Type && Card.Id == exec.CardId)
                     return false;
             }
             return Card.IsTrap() && DefaultTrap();
@@ -543,13 +544,13 @@ namespace WindBot.Game.AI.Decks
         {
             foreach (CardExecutor exec in Executors)
             {
-                if (exec.Type == Type && Card.IsOriginalCode(exec.CardId))
+                if (exec.Type == Type && Card.Id == exec.CardId)
                     return false;
             }
             return Card.IsMonster();
         }
 
-        private void SelectXYZDetach(List<int> Overlays)
+        private void SelectXYZDetach(IEnumerable<int> Overlays)
         {
             if (Overlays.Contains(CardId.GraydleSlimeJr) && Bot.HasInHand(CardId.GraydleSlimeJr) && !Bot.HasInGraveyard(CardId.GraydleSlimeJr))
                 AI.SelectCard(CardId.GraydleSlimeJr);

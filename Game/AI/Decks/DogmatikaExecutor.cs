@@ -1,3 +1,4 @@
+using YGOSharp.OCGWrapper;
 using YGOSharp.OCGWrapper.Enums;
 using System.Collections.Generic;
 using System.Linq;
@@ -573,7 +574,7 @@ namespace WindBot.Game.AI.Decks
         /// </summary>
         public int CheckCalledbytheGrave(int id)
         {
-            if (currentNegatingIdList.Contains(id)) return 1;
+            if (currentNegatingIdList.Contains(NamedCard.GetOriginalCodeRule(id))) return 1;
             if (DefaultCheckWhetherCardIdIsNegated(id)) return 1;
             return 0;
         }
@@ -1977,20 +1978,21 @@ namespace WindBot.Game.AI.Decks
                 // negate
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = Util.GetLastChainCard().GetOriginCode();
+                    int code = Duel.CurrentChainInfo.Last().ActivateOriginalCodeRule;
                     if (code == 0) return false;
                     if (CheckCalledbytheGrave(code) > 0) return false;
                     if (Util.GetLastChainCard().IsCode(_CardId.MaxxC) && CheckAtAdvantage())
                     {
                         return false;
                     }
-                    if (Enemy.Graveyard.GetFirstMatchingCard(card => card.IsMonster() && card.IsOriginalCode(code)) != null)
+                    ClientCard target = Enemy.Graveyard.GetFirstMatchingCard(card => card.IsMonster() && card.OriginalCodeRule == code);
+                    if (target != null)
                     {
                         if (!(Card.Location == CardLocation.SpellZone))
                         {
                             SelectSTPlace(null, true);
                         }
-                        AI.SelectCard(code);
+                        AI.SelectCard(target);
                         currentNegatingIdList.Add(code);
                         CheckDeactiveFlag();
                         return true;
@@ -2006,7 +2008,7 @@ namespace WindBot.Game.AI.Decks
                         {
                             SelectSTPlace(null, true);
                         }
-                        int code = cards.GetOriginCode();
+                        int code = cards.OriginalCodeRule;
                         AI.SelectCard(cards);
                         currentNegatingIdList.Add(code);
                         return true;
@@ -2021,7 +2023,7 @@ namespace WindBot.Game.AI.Decks
                     {
                         enemyMonsters.Sort(CardContainer.CompareCardAttack);
                         enemyMonsters.Reverse();
-                        int code = enemyMonsters[0].Id;
+                        int code = enemyMonsters[0].OriginalCodeRule;
                         AI.SelectCard(enemyMonsters);
                         currentNegatingIdList.Add(code);
                         return true;
@@ -2033,7 +2035,7 @@ namespace WindBot.Game.AI.Decks
             if (Duel.LastChainPlayer == 1) return false;
             List<ClientCard> targets = GetDangerousCardinEnemyGrave(true);
             if (targets.Count() > 0) {
-                int code = targets[0].Id;
+                int code = targets[0].OriginalCodeRule;
                 if (!(Card.Location == CardLocation.SpellZone))
                 {
                     SelectSTPlace(null, true);
@@ -2052,12 +2054,12 @@ namespace WindBot.Game.AI.Decks
             // negate 
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = Util.GetLastChainCard().GetOriginCode();
+                int code = Duel.CurrentChainInfo.Last().ActivateOriginalCodeRule;
                 if (code == 0) return false;
                 // do not negate black witch
                 if (code == CardId.DiabellstarTheBlackWitch) return false;
                 if (CheckCalledbytheGrave(code) > 0) return false;
-                if (Bot.HasInDeck(code))
+                if (Bot.HasInDeckByOriginalCodeRule(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
                     {
@@ -2596,7 +2598,7 @@ namespace WindBot.Game.AI.Decks
                 targetList.AddRange(Util.ShuffleList(Enemy.GetMonsters().Where(card => card.IsFacedown() && !targetList.Contains(card)).ToList()));
                 targetList.AddRange(Util.ShuffleList(Bot.GetMonsters().Where(card => card.IsFacedown() && !targetList.Contains(card)).ToList()));
                 targetList.AddRange(Bot.GetMonsters().Where(card => card.IsFaceup() && !targetList.Contains(card)).OrderBy(card => card.Attack));
-                AI.SelectCard(Card.Overlays);
+                AI.SelectCard(Card.Overlays.ToList());
                 AI.SelectNextCard(targetList);
                 return true;
             }

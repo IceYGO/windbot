@@ -383,7 +383,7 @@ namespace WindBot.Game.AI
 
         private bool DefaultNoExecutor()
         {
-            return Executors.All(exec => exec.Type != Type || !Card.IsOriginalCode(exec.CardId));
+            return Executors.All(exec => exec.Type != Type || Card.Id != exec.CardId);
         }
     }
 }

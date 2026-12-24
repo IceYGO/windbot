@@ -294,15 +294,14 @@ namespace WindBot.Game.AI.Decks
                 }
                 return result;
             }
-            public static List<int> ClientCardsToCardsId(IList<ClientCard> cardsList, bool uniqueId = false, bool alias = false)
+            public static List<int> ClientCardsToCardsId(IList<ClientCard> cardsList, bool uniqueId = false)
             {
                 if (cardsList?.Count <= 0) return new List<int>();
                 List<int> res = new List<int>();
                 foreach (var card in cardsList)
                 {
                     if (card == null) continue;
-                    if (card.Alias != 0 && alias && !(res.Contains(card.Alias) & uniqueId)) res.Add(card.Alias);
-                    else if (card.Id != 0 && !(res.Contains(card.Id) & uniqueId)) res.Add(card.Id);
+                    if (card.Id != 0 && (!uniqueId || !res.Contains(card.Id))) res.Add(card.Id);
                 }
                 return res;
             }

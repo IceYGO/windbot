@@ -9,6 +9,15 @@ namespace WindBot.Game
     public class ClientCard
     {
         internal Duel Duel { get; set; }
+
+        /// <summary>
+        /// The raw ID used by the protocol and database, preserving the exact artwork.
+        /// </summary>
+        public int RawId { get; private set; }
+
+        /// <summary>
+        /// The ID used by the AI. Alternate artworks share the original ID, while distinct cards with the same name by rule retain their own IDs.
+        /// </summary>
         public int Id { get; private set; }
         public NamedCard Data { get; private set; }
         public string Name { get; private set; }
@@ -17,7 +26,7 @@ namespace WindBot.Game
         public int Sequence { get; set; }
         public CardLocation Location { get; set; }
         public CardLocation LastLocation { get; set; }
-        public int Alias { get; private set; }
+        private int Alias { get; set; }
         public int Level { get; private set; }
         public int Rank { get; private set; }
         public int Type { get; private set; }
@@ -32,7 +41,12 @@ namespace WindBot.Game
         public int BaseAttack { get; private set; }
         public int BaseDefense { get; private set; }
         public int RealPower { get; set; }
-        public List<int> Overlays { get; private set; }
+
+        // Reconstructing a ClientCard from a material index requires the original artwork-specific ID sent by the server.
+        internal List<int> RawOverlays { get; private set; }
+        public int OverlayCount => RawOverlays.Count;
+        public IEnumerable<int> Overlays => RawOverlays.Select(NamedCard.GetNonAltartCode);
+
         public int Owner { get; internal set; }
         public int Controller { get; set; }
         public int Disabled { get; private set; }
@@ -40,6 +54,9 @@ namespace WindBot.Game
         public int SelectSeq { get; set; }
         public int OpParam1 { get; set; }
         public int OpParam2 { get; set; }
+
+        /// <summary>The code for the original name under the rules. It resolves artwork and rule-name aliases and ignores name-changing effects.</summary>
+        public int OriginalCodeRule => Data?.OriginalCodeRule ?? Id;
 
         public int CurrentCode => Alias != 0 ? Alias : Id;
 
@@ -66,7 +83,7 @@ namespace WindBot.Game
             Owner = -1;
             Sequence = sequence;
             Position = position;
-            Overlays = new List<int>();
+            RawOverlays = new List<int>();
             EquipCards = new List<ClientCard>();
             OwnTargets = new List<ClientCard>();
             TargetCards = new List<ClientCard>();
@@ -77,13 +94,14 @@ namespace WindBot.Game
 
         public void SetId(int id)
         {
-            if (Id == id) return;
-            Id = id;
-            Data = NamedCard.Get(Id);
+            if (RawId == id) return;
+            RawId = id;
+            Data = NamedCard.Get(id);
+            Id = Data?.NonAltartCode ?? id;
             if (Data != null)
             {
                 Name = Data.Name;
-                Alias = Data.Alias;
+                Alias = Data.Alias != 0 ? Data.OriginalCodeRule : 0;
             } else {
                 Name = null;
                 Alias = 0;
@@ -149,10 +167,10 @@ namespace WindBot.Game
             }
             if ((flag & (int)Query.OverlayCard) != 0)
             {
-                Overlays.Clear();
+                RawOverlays.Clear();
                 int count = packet.ReadInt32();
                 for (int i = 0; i < count; ++i)
-                    Overlays.Add(packet.ReadInt32());
+                    RawOverlays.Add(packet.ReadInt32());
             }
             if ((flag & (int)Query.Counters) != 0)
             {
@@ -420,24 +438,22 @@ namespace WindBot.Game
             return ProcCompleted != 0 || !(IsExtraCard() || HasType(CardType.Ritual) || HasType(CardType.SpSummon));
         }
 
+        /// <summary>
+        /// Matches the non-artwork-specific Id. Unlike Lua Card.IsCode, this ignores rule-name aliases and name changes.
+        /// </summary>
         public bool IsCode(int id)
         {
-            return Id == id || Alias != 0 && Alias == id;
+            return Id == id;
         }
 
         public bool IsCode(IList<int> ids)
         {
-            return ids.Contains(Id) || Alias != 0 && ids.Contains(Alias);
+            return ids.Contains(Id);
         }
 
         public bool IsCode(params int[] ids)
         {
-            return ids.Contains(Id) || Alias != 0 && ids.Contains(Alias);
-        }
-
-        public bool IsOriginalCode(int id)
-        {
-            return Id == id || Alias == id && NamedCard.IsAltartAlias(Id, Alias);
+            return IsCode((IList<int>)ids);
         }
 
         public bool IsOnField()
@@ -447,45 +463,22 @@ namespace WindBot.Game
 
         public bool HasXyzMaterial()
         {
-            return Overlays.Count > 0;
+            return OverlayCount > 0;
         }
 
         public bool HasXyzMaterial(int count)
         {
-            return Overlays.Count >= count;
+            return OverlayCount >= count;
         }
 
         public bool HasXyzMaterial(int count, int cardid)
         {
-            return Overlays.Count >= count && Overlays.Contains(cardid);
+            return OverlayCount >= count && Overlays.Contains(NamedCard.GetNonAltartCode(cardid));
         }
 
         public int GetDefensePower()
         {
             return IsAttack() ? Attack : Defense;
-        }
-
-        /// <summary>
-        /// Returns the database alias when present, including both alternate-artwork aliases and rule-name aliases.
-        /// </summary>
-        public int GetOriginCode()
-        {
-            int code = Id;
-            if (Data != null)
-            {
-                if (Data.Alias > 0) code = Data.Alias;
-                else code = Data.Id;
-            }
-            return code;
-        }
-
-        /// <summary>
-        /// Returns the original artwork card's code for alternate artwork card, while preserving the
-        /// card's own code for rule-name aliases.
-        /// </summary>
-        public int GetNonAltartCode()
-        {
-            return NamedCard.IsAltartAlias(Id, Alias) ? Alias : Id;
         }
 
         public bool Equals(ClientCard card)

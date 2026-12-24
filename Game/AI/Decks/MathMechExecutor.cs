@@ -20,7 +20,7 @@ namespace WindBot.Game.AI.Decks
             public const int Equation = 14025912;
             public const int Superfactorial = 87804365;
             public const int Desires = 35261759;
-            public const int Duster = 18144507;
+            public const int Duster = 18144506;
             public const int Raigeki = 12580477;
             public const int Cosmic = 8267140;
             public const int Strike = 40605147;

@@ -19,7 +19,7 @@ namespace WindBot.Game.AI.Decks
             public const int Veiler = 97268402;
             public const int Impact = 2759860;
             public const int Salvage = 96947648;
-            public const int Duster = 18144507;
+            public const int Duster = 18144506;
             public const int DarkHole = 53129443;
             public const int Typhoon = 5318639;
             public const int Split = 75361204;

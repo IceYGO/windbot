@@ -220,8 +220,8 @@ namespace WindBot.Game.AI.Decks
             {
                 if (monster == null) continue;
                 if (monster.IsCode(_CardId.Number41BagooskatheTerriblyTiredTapir) && monster.IsDefense()) return true;
-                if (monster.IsCode(CardId.AbyssDweller) && monster.Overlays.Count() > 0) return true;
-                if (monster.IsCode(CardId.RyzealDeadnader) && monster.Overlays.Count() > 0) return true;
+                if (monster.IsCode(CardId.AbyssDweller) && monster.OverlayCount > 0) return true;
+                if (monster.IsCode(CardId.RyzealDeadnader) && monster.OverlayCount > 0) return true;
             }
 
             return false;
@@ -690,7 +690,7 @@ namespace WindBot.Game.AI.Decks
                     }
                     if (duoDrive != null)
                     {
-                        int overlayCount = Bot.MonsterZone.Sum(c => c != null ? c.Overlays.Count() : 0);
+                        int overlayCount = Bot.MonsterZone.Sum(c => c != null ? c.OverlayCount : 0);
                         if (!checkOverlay || overlayCount < 2)
                         {
                             resultList.Add(duoDrive);
@@ -700,7 +700,7 @@ namespace WindBot.Game.AI.Decks
                 // send deadnader with no overlay
                 if (Bot.HasInExtra(CardId.RyzealDeadnader))
                 {
-                    ClientCard deadnader = Bot.MonsterZone.FirstOrDefault(c => c != null && c.IsCode(CardId.RyzealDeadnader) && c.Overlays.Count() == 0 && !resultList.Contains(c));
+                    ClientCard deadnader = Bot.MonsterZone.FirstOrDefault(c => c != null && c.IsCode(CardId.RyzealDeadnader) && c.OverlayCount == 0 && !resultList.Contains(c));
                     if (deadnader != null)
                     {
                         resultList.Add(deadnader);
@@ -721,7 +721,7 @@ namespace WindBot.Game.AI.Decks
             {
                 // send xyz monster with no material
                 List<ClientCard> xyzMonsterWithNoMaterial = Bot.MonsterZone.Where(
-                    c => c != null && c.HasType(CardType.Xyz) && c.GetDefensePower() < 2500 && c.Overlays.Count() == 0 && !resultList.Contains(c))
+                    c => c != null && c.HasType(CardType.Xyz) && c.GetDefensePower() < 2500 && c.OverlayCount == 0 && !resultList.Contains(c))
                     .OrderBy(c => c.GetDefensePower()).ToList();
                 resultList.AddRange(xyzMonsterWithNoMaterial);
 
@@ -882,7 +882,7 @@ namespace WindBot.Game.AI.Decks
                     List<ClientCard> faceDownMonsters = botMonsters.Where(card => card.IsFacedown()).ToList();
                     banishList.AddRange(faceDownMonsters);
                     List<ClientCard> dumpMainMonsterList = botMonsters.Where(card => !banishList.Contains(card)
-                        && Bot.HasInDeck(card.GetNonAltartCode())).ToList();
+                        && Bot.HasInDeck(card.Id)).ToList();
                     dumpMainMonsterList.Sort(CardContainer.CompareCardAttack);
                     banishList.AddRange(dumpMainMonsterList);
 
@@ -897,7 +897,7 @@ namespace WindBot.Game.AI.Decks
                     banishList.AddRange(Util.ShuffleList(faceDownSpells));
 
                     List<ClientCard> uniqueMainMonster = botMonsters.Where(card => !banishList.Contains(card)
-                        && !card.HasType(CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link) && !Bot.HasInDeck(card.GetNonAltartCode())).ToList();
+                        && !card.HasType(CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link) && !Bot.HasInDeck(card.Id)).ToList();
                     uniqueMainMonster.Sort(CardContainer.CompareCardAttack);
                     banishList.AddRange(uniqueMainMonster);
 
@@ -1216,13 +1216,13 @@ namespace WindBot.Game.AI.Decks
                     // gain material by plugin
                     if (currentSolvingChain.IsActivateCode(CardId.RyzealPlugIn) && cards.All(c => c.Location == CardLocation.MonsterZone))
                     {
-                        ClientCard abyssDweller = cards.FirstOrDefault(c => c != null && !c.IsDisabled() && c.IsCode(CardId.AbyssDweller) && c.Overlays.Count() < 2);
+                        ClientCard abyssDweller = cards.FirstOrDefault(c => c != null && !c.IsDisabled() && c.IsCode(CardId.AbyssDweller) && c.OverlayCount < 2);
                         if (abyssDweller != null && AbyssDwellerSummonCheck())
                         {
                             return Util.CheckSelectCount(new List<ClientCard> { abyssDweller }, cards, min, max);
                         }
 
-                        ClientCard duoDriver = cards.FirstOrDefault(c => c != null && !c.IsDisabled() && c.IsCode(CardId.RyzealDuodrive) && c.Overlays.Count() == 1);
+                        ClientCard duoDriver = cards.FirstOrDefault(c => c != null && !c.IsDisabled() && c.IsCode(CardId.RyzealDuodrive) && c.OverlayCount == 1);
                         if (duoDriver != null && Bot.HasInMonstersZone(CardId.StarliegePhotonBlastDragon, true, false, true))
                         {
                             return Util.CheckSelectCount(new List<ClientCard> { duoDriver }, cards, min, max);
@@ -1243,7 +1243,7 @@ namespace WindBot.Game.AI.Decks
                             }
                         }
 
-                        ClientCard tornadoDragon = cards.FirstOrDefault(c => c != null && !c.IsDisabled() && c.IsCode(CardId.TornadoDragon) && c.Overlays.Count() == 1);
+                        ClientCard tornadoDragon = cards.FirstOrDefault(c => c != null && !c.IsDisabled() && c.IsCode(CardId.TornadoDragon) && c.OverlayCount == 1);
                         if (tornadoDragon != null && TornadoDragonSummonCheck())
                         {
                             return Util.CheckSelectCount(new List<ClientCard> { tornadoDragon }, cards, min, max);
@@ -1752,7 +1752,7 @@ namespace WindBot.Game.AI.Decks
                 {
                     if (card.Controller == 0 && card.IsCode(CardId.IceRyzeal, CardId.ThodeRyzeal, CardId.NodeRyzeal, CardId.ExRyzeal))
                     {
-                        spSummonedCardIdList.Add(card.GetOriginCode());
+                        spSummonedCardIdList.Add(card.Id);
                     }
                 }
             }
@@ -2333,7 +2333,7 @@ namespace WindBot.Game.AI.Decks
             if (!activatedCardIdList.Contains(CardId.Number60DugaresTheTimeless))
             {
                 ClientCard no60 = Bot.MonsterZone.FirstOrDefault(c => c != null && c.IsFaceup() && c.IsCode(CardId.Number60DugaresTheTimeless) && !c.IsDisabled());
-                if (no60 != null && no60.Overlays.Count() >= 2)
+                if (no60 != null && no60.OverlayCount >= 2)
                 {
                     SelectSTPlace(Card, true);
                     return true;
@@ -2352,15 +2352,15 @@ namespace WindBot.Game.AI.Decks
                 // negate
                 if (lastChainCard != null && lastChainCard.IsMonster())
                 {
-                    int code = Util.GetLastChainCard().GetOriginCode();
+                    int code = Duel.CurrentChainInfo.Last().ActivateOriginalCodeRule;
                     if (code == 0) return false;
                     if (DefaultCheckWhetherCardIdIsNegated(code)) return false;
 
                     // not to negate same card in hand
                     List<int> mulcharmyIdList = new List<int> { _CardId.MulcharmyPurulia, _CardId.MulcharmyFuwalos, _CardId.MulcharmyNyalus };
-                    if (Duel.Player == 0 && Bot.HasInHand(code) && !mulcharmyIdList.Contains(code)) return false;
+                    if (Duel.Player == 0 && Bot.Hand.Any(c => c.OriginalCodeRule == code) && !mulcharmyIdList.Contains(code)) return false;
 
-                    ClientCard graveTarget = Enemy.Graveyard.GetFirstMatchingCard(card => card.IsMonster() && card.GetOriginCode() == code);
+                    ClientCard graveTarget = Enemy.Graveyard.GetFirstMatchingCard(card => card.IsMonster() && card.OriginalCodeRule == code);
                     if (graveTarget != null)
                     {
                         if (!(Card.Location == CardLocation.SpellZone))
@@ -2369,7 +2369,7 @@ namespace WindBot.Game.AI.Decks
                         }
                         AI.SelectCard(graveTarget);
                         currentDestroyCardList.Add(graveTarget);
-                        currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.IsCode(code)));
+                        currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.OriginalCodeRule == code));
                         return true;
                     }
                 }
@@ -2504,10 +2504,10 @@ namespace WindBot.Game.AI.Decks
                     if (duodriverActivating)
                     {
                         // check whether have 3+ material
-                        activateFlag = Bot.MonsterZone.Where(c => c != null && c.HasType(CardType.Xyz)).Sum(c => c.Overlays.Count()) >= 3;
+                        activateFlag = Bot.MonsterZone.Where(c => c != null && c.HasType(CardType.Xyz)).Sum(c => c.OverlayCount) >= 3;
                     } else
                     {
-                        if (!Bot.MonsterZone.Any(c => c != null && c.IsFaceup() && c.HasSetcode(SetcodeRyzeal) && c.Overlays.Count() > 0))
+                        if (!Bot.MonsterZone.Any(c => c != null && c.IsFaceup() && c.HasSetcode(SetcodeRyzeal) && c.OverlayCount > 0))
                         {
                             activateFlag |= Bot.MonsterZone.Any(c => c != null && c.IsFaceup() && c.HasType(CardType.Xyz) && c.HasSetcode(SetcodeRyzeal));
                             if (!activateFlag)
@@ -2707,7 +2707,7 @@ namespace WindBot.Game.AI.Decks
             bool canSetMaterial = Bot.HasInHandOrInSpellZone(CardId.RyzealPlugIn) && Bot.HasInDeck(CardId.IceRyzeal, CardId.ExRyzeal, CardId.NodeRyzeal, CardId.ThodeRyzeal)
                 && (Bot.Graveyard.Any(c => c != null && c.HasSetcode(SetcodeRyzeal) && (c.IsCanRevive() || !c.HasType(CardType.Xyz))) ||
                     Bot.Banished.Any(c => c != null && c.IsFaceup() && c.HasSetcode(SetcodeRyzeal) && (c.IsCanRevive() || !c.HasType(CardType.Xyz))));
-            flag |= Bot.MonsterZone.Count(c => c != null && c.IsFaceup() && c.HasType(CardType.Xyz) && c.HasSetcode(SetcodeRyzeal) && (c.Overlays.Count() > 0 || canSetMaterial)) > 0;
+            flag |= Bot.MonsterZone.Count(c => c != null && c.IsFaceup() && c.HasType(CardType.Xyz) && c.HasSetcode(SetcodeRyzeal) && (c.OverlayCount > 0 || canSetMaterial)) > 0;
 
             if (Duel.MainPhase.SpecialSummonableCards.Any(c => c.IsCode(CardId.RyzealDuodrive)))
             {
@@ -2791,19 +2791,17 @@ namespace WindBot.Game.AI.Decks
             // negate 
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = Util.GetLastChainCard().Id;
-                int alias = Util.GetLastChainCard().Alias;
-                if (alias != 0 && alias - code < 10) code = alias;
+                int code = Duel.CurrentChainInfo.Last().ActivateOriginalCodeRule;
                 if (code == 0) return false;
                 if (DefaultCheckWhetherCardIdIsNegated(code)) return false;
-                if (Bot.HasInDeck(code))
+                if (Bot.HasInDeckByOriginalCodeRule(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
                     {
                         SelectSTPlace(null, true);
                     }
                     AI.SelectAnnounceID(code);
-                    currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.IsCode(code)));
+                    currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.OriginalCodeRule == code));
                     return true;
                 }
             }
@@ -3113,7 +3111,7 @@ namespace WindBot.Game.AI.Decks
                 foreach (ClientCard monster in Bot.MonsterZone)
                 {
                     if (monster == null || !monster.IsCode(CardId.RyzealDuodrive)) continue;
-                    duoDriveOverlayCount += monster.Overlays.Count();
+                    duoDriveOverlayCount += monster.OverlayCount;
                 }
 
                 if (Bot.HasInHandOrInSpellZone(CardId.RyzealPlugIn)) duoDriveOverlayCount++;
@@ -3418,7 +3416,7 @@ namespace WindBot.Game.AI.Decks
                     if (enemyOwnerMonsters.Count() == 1)
                     {
                         List<ClientCard> otherMaterialList = Bot.GetMonsters()
-                            .Where(card => card.IsFaceup() && !enemyOwnerMonsters.Contains(card) && (!card.HasType(CardType.Xyz) || card.Overlays.Count() == 0))
+                            .Where(card => card.IsFaceup() && !enemyOwnerMonsters.Contains(card) && (!card.HasType(CardType.Xyz) || card.OverlayCount == 0))
                             .OrderBy(c => c.GetDefensePower()).ToList();
                         enemyOwnerMonsters.AddRange(otherMaterialList);
                     }
@@ -3545,7 +3543,7 @@ namespace WindBot.Game.AI.Decks
                 }
                 shouldDestroySelf |= Duel.CurrentChain.Any(c => c != null && c.Controller == 1 && !c.IsDisabled() && !DefaultCheckWhetherCardIdIsNegated(c.Id)
                     && c.IsCode(_CardId.EvenlyMatched, 35480699));
-                shouldDestroySelf |= Card.Overlays.Count() == 1 && !activatedCardIdList.Contains(CardId.RyzealDeadnader)
+                shouldDestroySelf |= Card.OverlayCount == 1 && !activatedCardIdList.Contains(CardId.RyzealDeadnader)
                     && GetProblematicEnemyCardList(true, false, CardType.Monster).Count() == 0;
 
                 if (shouldDestroySelf)
@@ -3593,12 +3591,12 @@ namespace WindBot.Game.AI.Decks
                 int overlayCount = 0;
                 foreach (ClientCard card in Bot.MonsterZone)
                 {
-                    if (card == null || card.Overlays.Count() == 0) continue;
+                    if (card == null || card.OverlayCount == 0) continue;
                     if (card.IsCode(CardId.Number60DugaresTheTimeless) && !card.IsDisabled() && !activatedCardIdList.Contains(CardId.Number60DugaresTheTimeless))
                     {
                         continue;
                     }
-                    overlayCount += card.Overlays.Count();
+                    overlayCount += card.OverlayCount;
                 }
                 if (overlayCount >= 2)
                 {
