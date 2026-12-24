@@ -961,7 +961,7 @@ namespace WindBot.Game
         /// <returns>Selected position.</returns>
         public CardPosition OnSelectPosition(int cardId, IList<CardPosition> positions)
         {
-            CardPosition executor_selected = Executor.OnSelectPosition(cardId, positions);
+            CardPosition executor_selected = Executor.OnSelectPosition(NamedCard.GetNonAltartCode(cardId), positions);
 
             bool hasPreference = m_position.Count > 0;
             CardPosition selector_selected = GetSelectedPosition();

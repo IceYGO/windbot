@@ -180,6 +180,7 @@ namespace WindBot.Game.AI
 
         public static bool IsMonsterNotBeSummonTribute(this ClientCard card)
         {
+            // 同名衍生物可能由不同卡片特殊召唤，附加的解放限制也可能不同，因此按 Id 判断，不能按 OriginCode 合并。
             return Enum.IsDefined(typeof(NotBeSummonTributeMonster), card.Id);
         }
     }

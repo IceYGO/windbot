@@ -74,8 +74,10 @@ server 模式会为每个有效的 `/runbot` HTTP 请求创建独立线程和独
 - `Bot` 和 `Enemy` 分别是本机视角的 `Duel.Fields[0]` 与 `Duel.Fields[1]`；协议玩家编号应通过现有本地化逻辑转换，不要自行假定座位编号。
 - 优先使用 `ClientField`、`ClientCard`、`AIUtil`、`CardExtension` 的现有查询方法，避免重复遍历和散落的区域位掩码。
 - 未知卡的 `Id` 可能为 `0`，`Data`/`Name` 可能为 `null`。对隐藏区域只能依赖客户端实际知道的数量、位置和已公开历史；己方牌组的卡号计数应通过专用 API 查询。
-- 比较已知卡片在规则上是否同名（例如要求素材卡名各不相同）时，比较 `ClientCard.CurrentCode`，它优先取非零的 `Alias`，否则取 `Id`。`IsCode(id)` 同时匹配 `Id` 和非零的 `Alias`，不能用来判断两张卡的当前卡名是否相同。
-- 判断是否为指定原卡时使用 `IsOriginalCode(id)`，它匹配 `Id`，也接受 `NamedCard.IsAltartAlias` 认定的异画别名。指定卡号的执行器按此规则匹配。识别连锁发动来源时用 `ChainInfo.IsActivateCode(id)`，它对发动快照应用同一规则。`ChainInfo.IsCode(id)` 查询的是活卡 `RelatedCard`。
+- `ClientCard.RawId` 保留协议原始卡号，`ClientCard.Id` 合并异画，保留规则同名卡各自的卡号。牌组常量使用非异画卡号。`IsOriginalCode(id)` 匹配 `Id` 或该卡实际的 `RawId`，不能用来判断规则同名。
+- 比较当前卡名时使用 `CurrentCode`，它优先取非零的 `Alias`，否则取 `Id`。`IsCode(id)` 还会匹配原卡和实际异画卡号，不能用来判断两张卡的当前卡名是否相同。
+- 判断规则上的原本卡名时比较 `OriginCode`，它合并异画和规则同名卡，不受临时改名影响。按原本卡名查询己方牌组使用 `Bot.HasInDeckByOriginCode(code)`。
+- 连锁发动快照中的 `ActivateRawId`、`ActivateId`、`ActivateOriginCode` 分别对应上述原始卡号、合并异画后的卡号和原本卡名。识别发动来源使用 `ChainInfo.IsActivateCode(id)`，墓穴的指名者等按发动来源的原本卡名判断时使用 `ActivateOriginCode`。`ChainInfo.IsCode(id)` 查询的是活卡 `RelatedCard`。
 - 脚本的 `aux.Stringid(code, index)` 与 WindBot 的 `Util.GetStringId(id, option)` 使用相同编码：`cardId * 16 + offset`。其中 `offset` 是从 `0` 开始的字符串偏移量，不是 Lua 表下标；它对应 YGOPro 的 `cards.cdb` 的 `texts.str{offset + 1}`，例如偏移量 `0` 对应 `str1`，偏移量 `3` 对应 `str4`。
 - `StringId` 的偏移量不一定等同于卡片效果编号。判断某个描述值的实际语义时，应同时核对卡片脚本中该值传给了哪个 API。难以确定时可以查询 `cards.cdb` 中对应的 `texts.str*` 内容。
 - 避免无意义或错误地检查 `ActivateDescription`。只有同一候选上下文确实可能对应多个效果、且协议会提供真实效果描述时才用它区分；单独出现的可选诱发效果可能以通用提示到达并被转换为 `-1`，此时 `-1` 只表示描述未知，不能默认映射到某个效果。优先用卡片位置、阶段、事件状态等可靠上下文区分；脚本在单个效果内部通过 `Duel.SelectOption` 等 API 提供的选项也不能用 `ActivateDescription` 判断。
