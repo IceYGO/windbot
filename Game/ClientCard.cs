@@ -481,16 +481,17 @@ namespace WindBot.Game
         }
 
         /// <summary>
-        /// Matches the non-artwork-specific Id. Unlike Lua Card.IsCode, this ignores rule-name aliases and name changes.
+        /// Matches Id and, for tokens only, OriginalCodeRule. Tokens from different sources can share a name.
+        /// Compare Id directly to distinguish token sources. Temporary name changes never affect this check.
         /// </summary>
         public bool IsCode(int id)
         {
-            return Id == id;
+            return Id == id || (HasOriginalType(CardType.Token) && OriginalCodeRule == id);
         }
 
         public bool IsCode(IList<int> ids)
         {
-            return ids.Contains(Id);
+            return ids.Contains(Id) || (HasOriginalType(CardType.Token) && ids.Contains(OriginalCodeRule));
         }
 
         public bool IsCode(params int[] ids)

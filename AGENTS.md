@@ -72,13 +72,14 @@ server 模式会为每个有效的 `/runbot` HTTP 请求创建独立线程和独
 - 卡号指游戏王卡片左下角的 8 位数字密码，项目中称为 `Id` 或 `Code`。YGOPro 协议和本项目均使用卡号识别卡片。
 - 异画共用非异画 `Id`，规则同名卡保留各自的 `Id`，改名效果不改变 `Id`。
 - AI 决策不区分异画，提供给决策层的卡号统一为非异画 `Id`，故牌组常量和查询参数应只使用非异画 `Id`。
-- 识别具体卡片时使用 `card.IsCode(id)` 或 `card.Id == id`。所有 `IsCode` 重载只匹配 `Id`。
-- `AddExecutor`、`Bot.HasInDeck`、`Bot.HasInHand`、`Bot.HasInGraveyard` 等按卡号识别具体卡片。`AI.SelectCard(id)` 也按具体卡号预选。
+- 规则同名卡因效果不同，使用卡片上不同的 `Id`，但 `OriginalCodeRule` 相同。
+- `ClientCard.IsCode` 按 `Id` 匹配。普通卡的规则同名和临时改名均不参与匹配，但衍生物是特例，允许 `OriginalCodeRule` 匹配。
+- `Bot.HasInMonstersZone`、`AI.SelectCard(id)`、`AI.SelectMaterials(ids)` 等使用 `IsCode` 匹配，也适用衍生物特例。`AddExecutor` 和 `Bot.HasInDeck` 按具体 `Id` 匹配。
 - 数据库中的 `NamedCard.Alias` 可能表示异画或规则同名，统一由 `NamedCard.IsAltartAlias()` 区分。`ClientCard.Alias` 还会随决斗中的改名效果更新，牌组逻辑不应直接依赖该字段。
 - 判断游戏中当前卡名时使用 `card.CurrentCode == id`。`CurrentCode` 是 `Alias` 的只读包装，优先取非零的 `Alias`，否则取 `Id`。
 - 判断是否存在满足指定卡名要求的卡片时，应按 `CurrentCode` 筛选相应区域。需要按当前卡名预选时，优先传入筛选后的 `ClientCard` 对象或对象列表。
 - 判断规则上的原本卡名时使用 `card.OriginalCodeRule == id`。`OriginalCodeRule` 合并异画和规则同名卡，不受临时改名影响。按原本卡名查询己方牌组使用 `Bot.HasInDeckByOriginalCodeRule(code)`。
-- 连锁发动快照中的 `ActivateId` 和 `ActivateOriginalCodeRule` 分别对应发动时的 `Id` 和 `OriginalCodeRule`。`ChainInfo.IsActivateCode(id)` 只匹配 `ActivateId`。墓穴的指名者等按发动来源的原本卡名判断时使用 `ActivateOriginalCodeRule`。`ChainInfo.IsCode(id)` 查询的是活卡 `RelatedCard` 的 `Id`。
+- 连锁发动快照中的 `ActivateId` 和 `ActivateOriginalCodeRule` 分别对应发动时的 `Id` 和 `OriginalCodeRule`。`ChainInfo.IsActivateCode(id)` 只匹配 `ActivateId`。墓穴的指名者等按发动来源的原本卡名判断时使用 `ActivateOriginalCodeRule`。`ChainInfo.IsCode(id)` 调用活卡的 `RelatedCard.IsCode(id)`。
 - `ClientCard.RawId` 和连锁快照中的 `ActivateRawId` 保留协议原始卡号。除非有明确需求区分异画或保留原始卡号，牌组执行器不应使用这两个字段。
 - 移植 Lua 的 `Card.IsCode` 时要注意，Lua 检查游戏中的当前卡名而不是原本卡名，不能直接照搬为 WindBot 的 `IsCode`。
 
