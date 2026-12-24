@@ -4017,15 +4017,15 @@ namespace WindBot.Game.AI.Decks
                     int albazCountCheck = Bot.HasInHandOrInSpellZone(CardId.BrandedFusion) ? 2 : 1;
                     if (cards != null)
                     {
-                        List<ClientCard> albazList = cards.Where(c => c.IsCode(CardId.FallenOfAlbaz)).ToList();
+                        List<ClientCard> albazList = cards.Where(c => c.CurrentCode == CardId.FallenOfAlbaz).ToList();
                         if (albazList.Count >= albazCountCheck)
                         {
                             target = albazList.First();
-                            return CardId.FallenOfAlbaz;
+                            return target.Id;
                         }
                     } else
                     {
-                        if (Bot.GetCardCountInDeck(CardId.FallenOfAlbaz) >= albazCountCheck)
+                        if (Bot.GetCardCountInDeckByOriginalCodeRule(CardId.FallenOfAlbaz) >= albazCountCheck)
                         {
                             target = null;
                             return CardId.FallenOfAlbaz;

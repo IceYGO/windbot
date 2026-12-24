@@ -3938,7 +3938,7 @@ namespace WindBot.Game.AI.Decks
                     continue;
 
                 if (chain.RelatedCard == current ||
-                    (chain.ActivateRawId == current.RawId &&
+                    (chain.ActivateId == current.Id &&
                         chain.ActivateController == current.Controller &&
                         chain.ActivateSequence == current.Sequence))
                     return chain;
