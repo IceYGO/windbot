@@ -330,6 +330,11 @@ namespace WindBot.Game
             return (cardType & (int)type) != 0;
         }
 
+        public bool HasOriginalType(CardType type)
+        {
+            return Data?.HasType(type) == true;
+        }
+
         public bool HasPosition(CardPosition position)
         {
             return (Position & (int)position) != 0;

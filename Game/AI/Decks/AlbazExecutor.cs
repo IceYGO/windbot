@@ -2117,8 +2117,8 @@ namespace WindBot.Game.AI.Decks
                     }
                     if (fusionTarget.Data != null)
                     {
-                        bool setFlag = fusionTarget.Data.HasType(CardType.Trap);
-                        setFlag |= fusionTarget.Data.HasType(CardType.QuickPlay) && Duel.Player == 0;
+                        bool setFlag = fusionTarget.HasOriginalType(CardType.Trap);
+                        setFlag |= fusionTarget.HasOriginalType(CardType.QuickPlay) && Duel.Player == 0;
                         setFlag |= Bot.Hand.Count >= 6 && Duel.Player == 0;
                         return setFlag ? options.IndexOf(1153) : options.IndexOf(1190);
                     }
