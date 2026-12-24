@@ -2553,8 +2553,7 @@ namespace WindBot.Game.AI.Decks
 
         private static bool IsSynchroCard(ClientCard card)
         {
-            return card.HasType(CardType.Synchro) || card.Type == 0 && card.Data != null &&
-                card.Data.HasType(CardType.Synchro);
+            return card.HasType(CardType.Synchro);
         }
 
         private bool IsSynchroTuner(ClientCard card)
