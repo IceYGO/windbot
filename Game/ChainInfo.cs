@@ -131,7 +131,7 @@ namespace WindBot.Game
 
         public bool HasType(CardType type)
         {
-            return RelatedCard != null && (RelatedCard.Type & (int)type) != 0;
+            return RelatedCard != null && RelatedCard.HasType(type);
         }
         public bool IsSpell()
         {
