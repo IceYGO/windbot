@@ -5532,15 +5532,15 @@ namespace WindBot.Game.AI.Decks
                 } },
                 {CardId.LubellionTheSearingDragon, () =>
                 {
-                    if (!activatedCardIdList.Contains(CardId.LubellionTheSearingDragon))
-                    {
-                        List<ClientCard> checkMaterialList = new List<ClientCard>(Bot.GetMonsters());
-                        checkMaterialList.AddRange(Bot.Graveyard);
-                        if (checkMaterialList.Any(albaz => albaz.CurrentCode == CardId.FallenOfAlbaz
-                            && checkMaterialList.Any(other => other != albaz && other.HasAttribute(CardAttribute.Dark)))) return true;
-                        if (Bot.HasInHand(CardId.TriBrigadeMercourier) && Bot.Hand.Count >= 2) return true;
-                    }
-                    return false;
+                    if (activatedCardIdList.Contains(CardId.LubellionTheSearingDragon)) return false;
+
+                    List<ClientCard> materials = Bot.GetMonsters().Concat(Bot.GetGraveyardMonsters())
+                        .Concat(Bot.Hand.Where(c => c.IsMonster())).Where(c => !c.IsCode(cannotBeFusionMaterialIdList)).ToList();
+                    // 神炎龙融合成功后还需要丢弃一张手牌才能继续融合。
+                    return materials.Any(albaz => albaz.CurrentCode == CardId.FallenOfAlbaz
+                        && materials.Any(other => other != albaz
+                            && (other.HasAttribute(CardAttribute.Dark) || (other.Attribute == 0 && other.Data?.Attribute == (int)CardAttribute.Dark))
+                            && Bot.Hand.Any(c => c != albaz && c != other)));
                 } },
                 {CardId.BorreloadFuriousDragon, () => {
                     if (Enemy.GetMonsterCount() + Enemy.GetSpellCount() > 0)

@@ -7225,7 +7225,7 @@ namespace WindBot.Game.AI.Decks
             }
 
 
-            bool protectedDarkMagician = target.IsCode(CardId.DarkMagician)
+            bool protectedDarkMagician = target.CurrentCode == CardId.DarkMagician
                 && Enemy.GetSpells().Any(c => c != null
                     && c.IsFaceup()
                     && !c.IsDisabled()
@@ -7320,6 +7320,24 @@ namespace WindBot.Game.AI.Decks
             int hint,
             bool cancelable)
         {
+            // 黄金狂在连锁建立时就要解放怪兽并选择控制权转移的对象。
+            ClientCard current = Duel.GetCurrentChainCard();
+            if (current != null && current.Controller == 0 && current.IsCode(CardId.EldlichTheMadGoldenLord))
+            {
+                if (hint == HintMsg.Release)
+                {
+                    List<ClientCard> tribute = cards.Where(c => c.Controller == 0 && IsZombie(c) && !c.IsCode(CardId.EldlichTheMadGoldenLord))
+                        .OrderBy(GetMaterialValue).ToList();
+                    return Util.CheckSelectCount(tribute, cards, min, max);
+                }
+                if (hint == HintMsg.Control)
+                {
+                    ClientCard target = GetMadGoldenSafeControlTarget(cards);
+                    if (target == null) return null;
+                    return Util.CheckSelectCount(new List<ClientCard> { target }, cards, min, max);
+                }
+            }
+
             ChainInfo chain = Duel.GetCurrentSolvingChainInfo();
             int activateId = chain != null ? chain.ActivateId : 0;
 
@@ -8136,22 +8154,6 @@ namespace WindBot.Game.AI.Decks
                             CardId.FallenAngelOfTheGoldenLand);
                     }
                     break;
-
-                case CardId.EldlichTheMadGoldenLord:
-                    if (hint == HintMsg.Release)
-                    {
-                        List<ClientCard> tribute = cards.Where(c => c.Controller == 0 && IsZombie(c) && !c.IsCode(CardId.EldlichTheMadGoldenLord))
-                            .OrderBy(GetMaterialValue).ToList();
-                        return Util.CheckSelectCount(tribute, cards, min, max);
-                    }
-                    ClientCard safeMadGoldenTarget = GetMadGoldenSafeControlTarget(cards);
-                    if (safeMadGoldenTarget == null)
-                    {
-                        DebugRoute("BLOCK Mad Golden target: no monster will receive the control effect");
-                        return null;
-                    }
-                    return Util.CheckSelectCount(
-                        new List<ClientCard> { safeMadGoldenTarget }, cards, min, max);
 
                 case CardId.FlyingMary:
                     if (hint == HintMsg.Target)
