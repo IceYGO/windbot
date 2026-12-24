@@ -45,10 +45,8 @@ namespace WindBot.Game
             ActivateLocation = card.Location;
             ActivateLevel = card.Level;
             ActivateRank = card.Rank;
-            ActivateType = card.Type;
+            ActivateType = card.Type != 0 ? card.Type : (card.Data?.Type ?? 0);
             ActivateRace = card.Race;
-            ActivateAttack = card.Attack;
-            ActivateDefense = card.Defense;
             ActivateAttack = card.Attack;
             ActivateDefense = card.Defense;
             IsSpecialSummoned = card.IsSpecialSummoned;
