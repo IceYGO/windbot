@@ -5438,7 +5438,7 @@ namespace WindBot.Game.AI.Decks
             // L1: opponent turn after Chicken +3. Script only asks synchro YesNo if a matching Extra synchro is summonable.
             if (Duel.Player == 1 && activatedCardIdList.Contains(CardId.JailChicken + 1))
             {
-                int solvingId = yesNoSolving != null ? yesNoSolving.ActivateId : 0;
+                int solvingId = yesNoSolving != null ? yesNoSolving.ActivateRawId : 0;
                 ElfnoteLog("YesNo after Chicken +3 enemyTurn askedSynchro="
                     + (desc == Util.GetStringId(CardId.JailChicken, 2))
                     + " desc=" + desc

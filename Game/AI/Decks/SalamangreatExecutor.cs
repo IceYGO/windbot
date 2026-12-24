@@ -34,8 +34,8 @@ namespace WindBot.Game.AI.Decks
 
             public const int FusionOfFire = 25800447;
             public const int Circle = 52155219;
-            public const int HarpieFeatherDuster = 18144507;
-            public const int FoolishBurial = 81439174;
+            public const int HarpieFeatherDuster = 18144506;
+            public const int FoolishBurial = 81439173;
             public const int Sanctuary = 1295111;
             public const int CalledByTheGrave = 24224830;
             public const int SalamangreatRage = 14934922;
@@ -81,7 +81,7 @@ namespace WindBot.Game.AI.Decks
             61257789, 23440231, 27354732, 12408276, 82419869, CardId.Impermanence,
             49680980, 18621798, 38814750, 17266660, 94689635,CardId.AshBlossom,
             74762582, 75286651, 4810828,  44665365, 21123811, _CardId.CrystalWingSynchroDragon,
-            82044279, 82044280, 79606837, 10443957, 1621413,
+            82044279, 79606837, 10443957, 1621413,
             90809975, 8165596,  9753964,  53347303, 88307361, _CardId.GamecieltheSeaTurtleKaiju,
             5818294,  2948263,  6150044,  26268488, 51447164, _CardId.JizukirutheStarDestroyingKaiju,
             97268402
@@ -979,9 +979,10 @@ namespace WindBot.Game.AI.Decks
             if (Duel.Player == 1)
             {
                 ClientCard target = Enemy.MonsterZone.GetShouldBeDisabledBeforeItUseEffectMonster();
-                if (target != null && Enemy.HasInGraveyard(target.Id))
+                ClientCard graveTarget = target == null ? null : DefaultGetCalledByTheGraveTarget(target.OriginCode);
+                if (graveTarget != null)
                 {
-                    AI.SelectCard(target.Id);
+                    AI.SelectCard(graveTarget);
                     return true;
                 }
             }
@@ -995,26 +996,33 @@ namespace WindBot.Game.AI.Decks
                 || LastChainCard.Location == CardLocation.MonsterZone
                 || LastChainCard.Location == CardLocation.Removed)
                 && DefaultShouldNegateLastChain() && !LastChainCard.IsShouldNotBeTarget()
-                && !LastChainCard.IsShouldNotBeSpellTrapTarget()
-                && Enemy.HasInGraveyard(LastChainCard.Id))
+                && !LastChainCard.IsShouldNotBeSpellTrapTarget())
             {
-                AI.SelectCard(LastChainCard.Id);
-                return true;
+                ClientCard graveTarget = DefaultGetCalledByTheGraveTarget(GetCurrentChainOriginCode());
+                if (graveTarget != null)
+                {
+                    AI.SelectCard(graveTarget);
+                    return true;
+                }
             }
 
             if (Bot.BattlingMonster != null && Enemy.BattlingMonster != null)
             {
-                if (!Enemy.BattlingMonster.IsDisabled() && Enemy.BattlingMonster.IsCode(_CardId.EaterOfMillions) && Enemy.HasInGraveyard(_CardId.EaterOfMillions))
+                if (!Enemy.BattlingMonster.IsDisabled() && Enemy.BattlingMonster.Id == _CardId.EaterOfMillions)
                 {
-                    AI.SelectCard(Enemy.BattlingMonster.Id);
+                    ClientCard graveTarget = DefaultGetCalledByTheGraveTarget(_CardId.EaterOfMillions);
+                    if (graveTarget == null) return false;
+                    AI.SelectCard(graveTarget);
                     return true;
                 }
             }
 
             if (Duel.Phase == DuelPhase.BattleStart && Duel.Player == 1 &&
-                Enemy.HasInMonstersZone(_CardId.NumberS39UtopiaTheLightning, true) && Enemy.HasInGraveyard(_CardId.NumberS39UtopiaTheLightning))
+                Enemy.GetMonsters().Any(c => !c.IsDisabled() && c.Id == _CardId.NumberS39UtopiaTheLightning))
             {
-                AI.SelectCard(_CardId.NumberS39UtopiaTheLightning);
+                ClientCard graveTarget = DefaultGetCalledByTheGraveTarget(_CardId.NumberS39UtopiaTheLightning);
+                if (graveTarget == null) return false;
+                AI.SelectCard(graveTarget);
                 return true;
             }
 

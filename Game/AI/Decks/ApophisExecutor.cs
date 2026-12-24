@@ -453,10 +453,10 @@ namespace WindBot.Game.AI.Decks
                 }
 
                 // for activating target
-                ClientCard lastChainCard = Util.GetLastChainCard();
-                if (lastChainCard != null && lastChainCard.Controller == 0)
+                ChainInfo activating = Duel.GetCurrentChainInfo();
+                if (activating != null && activating.ActivatePlayer == 0)
                 {
-                    switch (lastChainCard.Id)
+                    switch (activating.ActivateId)
                     {
                         case CardId.AnubisTheLastJudge:
                         {
@@ -525,7 +525,7 @@ namespace WindBot.Game.AI.Decks
                         }
                         case _CardId.InfiniteImpermanence:
                         {
-                            int sequence = lastChainCard.Sequence;
+                            int sequence = activating.ActivateSequence;
                             List<ClientCard> targetList = GetMonsterListForTargetNegate(true, CardType.Trap);
                             foreach (ClientCard target in targetList)
                             {
@@ -970,7 +970,7 @@ namespace WindBot.Game.AI.Decks
                             List<ClientCard> faceDownMonsters = botMonsters.Where(card => card.IsFacedown()).ToList();
                             banishList.AddRange(faceDownMonsters);
                             List<ClientCard> dumpMainMonsterList = botMonsters.Where(card => !banishList.Contains(card)
-                                && Bot.HasInDeck(card.GetNonAltartCode())).ToList();
+                                && Bot.HasInDeck(card.Id)).ToList();
                             dumpMainMonsterList.Sort(CardContainer.CompareCardAttack);
                             banishList.AddRange(dumpMainMonsterList);
                             // spells
@@ -1004,13 +1004,14 @@ namespace WindBot.Game.AI.Decks
                 int destroyOpt = options.IndexOf(Util.GetStringId(CardId.SolemnReport, 1));
                 int banishOpt = options.IndexOf(Util.GetStringId(CardId.SolemnReport, 2));
                 bool avoidDestroyFlag = false;
-                if (Duel.CurrentChain.Count >= 2)
+                if (Duel.CurrentChainInfo.Count >= 2)
                 {
-                    ClientCard secondLastChainCard = Duel.CurrentChain[Duel.CurrentChain.Count - 2];
-                    if (secondLastChainCard != null)
+                    ChainInfo secondLastChain = Duel.CurrentChainInfo[Duel.CurrentChainInfo.Count - 2];
+                    if (secondLastChain != null)
                     {
+                        int secondLastCode = secondLastChain.ActivateId;
                         // avoid destroy if bot have the same cards that can activate
-                        switch (secondLastChainCard.Id)
+                        switch (secondLastCode)
                         {
                             case CardId.DominusSpark:
                             {
@@ -1026,31 +1027,31 @@ namespace WindBot.Game.AI.Decks
                             case CardId.DominusImpulse:
                             case CardId.DominusPurge:
                             {
-                                bool canActivateFlag = !activatedCardIdList.Contains(secondLastChainCard.Id) && !Duel.CurrentChain.Any(c => c != null && c.Controller == 0 && c.IsCode(secondLastChainCard.Id));
+                                bool canActivateFlag = !activatedCardIdList.Contains(secondLastCode) && !Duel.CurrentChainInfo.Any(c => c.ActivatePlayer == 0 && c.IsActivateCode(secondLastCode));
                                 if (canActivateFlag)
                                 {
-                                    canActivateFlag &= Bot.HasInHand(secondLastChainCard.Id) || Bot.GetSpells().Any(c => c.IsCode(secondLastChainCard.Id) && !placedThisTurn.Contains(c));
+                                    canActivateFlag &= Bot.HasInHand(secondLastCode) || Bot.GetSpells().Any(c => c.IsOriginalCode(secondLastCode) && !placedThisTurn.Contains(c));
                                 }
                                 avoidDestroyFlag |= canActivateFlag;
                                 break;
                             }
                             case CardId.SongsOfTheDominators:
                             {
-                                bool canActivateFlag = !activatedCardIdList.Contains(secondLastChainCard.Id) && !Duel.CurrentChain.Any(c => c != null && c.Controller == 0 && c.IsCode(secondLastChainCard.Id));
+                                bool canActivateFlag = !activatedCardIdList.Contains(secondLastCode) && !Duel.CurrentChainInfo.Any(c => c.ActivatePlayer == 0 && c.IsActivateCode(secondLastCode));
                                 if (canActivateFlag)
                                 {
-                                    canActivateFlag &= Bot.HasInHand(secondLastChainCard.Id) && Bot.Graveyard.Count(c => c.IsMonster()) == 0
-                                        || Bot.GetSpells().Any(c => c.IsCode(secondLastChainCard.Id) && !placedThisTurn.Contains(c));
+                                    canActivateFlag &= Bot.HasInHand(secondLastCode) && Bot.Graveyard.Count(c => c.IsMonster()) == 0
+                                        || Bot.GetSpells().Any(c => c.IsOriginalCode(secondLastCode) && !placedThisTurn.Contains(c));
                                 }
                                 avoidDestroyFlag |= canActivateFlag;
                                 break;
                             }
                             case _CardId.InfiniteImpermanence:
                             case CardId.ApophisTheSwampDeity:
-                                avoidDestroyFlag |= Bot.GetSpells().Any(c => c.IsCode(secondLastChainCard.Id) && !placedThisTurn.Contains(c));
+                                avoidDestroyFlag |= Bot.GetSpells().Any(c => c.IsOriginalCode(secondLastCode) && !placedThisTurn.Contains(c));
                                 break;
                             case CardId.ApophisTheSerpent:
-                                avoidDestroyFlag |= Bot.GetSpells().Any(c => c.IsCode(secondLastChainCard.Id) && !placedThisTurn.Contains(c)) && !activatedCardIdList.Contains(secondLastChainCard.Id);
+                                avoidDestroyFlag |= Bot.GetSpells().Any(c => c.IsOriginalCode(secondLastCode) && !placedThisTurn.Contains(c)) && !activatedCardIdList.Contains(secondLastCode);
                                 break;
                         }
                     
@@ -1058,7 +1059,7 @@ namespace WindBot.Game.AI.Decks
                         {
                             return banishOpt;
                         }
-                        if (secondLastChainCard.IsCode(solemnReportBanishIdList))
+                        if (secondLastChain.IsActivateCode(solemnReportBanishIdList))
                         {
                             return banishOpt;
                         }
@@ -1351,7 +1352,7 @@ namespace WindBot.Game.AI.Decks
                 if (currentControler == 0 && currentLocation == (int)CardLocation.SpellZone)
                 {
                     ChainInfo currentChain = Duel.GetCurrentSolvingChainInfo();
-                    if (currentChain != null && currentChain.ActivateController == 0 && currentChain.ActivateId == CardId.ApophisTheSerpent && card.IsCode(CardId.ApophisTheSwampDeity))
+                    if (currentChain != null && currentChain.ActivateController == 0 && currentChain.IsActivateCode(CardId.ApophisTheSerpent) && card.IsCode(CardId.ApophisTheSwampDeity))
                     {
                         placedThisTurn.Remove(card);
                     } else
@@ -1669,7 +1670,7 @@ namespace WindBot.Game.AI.Decks
             }
 
             // activate
-            bool activateFlag = PrimiteLordlyLodeActivateCheck();
+            bool activateFlag = PrimiteLordlyLodeActivateCheck(Card);
             Logger.DebugWriteLine("PrimiteLordlyLodeActivate: " + activateFlag);
             if (activateFlag)
             {
@@ -1680,15 +1681,15 @@ namespace WindBot.Game.AI.Decks
             return false;
         }
 
-        public bool PrimiteLordlyLodeActivateCheck()
+        public bool PrimiteLordlyLodeActivateCheck(ClientCard spell)
         {
-            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(spell)) return false;
             bool activateFlag = false;
             if (Bot.HasInHandOrHasInMonstersZone(CardId.PrimiteDragonEtherBeryl) && DefaultCheckWhetherBotCanSearch())
             {
                 // for search drillbeam
                 activateFlag |= Bot.HasInDeck(CardId.PrimiteDrillbeam);
-                activateFlag |= summonCount <= 0 && Card.Location == CardLocation.SpellZone && Card.IsFacedown();
+                activateFlag |= summonCount <= 0 && spell.Location == CardLocation.SpellZone && spell.IsFacedown();
             }
             if (summonCount > 0 && !Bot.HasInHand(CardId.PrimiteDragonEtherBeryl) && Bot.HasInDeck(CardId.PrimiteDragonEtherBeryl) && DefaultCheckWhetherBotCanSearch())
             {
@@ -1725,7 +1726,7 @@ namespace WindBot.Game.AI.Decks
                         && Bot.ExtraDeck.Any(c => c.IsFaceup() && c.Level == 10 && c.HasType(CardType.Synchro));
                 }
             }
-            if (Card.Location == CardLocation.SpellZone && Card.IsFacedown())
+            if (spell.Location == CardLocation.SpellZone && spell.IsFacedown())
             {
                 activateFlag |= DefaultCheckWhetherBotCanSearch();
             }
@@ -1888,7 +1889,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             // activate from field first
-            if (Duel.MainPhase.ActivableCards.Any(c => c.IsCode(Card.Id) && c.IsOnField() && c != Card
+            if (Duel.MainPhase.ActivableCards.Any(c => c.IsOriginalCode(Card.Id) && c.IsOnField() && c != Card
                 && !infiniteImpermanenceNegatedColumns.Contains(c.Sequence)))
             {
                 return false;
@@ -2734,13 +2735,13 @@ namespace WindBot.Game.AI.Decks
             foreach (ClientCard card in Bot.Hand)
             {
                 bool setFlag = false;
-                switch (Card.Id)
+                switch (card.Id)
                 {
                     case CardId.Terraforming:
                         setFlag |= Bot.HasInDeck(CardId.TreasuresOfTheKings) && DefaultCheckWhetherBotCanSearch();
                         break;
                     case CardId.PrimiteLordlyLode:
-                        setFlag |= PrimiteLordlyLodeActivateCheck() && !canSetSpells.Any(c => c.IsCode(CardId.PrimiteLordlyLode));
+                        setFlag |= PrimiteLordlyLodeActivateCheck(card) && !canSetSpells.Any(c => c.IsCode(CardId.PrimiteLordlyLode));
                         break;
                     case CardId.DominusSpark:
                         setFlag |= !enemyActivateMonsterEffectFromHandGrave;
@@ -2835,7 +2836,7 @@ namespace WindBot.Game.AI.Decks
                     case CardId.DominusImpulse:
                     case CardId.DominusPurge:
                     case CardId.DominusSpark:
-                        if (Bot.GetSpells().Any(c => c.IsCode(Card.Id) && c.IsFacedown()))
+                        if (Bot.GetSpells().Any(c => c.IsOriginalCode(Card.Id) && c.IsFacedown()))
                         {
                             return false;
                         }

@@ -336,32 +336,19 @@ namespace WindBot.Game.AI.Decks
 
         private bool CrossoutDesignatorEffect()
         {
-            ClientCard LastChainCard = Util.GetLastChainCard();
-            if (LastChainCard == null || Duel.LastChainPlayer != 1) return false;
-            return CrossoutDesignatorCheck(LastChainCard, CardId.AquamancerOfTheSanctuary, 3)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.Sangan, 3)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.AshBlossomJoyousSpring, 3)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.MaxxC, 2)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.EffectVeiler, 1)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.RiteofAramesia, 3)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.HarpiesFeatherDuster, 1)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.FusionDestiny, 3)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.FoolishBurial, 1)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.MonsterReborn, 1)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.CalledByTheGrave, 2)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.CrossoutDesignator, 3)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.InfiniteImpermanence, 3)
-                ;
-        }
-
-        private bool CrossoutDesignatorCheck(ClientCard LastChainCard, int id, int count)
-        {
-            if (LastChainCard.IsCode(id) && Bot.HasInDeck(id))
+            int originCode = GetCurrentChainOriginCode();
+            if (Duel.LastChainPlayer != 1 || originCode == 0) return false;
+            int[] targets =
             {
-                AI.SelectAnnounceID(id);
-                return true;
-            }
-            return false;
+                CardId.AquamancerOfTheSanctuary, CardId.Sangan, CardId.AshBlossomJoyousSpring,
+                CardId.MaxxC, CardId.EffectVeiler, CardId.RiteofAramesia,
+                CardId.HarpiesFeatherDuster, CardId.FusionDestiny, CardId.FoolishBurial,
+                CardId.MonsterReborn, CardId.CalledByTheGrave, CardId.CrossoutDesignator,
+                CardId.InfiniteImpermanence,
+            };
+            if (!targets.Contains(originCode) || !Bot.HasInDeckByOriginCode(originCode)) return false;
+            AI.SelectAnnounceID(originCode);
+            return true;
         }
 
         private bool DestinyHeroDestroyPhoenixEnforcerEffect()

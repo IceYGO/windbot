@@ -330,11 +330,8 @@ namespace WindBot.Game.AI.Decks
         public override IList<ClientCard> OnSelectCard(IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
         {
             if (AI.HaveSelectedCards()) return null;
-            ChainInfo chainInfo = Duel.GetCurrentSolvingChainInfo();
-            ClientCard currentChainCard = Duel.GetCurrentChainCard();
-            int solvingId = chainInfo != null && chainInfo.ActivatePlayer == 0
-                ? chainInfo.ActivateId
-                : currentChainCard != null && currentChainCard.Controller == 0 ? currentChainCard.Id : 0;
+            ChainInfo chainInfo = Duel.GetCurrentSolvingChainInfo() ?? Duel.GetCurrentChainInfo();
+            int solvingId = chainInfo != null && chainInfo.ActivatePlayer == 0 ? chainInfo.ActivateId : 0;
             ClientCard selectableChessyCat = cards.FirstOrDefault(i => i.IsCode(CardId.Maliss_Chessy_Cat));
             switch (solvingId)
             {

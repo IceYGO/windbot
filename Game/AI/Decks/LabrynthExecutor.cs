@@ -525,7 +525,7 @@ namespace WindBot.Game.AI.Decks
                     banishList.AddRange(faceDownMonsters);
                     List<ClientCard> notImportantMonster = botMonsters.Where(card => !banishList.Contains(card)
                         && ((card.HasType(CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link) && Bot.HasInExtra(card.Id))
-                        || Bot.HasInDeck(card.GetNonAltartCode()))).ToList();
+                        || Bot.HasInDeck(card.Id))).ToList();
                     notImportantMonster.Sort(CardContainer.CompareCardAttack);
                     banishList.AddRange(notImportantMonster);
 
@@ -537,7 +537,7 @@ namespace WindBot.Game.AI.Decks
 
                     List<ClientCard> importantMonster = botMonsters.Where(card => !banishList.Contains(card) && !card.IsCode(CardId.LovelyLabrynthOfTheSilverCastle)
                         && ((card.HasType(CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link) && !Bot.HasInExtra(card.Id))
-                        || !Bot.HasInDeck(card.GetNonAltartCode()))).ToList();
+                        || !Bot.HasInDeck(card.Id))).ToList();
                     importantMonster.Sort(CardContainer.CompareCardAttack);
                     banishList.AddRange(importantMonster);
 
@@ -714,7 +714,7 @@ namespace WindBot.Game.AI.Decks
                         int bestPower = -1;
                         foreach (ClientCard target in cards)
                         {
-                            YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(target.Id);
+                            YGOSharp.OCGWrapper.NamedCard cardData = target.Data;
                             if (cardData != null)
                             {
                                 int power = attackFlag ? cardData.Attack : Math.Max(cardData.Attack, cardData.Defense);
@@ -1385,7 +1385,7 @@ namespace WindBot.Game.AI.Decks
                             int attack = 0;
                             foreach (ClientCard hand in Bot.Hand)
                             {
-                                YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(hand.Id);
+                                YGOSharp.OCGWrapper.NamedCard cardData = hand.Data;
                                 if (cardData == null || cardData.Race != (int)CardRace.Fiend) continue;
                                 if (selected == null || attack > hand.Attack)
                                 {
@@ -1407,7 +1407,7 @@ namespace WindBot.Game.AI.Decks
                         int attack = 0;
                         foreach (ClientCard hand in Bot.Hand)
                         {
-                            YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(hand.Id);
+                            YGOSharp.OCGWrapper.NamedCard cardData = hand.Data;
                             if (cardData == null || cardData.Race != (int)CardRace.Fiend) continue;
                             if (selected == null || attack < hand.Attack)
                             {
@@ -2338,12 +2338,12 @@ namespace WindBot.Game.AI.Decks
             if (needSummon)
             {
                 // use monster with least attack
-                YGOSharp.OCGWrapper.NamedCard thisCardData = YGOSharp.OCGWrapper.NamedCard.Get(Card.Id);
+                YGOSharp.OCGWrapper.NamedCard thisCardData = Card.Data;
                 if (thisCardData == null) return false;
                 if (thisCardData.Race != (int)CardRace.Fiend) return false;
                 foreach (ClientCard hand in Bot.Hand)
                 {
-                    YGOSharp.OCGWrapper.NamedCard compareCardData = YGOSharp.OCGWrapper.NamedCard.Get(hand.Id);
+                    YGOSharp.OCGWrapper.NamedCard compareCardData = hand.Data;
                     if (compareCardData == null) continue;
                     if (!compareCardData.HasType(CardType.Monster) || compareCardData.Level > 4) continue;
                     if (compareCardData.Attack < thisCardData.Attack) return false;
@@ -2403,12 +2403,12 @@ namespace WindBot.Game.AI.Decks
             {
                 // summon highest attack
                 int currentAttack = 0;
-                YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(Card.Id);
+                YGOSharp.OCGWrapper.NamedCard cardData = Card.Data;
                 if (cardData != null) currentAttack = cardData.Attack;
                 List<ClientCard> summonList = Bot.Hand.Where(card => card.IsMonster() && card.Level <= 4 && card.HasSetcode(SetcodeLabrynth)).ToList();
                 foreach (ClientCard checkCard in summonList)
                 {
-                    cardData = YGOSharp.OCGWrapper.NamedCard.Get(checkCard.Id);
+                    cardData = checkCard.Data;
                     if (cardData != null && cardData.Attack < currentAttack) return false;
                 }
 
@@ -3326,12 +3326,12 @@ namespace WindBot.Game.AI.Decks
             if (Card.Level > 4) return false;
             
             int currentAttack = 0;
-            YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(Card.Id);
+            YGOSharp.OCGWrapper.NamedCard cardData = Card.Data;
             if (cardData != null) currentAttack = cardData.Attack;
             List<ClientCard> summonList = Bot.Hand.Where(card => card.IsMonster() && card.Level <= 4).ToList();
             foreach (ClientCard checkCard in summonList)
             {
-                cardData = YGOSharp.OCGWrapper.NamedCard.Get(checkCard.Id);
+                cardData = checkCard.Data;
                 if (cardData != null && cardData.Attack < currentAttack) return false;
             }
 
@@ -3376,7 +3376,7 @@ namespace WindBot.Game.AI.Decks
                 targetList.AddRange(Util.ShuffleList(Enemy.GetMonsters().Where(card => card.IsFacedown() && !targetList.Contains(card)).ToList()));
                 targetList.AddRange(Util.ShuffleList(Bot.GetMonsters().Where(card => card.IsFacedown() && !targetList.Contains(card)).ToList()));
                 targetList.AddRange(Bot.GetMonsters().Where(card => card.IsFaceup() && !targetList.Contains(card)).OrderBy(card => card.Attack));
-                AI.SelectCard(Card.Overlays);
+                AI.SelectCard(Card.Overlays.ToList());
                 Logger.DebugWriteLine("TYPHON first target: " + targetList[0]?.Name ?? "UNKNOWN");
                 AI.SelectNextCard(targetList);
                 return true;

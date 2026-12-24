@@ -12,7 +12,7 @@ namespace WindBot.Game.AI.Decks
     {
         public class CardId
         {
-            public const int CyberDragon = 70095155;
+            public const int CyberDragon = 70095154;
             public const int ZwTornadoBringer = 81471108;
             public const int ZwLightningBlade = 45082499;
             public const int ZwAsuraStrike = 40941889;

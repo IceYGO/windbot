@@ -30,7 +30,7 @@ namespace WindBot.Game.AI.Decks
         {
             // 怪兽
             public const int DarkMagician = 46986414;                 // 黑魔术师
-            public const int ServantOfTheKing = 88570004;             // 王之仆人-黑魔术师
+            public const int ServantOfTheKing = 88570003;             // 王之仆人-黑魔术师
             public const int DarkMagicianGirl = 38033121;             // 黑魔术少女（38033129 是其异画，alias 指向这里）
             public const int MagiciansRod = 7084129;                  // 魔术师之杖
             public const int GhostMourner = 52038441;                 // 朔夜时雨
@@ -55,7 +55,7 @@ namespace WindBot.Game.AI.Decks
             public const int DarkPaladin = 98502113;                  // 超魔导剑士-黑魔导剑士（98502115 是同卡异画）
             public const int DarkMagicianOfDestruction = 59400890;    // 毁灭之黑魔术师
             public const int TheDarkMagicians = 50237654;             // 超魔导师-黑魔术师徒
-            public const int AccesscodeTalker = 86066373;             // 访问码语者
+            public const int AccesscodeTalker = 86066372;             // 访问码语者
             public const int Selene = 45819647;                       // 神圣魔皇后 塞勒涅
 
             // 2026-10 卡表新增
@@ -132,8 +132,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Summon, CardId.MagiciansRod, () => true);
             AddExecutor(ExecutorType.Summon, CardId.DarkMagicianGirl, () => true);   // 卡手局也要有只怪站场
             // 朔夜时雨（手坑）：对面特召时丢弃，无效那只怪兽并埋伏伤害
-            AddExecutor(ExecutorType.Activate, 52038441, SayoEffect);
-            AddExecutor(ExecutorType.Activate, 52038442, SayoEffect);
+            AddExecutor(ExecutorType.Activate, CardId.GhostMourner, SayoEffect);
             AddExecutor(ExecutorType.Activate, 5318639, MysticalSpaceTyphoonEffect);      // 旋风
             AddExecutor(ExecutorType.Activate, CardId.DarkMagicAttack, DarkMagicAttackEffect);   // 黑·魔·导
 
@@ -144,7 +143,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, 74117290, DarkWorldDealingsEffect);      // 暗黑界的取引
             AddExecutor(ExecutorType.Activate, CardId.UpstartGoblin, UpstartGoblinEffect);                     // 成金哥布林
             AddExecutor(ExecutorType.Activate, 12580477, () => Enemy.GetMonsterCount() >= 1);                 // 雷击
-            AddExecutor(ExecutorType.Activate, 18144507, () => Enemy.SpellZone.Any(card => card != null));     // 羽毛扫
+            AddExecutor(ExecutorType.Activate, _CardId.HarpiesFeatherDuster, () => Enemy.SpellZone.Any(card => card != null));     // 羽毛扫
 
 
             AddExecutor(ExecutorType.Activate, CardId.DestinedRivals, DestinedRivalsEffect);
@@ -164,8 +163,8 @@ namespace WindBot.Game.AI.Decks
 
             // 坏兽：解对面大怪/不取对象不破坏的怪（如青眼混沌极龙）
             // 访问码语者：凑够连接值 4 且能拿来斩杀/清场时出场
-            AddExecutor(ExecutorType.SpSummon, 86066373, AccesscodeSummon);
-            AddExecutor(ExecutorType.Activate, 86066373, AccesscodeEffect);
+            AddExecutor(ExecutorType.SpSummon, CardId.AccesscodeTalker, AccesscodeSummon);
+            AddExecutor(ExecutorType.Activate, CardId.AccesscodeTalker, AccesscodeEffect);
             // 魔导书轴放在主轴之后（见下方），先不开
             // 新加的两张陷阱：确保会盖下去（默认 SpellSet 对反击陷阱有时会跳过）
             AddExecutor(ExecutorType.SpellSet, 96404912, () => true);   // 无偿交换
@@ -175,7 +174,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, 77538567, () => Duel.LastChainPlayer == 1
                 && !ChainTopIs(CardId.UpstartGoblin)
                 // 龙骑士在场：后场不会被效果破坏，羽毛扫不值得康
-                && !(ChainTopIs(18144507) && Bot.HasInMonstersZone(CardId.DarkMagicianTheDragonKnight)));
+                && !(ChainTopIs(_CardId.HarpiesFeatherDuster) && Bot.HasInMonstersZone(CardId.DarkMagicianTheDragonKnight)));
             // 毁灭优先：先把场上的黑魔术师变成 2800 的毁灭，再谈 link
             AddExecutor(ExecutorType.SpSummon, CardId.DarkMagicianOfDestruction, DestructionSummon);
             // 魔导书轴放在毁灭之后：只在主轴走完后才拿它们的通招
@@ -201,14 +200,11 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.DarkMagicAttack, DarkMagicAttackEffect);
             AddExecutor(ExecutorType.Activate, CardId.DarkPaladin, DarkPaladinEffect);
 
-            AddExecutor(ExecutorType.SpSummon, CardId.AccesscodeTalker, AccesscodeSummon);
-
             AddExecutor(ExecutorType.Activate, CardId.TheDarkMagicians, TheDarkMagiciansEffect);
             AddExecutor(ExecutorType.Activate, CardId.DarkMagicianOfDestruction, DarkMagicianOfDestructionEffect);
             AddExecutor(ExecutorType.Activate, CardId.MasterOfChaos, MasterOfChaosEffect);
             AddExecutor(ExecutorType.Activate, CardId.TimaeusFusion, TimaeusFusionEffect);
             AddExecutor(ExecutorType.Activate, CardId.Selene, SeleneEffect);
-            AddExecutor(ExecutorType.Activate, CardId.AccesscodeTalker, AccesscodeEffect);
 
             AddExecutor(ExecutorType.SpellSet, CardId.DestinedRivals, () => NotOnField(CardId.DestinedRivals));
             // 永魂只需一张：魔陷区已经有（不管表侧还是盖着）就不再盖第二张
@@ -1656,7 +1652,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool AccesscodeEffect()
         {
-            if (ActivateDescription != Util.GetStringId(Card.GetNonAltartCode(), 1))
+            if (ActivateDescription != Util.GetStringId(Card.Id, 1))
             {
                 AI.SelectCard(Bot.Graveyard.Concat(Bot.Banished)
                     .Where(card => card.HasType(CardType.Link))

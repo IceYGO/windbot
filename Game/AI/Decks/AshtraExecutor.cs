@@ -1506,7 +1506,7 @@ namespace WindBot.Game.AI.Decks
                 return false;
             int type = chain.ActivateType;
             if (type == 0 && chain.ActivateLocation != CardLocation.MonsterZone)
-                type = NamedCard.Get(chain.ActivateId)?.Type ?? 0;
+                type = NamedCard.Get(chain.ActivateRawId)?.Type ?? 0;
             return (type & (int)(CardType.Spell | CardType.Trap)) != 0 &&
                 !IsOpponentChainCovered(Duel.CurrentChainInfo.IndexOf(chain) + 1, excludeResponse) &&
                 !Enemy.GetMonsters().Concat(Enemy.GetSpells()).Any(c => c.IsFacedown());
@@ -1846,7 +1846,7 @@ namespace WindBot.Game.AI.Decks
         {
             ChainInfo latest = Duel.CurrentChainInfo.LastOrDefault();
             if (Card.Location != CardLocation.MonsterZone || !CanRespondToOpponent() ||
-                !IsMonsterActivation(latest.ActivateId, latest.ActivateType, latest.ActivateLocation) ||
+                !IsMonsterActivation(latest.ActivateRawId, latest.ActivateType, latest.ActivateLocation) ||
                 _killerTuneUses >= 2 ||
                 DefaultIsEffectLikelyToBeNegated(Card) ||
                 !Bot.Graveyard.Concat(Bot.Banished).Any(c => KillerTuneTargetPriority(c) < 100))
@@ -2838,11 +2838,11 @@ namespace WindBot.Game.AI.Decks
             int min, int max, int hint, bool cancelable)
         {
             ChainInfo solving = Duel.GetCurrentSolvingChainInfo();
-            ClientCard activating = Duel.GetCurrentChainCard();
+            ChainInfo activating = Duel.GetCurrentChainInfo();
             int chainIndex = solving != null ? Duel.SolvingChainIndex : Duel.CurrentChain.Count;
             if (solving == null && hint == HintMsg.Remove && _susanooRemoval != null &&
                 (_susanooRemoval.Link == chainIndex + 1 || _susanooRemoval.Link == chainIndex &&
-                    activating != null && activating.Controller == 0 && activating.IsCode(CardId.AshtrajaSusanoo)) &&
+                    activating != null && activating.ActivatePlayer == 0 && activating.IsActivateCode(CardId.AshtrajaSusanoo)) &&
                 cards.All(c => c.Controller == 0 && c.Location == CardLocation.Grave &&
                     (c.IsTrap() || c.Data != null && c.Data.HasType(CardType.Trap))))
                 return SelectSusanooRemovalCost(cards, min, max);
@@ -2855,7 +2855,7 @@ namespace WindBot.Game.AI.Decks
             }
             if (solving == null && hint == HintMsg.ToGrave && cards.Count > 0 &&
                 (_originalSendPending && activating == null || activating != null &&
-                    activating.Controller == 0 && activating.IsCode(CardId.OriginalSinfulSpoilsSnakeEye)) &&
+                    activating.ActivatePlayer == 0 && activating.IsActivateCode(CardId.OriginalSinfulSpoilsSnakeEye)) &&
                 cards.All(c => c.Controller == 0 &&
                     (c.Location == CardLocation.SpellZone || c.Location == CardLocation.MonsterZone)))
             {
@@ -2867,8 +2867,8 @@ namespace WindBot.Game.AI.Decks
             {
                 // The reveal cost can be prompted before or after the engine
                 // sends the activation link. The accepted link holds its budget.
-                int revealLink = activating != null && activating.Controller == 0 &&
-                    activating.IsCode(CardId.FydraulisHarmonia) ? chainIndex : chainIndex + 1;
+                int revealLink = activating != null && activating.ActivatePlayer == 0 &&
+                    activating.IsActivateCode(CardId.FydraulisHarmonia) ? chainIndex : chainIndex + 1;
                 FydraulisPlan plan;
                 if (_fydraulisPlans.TryGetValue(revealLink, out plan))
                     return SelectFydraulisReveal(cards, min, max, revealLink, plan);
@@ -2885,9 +2885,9 @@ namespace WindBot.Game.AI.Decks
                         DiabellstarCostPriority(c)), min, max, 1);
                 return base.OnSelectCard(cards, min, max, hint, cancelable);
             }
-            int id = solving != null ? solving.ActivateId : activating.Id;
-            int player = solving != null ? solving.ActivatePlayer : activating.Controller;
-            if (player != 0)
+            ChainInfo sourceChain = solving ?? activating;
+            int id = sourceChain.ActivateId;
+            if (sourceChain.ActivatePlayer != 0)
                 return base.OnSelectCard(cards, min, max, hint, cancelable);
 
             if (id == CardId.FydraulisHarmonia && solving != null)
@@ -3181,8 +3181,7 @@ namespace WindBot.Game.AI.Decks
                         previous = new List<ClientCard>();
                         _susanooRecoveryTargets[recoveryIndex] = previous;
                     }
-                    int desired = CanReleaseSusanooForRecovery(solving != null ?
-                        solving.RelatedCard : activating) ? 2 : 1;
+                    int desired = CanReleaseSusanooForRecovery(sourceChain.RelatedCard) ? 2 : 1;
                     if (min == 0 && previous.Count >= desired)
                         return new List<ClientCard>();
                     IList<ClientCard> selected = TakeSelection(cards.Where(c => !previous.Contains(c))
@@ -3270,7 +3269,7 @@ namespace WindBot.Game.AI.Decks
         public override int OnSelectOption(IList<int> options)
         {
             ChainInfo solving = Duel.GetCurrentSolvingChainInfo();
-            ClientCard activating = Duel.GetCurrentChainCard();
+            ChainInfo activating = Duel.GetCurrentChainInfo();
             int chainIndex = solving != null ? Duel.SolvingChainIndex : Duel.CurrentChain.Count;
             // Branch options can precede MSG_CHAINING. Their card-specific
             // descriptions identify the prompt without a stale Card context.
@@ -3280,7 +3279,7 @@ namespace WindBot.Game.AI.Decks
                 int other = options.IndexOf(Util.GetStringId(trapId, 2));
                 if (tuner < 0 && other < 0)
                     continue;
-                bool appended = solving != null || activating != null && activating.IsCode(trapId);
+                bool appended = solving != null || activating != null && activating.IsActivateCode(trapId);
                 int optionLink = appended ? chainIndex : chainIndex + 1;
                 if (trapId == CardId.AshtrasHowl && _pendingHowlChainIndex != 0)
                     optionLink = _pendingHowlChainIndex;
@@ -3306,10 +3305,10 @@ namespace WindBot.Game.AI.Decks
             int cheaperSolemn = options.IndexOf(Util.GetStringId(CardId.SolemnAccusation, 1));
             if (cheaperSolemn >= 0)
                 return cheaperSolemn;
-            int id = solving != null ? solving.ActivateId : activating != null ? activating.Id : 0;
-            int player = solving != null ? solving.ActivatePlayer : activating != null ? activating.Controller : -1;
-            if (player != 0)
+            ChainInfo sourceChain = solving ?? activating;
+            if (sourceChain == null || sourceChain.ActivatePlayer != 0)
                 return base.OnSelectOption(options);
+            int id = sourceChain.ActivateId;
             int desired = -1;
             if (id == CardId.YoaThePlagueAshtra)
             {
@@ -3329,7 +3328,7 @@ namespace WindBot.Game.AI.Decks
             }
             if (id == CardId.GoldenCloudBeastMalong)
             {
-                ClientCard source = solving != null ? solving.RelatedCard : activating;
+                ClientCard source = sourceChain.RelatedCard;
                 bool increase = source != null && Bot.GetMonsters().Any(c => c != source && c.IsFaceup() &&
                     !c.IsTuner() && Bot.ExtraDeck.Any(e => IsSynchroCard(e) &&
                         SynchroLevel(e) == c.Level + source.Level + 1));

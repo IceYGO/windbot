@@ -555,39 +555,24 @@ namespace WindBot.Game.AI.Decks
             if (Card.Id == CardId.KashtiraScareclaw || (Card.Id == CardId.KashtiraShangriIra && Card.Attack<2000)) return false;
             return DefaultMonsterRepos();
         }
-        private bool CrossoutDesignatorCheck(ClientCard LastChainCard, int id)
-        {
-            if (LastChainCard.IsCode(id) && Bot.HasInDeck(id))
-            {
-                AI.SelectAnnounceID(id);
-                return true;
-            }
-            return false;
-        }
         private bool CrossoutDesignatorEffect()
         {
-            ClientCard LastChainCard = Util.GetLastChainCard();
-            if (LastChainCard == null || Duel.LastChainPlayer != 1) return false;
-            if (CrossoutDesignatorCheck(LastChainCard, CardId.Nibiru)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.AshBlossom)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.G)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.NemesesCorridor)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.InfiniteImpermanence)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.CalledbytheGrave)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.Terraforming)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.PotofProsperity)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.KashtiraPapiyas)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.KashtiraUnicorn)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.KashtiraFenrir)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.KashtiraBirth))
+            int originCode = GetCurrentChainOriginCode();
+            if (Duel.LastChainPlayer != 1 || originCode == 0) return false;
+            int[] targets =
             {
-                if (Card.Location == CardLocation.Hand)
-                {
-                    AI.SelectPlace(SelectSTPlace(Card, true));
-                }
-                return true;
+                CardId.Nibiru, CardId.AshBlossom, CardId.G,
+                CardId.NemesesCorridor, CardId.InfiniteImpermanence, CardId.CalledbytheGrave,
+                CardId.Terraforming, CardId.PotofProsperity, CardId.KashtiraPapiyas,
+                CardId.KashtiraUnicorn, CardId.KashtiraFenrir, CardId.KashtiraBirth,
+            };
+            if (!targets.Contains(originCode) || !Bot.HasInDeckByOriginCode(originCode)) return false;
+            AI.SelectAnnounceID(originCode);
+            if (Card.Location == CardLocation.Hand)
+            {
+                AI.SelectPlace(SelectSTPlace(Card, true));
             }
-            return false;
+            return true;
         }
         private bool MekkKnightCrusadiaAvramaxEffect()
         {
@@ -614,29 +599,17 @@ namespace WindBot.Game.AI.Decks
         }
         private bool CalledbytheGraveEffect()
         {
-            ClientCard card = Util.GetLastChainCard();
-            if (card == null) return false;
-            int id = card.Id;
-            List<ClientCard> g_cards = Enemy.GetGraveyardMonsters().Where(g_card => g_card != null && g_card.Id == id).ToList();
-            if (Duel.LastChainPlayer != 0 && card != null)
+            ClientCard card = Duel.GetCurrentChainCard();
+            if (Duel.LastChainPlayer != 1 || card == null || !card.IsMonster()) return false;
+            ClientCard target = DefaultGetCalledByTheGraveTarget(GetCurrentChainOriginCode(), card);
+            if (target == null) return false;
+            if (Card.Location == CardLocation.Hand)
             {
-                if (Card.Location == CardLocation.Hand)
-                {
-                    AI.SelectPlace(SelectSTPlace(Card, true));
-                }
-                if (card.Location == CardLocation.Grave && card.HasType(CardType.Monster))
-                {
-                    AI.SelectCard(card);
-                }
-                else if (g_cards.Count() > 0 && card.HasType(CardType.Monster))
-                {
-                    AI.SelectCard(g_cards);
-                }
-                else return false;
-                select_CalledbytheGrave = true;
-                return true;
+                AI.SelectPlace(SelectSTPlace(Card, true));
             }
-            return false;
+            AI.SelectCard(target);
+            select_CalledbytheGrave = true;
+            return true;
         }
         private bool CupidPitchSummon()
         {
@@ -1186,7 +1159,7 @@ namespace WindBot.Game.AI.Decks
             if (Card.Location != CardLocation.Hand)
             {
                 if (Bot.HasInDeck(CardId.KashtiraBigBang) && Bot.GetMonsters().GetMatchingCards(card => card != null && card.HasType(CardType.Xyz)
-                        && card.HasSetcode(0x189) && card.IsFaceup() && card.Overlays.Count > 0).Count > 0)
+                        && card.HasSetcode(0x189) && card.IsFaceup() && card.OverlayCount > 0).Count > 0)
                 {
                     AI.SelectCard(CardId.KashtiraBigBang);
                 }

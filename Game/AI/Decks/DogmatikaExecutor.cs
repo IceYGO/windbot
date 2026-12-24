@@ -798,7 +798,7 @@ namespace WindBot.Game.AI.Decks
                         List<int> discardIfKnightmare = new List<int>{ 96380700, 48068378, 14812471, 32995276, 30342076, CardId.Linguriboh, 3679218 };
                         foreach (ClientCard card in cards)
                         {
-                            YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(card.Id);
+                            YGOSharp.OCGWrapper.NamedCard cardData = card.Data;
                             if (cardData != null)
                             {
                                 confirmLink2 |= cardData.HasType(CardType.Link) && cardData.Level <= 2;
@@ -815,7 +815,7 @@ namespace WindBot.Game.AI.Decks
                         foreach (ClientCard card in cards)
                         {
                             if (discardList.Contains(card)) continue;
-                            YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(card.Id);
+                            YGOSharp.OCGWrapper.NamedCard cardData = card.Data;
                             if (cardData != null && Enemy.HasInMonstersZone(CardId.KnightmareCorruptorIblee)
                                 && cardData.HasType(CardType.Link) && cardData.Level <= Enemy.GetMonsterCount())
                             {
@@ -841,11 +841,11 @@ namespace WindBot.Game.AI.Decks
                         }
 
                         discardList.AddRange(singleCardList.OrderByDescending(c => {
-                            YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(c.Id);
+                            YGOSharp.OCGWrapper.NamedCard cardData = c.Data;
                             return cardData?.Attack ?? 0;
                         }));
                         discardList.AddRange(multiCardList.OrderByDescending(c => {
-                            YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(c.Id);
+                            YGOSharp.OCGWrapper.NamedCard cardData = c.Data;
                             return cardData?.Attack ?? 0;
                         }));
                     }
@@ -1305,7 +1305,7 @@ namespace WindBot.Game.AI.Decks
                 }
             }
             List<ClientCard> faceDownMonsters = Bot.GetMonsters().Where(card => card.IsFacedown()).OrderBy(card => {
-                YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(card.Id);
+                YGOSharp.OCGWrapper.NamedCard cardData = card.Data;
                 if (cardData != null)
                 {
                     return cardData.Attack;
@@ -1840,7 +1840,7 @@ namespace WindBot.Game.AI.Decks
         public bool CalledbytheGraveActivate()
         {
             if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
-            if (CheckAtAdvantage() && Duel.LastChainPlayer == 1 && Util.GetLastChainCard().IsCode(_CardId.MaxxC))
+            if (CheckAtAdvantage() && Duel.LastChainPlayer == 1 && Duel.GetCurrentChainInfo()?.IsActivateCode(_CardId.MaxxC) == true)
             {
                 return false;
             }
@@ -1849,19 +1849,16 @@ namespace WindBot.Game.AI.Decks
                 // negate
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = Util.GetLastChainCard().GetOriginCode();
+                    int code = GetCurrentChainOriginCode();
                     if (code == 0) return false;
-                    if (Util.GetLastChainCard().IsCode(_CardId.MaxxC) && CheckAtAdvantage())
-                    {
-                        return false;
-                    }
-                    if (Enemy.Graveyard.GetFirstMatchingCard(card => card.IsMonster() && card.IsOriginalCode(code)) != null)
+                    ClientCard graveTarget = DefaultGetCalledByTheGraveTarget(code);
+                    if (graveTarget != null)
                     {
                         if (!(Card.Location == CardLocation.SpellZone))
                         {
                             SelectSTPlace(null, true);
                         }
-                        AI.SelectCard(code);
+                        AI.SelectCard(graveTarget);
                         DefaultAddPendingChainNegation(Card, code);
                         CheckDeactiveFlag();
                         return true;
@@ -1878,7 +1875,7 @@ namespace WindBot.Game.AI.Decks
                             SelectSTPlace(null, true);
                         }
                         AI.SelectCard(cards);
-                        DefaultAddPendingChainNegation(Card, cards.GetOriginCode());
+                        DefaultAddPendingChainNegation(Card, cards.OriginCode);
                         return true;
                     }
                 }
@@ -1892,7 +1889,7 @@ namespace WindBot.Game.AI.Decks
                         enemyMonsters.Sort(CardContainer.CompareCardAttack);
                         enemyMonsters.Reverse();
                         AI.SelectCard(enemyMonsters);
-                        DefaultAddPendingChainNegation(Card, enemyMonsters[0].GetOriginCode());
+                        DefaultAddPendingChainNegation(Card, enemyMonsters[0].OriginCode);
                         return true;
                     }
                 }
@@ -1907,7 +1904,7 @@ namespace WindBot.Game.AI.Decks
                     SelectSTPlace(null, true);
                 }
                 AI.SelectCard(targets);
-                DefaultAddPendingChainNegation(Card, targets[0].GetOriginCode());
+                DefaultAddPendingChainNegation(Card, targets[0].OriginCode);
                 return true;
             }
 
@@ -1920,11 +1917,11 @@ namespace WindBot.Game.AI.Decks
             // negate 
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = Util.GetLastChainCard().GetOriginCode();
+                int code = GetCurrentChainOriginCode();
                 if (code == 0) return false;
                 // do not negate black witch
                 if (code == CardId.DiabellstarTheBlackWitch) return false;
-                if (Bot.HasInDeck(code))
+                if (Bot.HasInDeckByOriginCode(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
                     {
@@ -2453,7 +2450,7 @@ namespace WindBot.Game.AI.Decks
                 targetList.AddRange(Util.ShuffleList(Enemy.GetMonsters().Where(card => card.IsFacedown() && !targetList.Contains(card)).ToList()));
                 targetList.AddRange(Util.ShuffleList(Bot.GetMonsters().Where(card => card.IsFacedown() && !targetList.Contains(card)).ToList()));
                 targetList.AddRange(Bot.GetMonsters().Where(card => card.IsFaceup() && !targetList.Contains(card)).OrderBy(card => card.Attack));
-                AI.SelectCard(Card.Overlays);
+                AI.SelectCard(Card.Overlays.ToList());
                 AI.SelectNextCard(targetList);
                 return true;
             }
@@ -2551,12 +2548,12 @@ namespace WindBot.Game.AI.Decks
             if (Card.Level > 4) return false;
             
             int currentAttack = 0;
-            YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(Card.Id);
+            YGOSharp.OCGWrapper.NamedCard cardData = Card.Data;
             if (cardData != null) currentAttack = cardData.Attack;
             List<ClientCard> summonList = Bot.Hand.Where(card => card.IsMonster() && card.Level <= 4).ToList();
             foreach (ClientCard checkCard in summonList)
             {
-                cardData = YGOSharp.OCGWrapper.NamedCard.Get(checkCard.Id);
+                cardData = checkCard.Data;
                 if (cardData != null && cardData.Attack < currentAttack) return false;
             }
 

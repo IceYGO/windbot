@@ -1497,9 +1497,9 @@ namespace WindBot.Game.AI.Decks
             {
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = Util.GetLastChainCard().GetOriginCode();
+                    int code = GetCurrentChainOriginCode();
                     if (!DefaultShouldNegateLastChain()) return false;
-                    ClientCard target = Enemy.Graveyard.GetFirstMatchingCard(c => c.GetOriginCode() == code);
+                    ClientCard target = DefaultGetCalledByTheGraveTarget(code);
                     if (target != null)
                     {
                         AI.SelectCard(target);

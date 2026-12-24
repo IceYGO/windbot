@@ -92,7 +92,7 @@ namespace WindBot.Game.AI.Decks
             });
             AddExecutor(ExecutorType.Activate, CardId.Guide, () => !DefaultIsEffectLikelyToBeNegated(Card));
             AddExecutor(ExecutorType.Activate, CardId.Leviair, () => !DefaultIsEffectLikelyToBeNegated(Card) && LeviairTarget() != null);
-            AddExecutor(ExecutorType.Activate, CardId.Leviathan, () => Card.Overlays.Count > 1 ||
+            AddExecutor(ExecutorType.Activate, CardId.Leviathan, () => Card.OverlayCount > 1 ||
                 Util.GetBestPower(Enemy) >= Card.Attack && Util.GetBestPower(Enemy) < Card.Attack + 500);
             AddExecutor(ExecutorType.Activate, CardId.Ray, () => !Util.IsTurn1OrMain2());
             AddExecutor(ExecutorType.Activate, CardId.Brionac, DefaultBrionacEffect);

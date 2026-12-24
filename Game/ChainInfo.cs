@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using YGOSharp.OCGWrapper;
 using YGOSharp.OCGWrapper.Enums;
 
 namespace WindBot.Game
@@ -11,8 +10,28 @@ namespace WindBot.Game
     {
         public ClientCard RelatedCard { get; private set; }
         public int ActivatePlayer { get; private set; }
+
+        /// <summary>
+        /// 发动时的原始卡号（ClientCard.RawId），用于查询对应版本的卡片数据、区分异画和记录日志。
+        /// </summary>
+        public int ActivateRawId { get; private set; }
+
+        /// <summary>
+        /// 发动卡对应的卡号，合并异画，保留规则同名卡各自的卡号。用于效果分支、脚本描述和效果使用记录。
+        /// </summary>
         public int ActivateId { get; private set; }
+
+        /// <summary>
+        /// 发动时规则上的原本卡名对应的卡号，按数据库别名合并异画和规则同名卡，不受改名效果影响。主要用于墓穴的指名者等。
+        /// </summary>
+        public int ActivateOriginCode { get; private set; }
+
+        /// <summary>
+        /// 发动时的别名（ClientCard.Alias），可能反映改名效果。判断发动当时的卡名时取非零的 ActivateAlias，否则取 ActivateId。
+        /// 例如电子龙核在场上视为电子龙时，ActivateAlias 是电子龙的卡号，ActivateOriginCode 仍是电子龙核的卡号。
+        /// </summary>
         public int ActivateAlias { get; private set; }
+
         public int ActivateController { get; private set; }
         public int ActivatePosition { get; private set; }
         public int ActivateSequence { get; private set; }
@@ -37,7 +56,9 @@ namespace WindBot.Game
         {
             RelatedCard = card;
             ActivatePlayer = player;
+            ActivateRawId = card.RawId;
             ActivateId = card.Id;
+            ActivateOriginCode = card.OriginCode;
             ActivateAlias = card.Alias;
             ActivateController = card.Controller;
             ActivatePosition = card.Position;
@@ -86,14 +107,13 @@ namespace WindBot.Game
 
         public bool IsActivateCode(int id)
         {
-            return ActivateId == id || ActivateAlias == id && NamedCard.IsAltartAlias(ActivateId, ActivateAlias);
+            return ActivateId == id || ActivateRawId == id;
         }
 
         public bool IsActivateCode(IList<int> ids)
         {
             if (ids == null)
                 return false;
-            // 对每个 id 走发动快照匹配，规则与单参 IsActivateCode 一致
             foreach (int id in ids)
             {
                 if (IsActivateCode(id))
@@ -104,14 +124,7 @@ namespace WindBot.Game
 
         public bool IsActivateCode(params int[] ids)
         {
-            if (ids == null)
-                return false;
-            foreach (int id in ids)
-            {
-                if (IsActivateCode(id))
-                    return true;
-            }
-            return false;
+            return IsActivateCode((IList<int>)ids);
         }
 
         public bool IsCode(int id)

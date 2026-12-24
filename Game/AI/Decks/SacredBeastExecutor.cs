@@ -222,7 +222,7 @@ namespace WindBot.Game.AI.Decks
                         && c.IsFaceup()
                         && c.IsCode(CardId.SuperdreadnoughtRailCannonGustavRocket));
 
-                if (rocket != null && rocket.Overlays != null && rocket.Overlays.Count > 0)
+                if (rocket != null && rocket.HasXyzMaterial())
                 {
                     Logger.DebugWriteLine("Gustav Rocket End Phase: detach overlay YES");
                     return 0;
@@ -836,23 +836,21 @@ namespace WindBot.Game.AI.Decks
             if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = Util.GetLastChainCard().Id;
-                int alias = Util.GetLastChainCard().Alias;
+                int code = GetCurrentChainOriginCode();
                 ClientCard last = Util.GetLastChainCard();
                 if (last.IsMonster() && (last.HasType(CardType.Fusion) || last.HasType(CardType.Synchro) || last.HasType(CardType.Xyz) || last.HasType(CardType.Link)))
                 {
                     return false;
                 }
-                if (alias != 0 && alias - code < 10) code = alias;
                 if (code == 0) return false;
-                if (Bot.HasInDeck(code))
+                if (Bot.HasInDeckByOriginCode(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
                     {
                         SelectSTPlace(null, true);
                     }
                     AI.SelectAnnounceID(code);
-                    currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.IsCode(code)));
+                    currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.OriginCode == code));
                     return true;
                 }
             }
@@ -931,13 +929,13 @@ namespace WindBot.Game.AI.Decks
             {
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = Util.GetLastChainCard().GetOriginCode();
+                    int code = GetCurrentChainOriginCode();
                     if (code == 0) return false;
-                    if (Util.GetLastChainCard().IsCode(_CardId.MaxxC) && CheckAtAdvantage() && Duel.Turn > 1)
+                    if (code == _CardId.MaxxC && CheckAtAdvantage() && Duel.Turn > 1)
                     {
                         return false;
                     }
-                    ClientCard graveTarget = Enemy.Graveyard.GetFirstMatchingCard(card => card.IsMonster() && card.GetOriginCode() == code);
+                    ClientCard graveTarget = DefaultGetCalledByTheGraveTarget(code);
                     if (graveTarget != null)
                     {
                         if (!(Card.Location == CardLocation.SpellZone))
@@ -957,7 +955,6 @@ namespace WindBot.Game.AI.Decks
                         {
                             SelectSTPlace(null, true);
                         }
-                        int code = graveCard.Id;
                         AI.SelectCard(graveCard);
                         currentDestroyCardList.Add(graveCard);
                         return true;
@@ -970,8 +967,7 @@ namespace WindBot.Game.AI.Decks
                     {
                         enemyMonsters.Sort(CardContainer.CompareCardAttack);
                         enemyMonsters.Reverse();
-                        int code = enemyMonsters[0].Id;
-                        AI.SelectCard(code);
+                        AI.SelectCard(enemyMonsters[0]);
                         currentDestroyCardList.Add(enemyMonsters[0]);
                         return true;
                     }
@@ -981,12 +977,11 @@ namespace WindBot.Game.AI.Decks
             List<ClientCard> targets = GetDangerousCardinEnemyGrave(true);
             if (targets.Count > 0)
             {
-                int code = targets[0].Id;
                 if (!(Card.Location == CardLocation.SpellZone))
                 {
                     SelectSTPlace(null, true);
                 }
-                AI.SelectCard(code);
+                AI.SelectCard(targets[0]);
                 currentDestroyCardList.Add(targets[0]);
                 return true;
             }
@@ -2634,7 +2629,7 @@ namespace WindBot.Game.AI.Decks
             if (ActivateDescription != negateDesc && ActivateDescription != -1)
                 return false;
 
-            if (Card.Overlays == null || Card.Overlays.Count == 0)
+            if (Card.OverlayCount == 0)
                 return false;
 
             if (Duel.LastChainPlayer != 1) return false;

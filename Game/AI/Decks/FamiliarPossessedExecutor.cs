@@ -19,10 +19,10 @@ namespace WindBot.Game.AI.Decks
             public const int GrenMajuDaEizo = 36584821;
             public const int MaxxC = 23434538;
 
-            public const int Aussa = 31887906;
-            public const int Eria = 68881650;
-            public const int Wynn = 31764354;
-            public const int Hiita = 4376659;
+            public const int Aussa = 31887905;
+            public const int Eria = 68881649;
+            public const int Wynn = 31764353;
+            public const int Hiita = 4376658;
             public const int Lyna = 40542825;
             public const int Awakening = 62256492;
             public const int Unpossessed = 25704359;

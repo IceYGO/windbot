@@ -17,7 +17,7 @@ namespace WindBot.Game.AI.Decks
             public const int YosenjuKama3 = 28630501;
             public const int YosenjuTsujik = 25244515;
 
-            public const int HarpiesFeatherDuster = 18144507;
+            public const int HarpiesFeatherDuster = 18144506;
             public const int DarkHole = 53129443;
             public const int CardOfDemise = 59750328;
             public const int PotOfDuality = 98645731;

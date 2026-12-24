@@ -175,7 +175,7 @@ namespace WindBot.Game.AI.Decks
                 AI.SelectMaterials(group);
                 return true;
             });
-            AddExecutor(ExecutorType.Activate, CardId.Leviathan, () => Card.Overlays.Count > 1 ||
+            AddExecutor(ExecutorType.Activate, CardId.Leviathan, () => Card.OverlayCount > 1 ||
                 Util.GetBestPower(Enemy) >= Card.Attack && Util.GetBestPower(Enemy) < Card.Attack + 500);
             AddExecutor(ExecutorType.SpSummon, CardId.Gachi, () =>
             {
@@ -367,7 +367,7 @@ namespace WindBot.Game.AI.Decks
             if (!Duel.MainPhase.CanBattlePhase || leviathan == null)
                 return true;
             // 计入岩铁加攻。若只有取除一次素材的海恶龙能战破对方怪兽，留给后面的海恶龙执行器。
-            int boost = Bot.GetFaceupMonsters().Where(c => c.IsCode(CardId.Gachi) && !c.IsDisabled()).Sum(c => c.Overlays.Count * 200);
+            int boost = Bot.GetFaceupMonsters().Where(c => c.IsCode(CardId.Gachi) && !c.IsDisabled()).Sum(c => c.OverlayCount * 200);
             int best = System.Math.Max(Util.GetBestAttack(Bot), (Card.Data?.Attack ?? Card.Attack) + boost);
             int boostedLeviathan = (leviathan.Data?.Attack ?? leviathan.Attack) + boost + 500;
             return !Enemy.GetFaceupMonsters().Any(c => c.GetDefensePower() >= best && c.GetDefensePower() < boostedLeviathan &&

@@ -288,15 +288,9 @@ namespace WindBot.Game.AI.Decks
         public override IList<ClientCard> OnSelectCard(IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
         {
             if (AI.HaveSelectedCards()) return null;
-            // 处理中的效果优先使用发动快照；发动时的选择使用最新连锁卡。
-            ChainInfo chainInfo = Duel.GetCurrentSolvingChainInfo();
-            ClientCard currentChainCard = Duel.GetCurrentChainCard();
-            int solvingId = chainInfo != null && chainInfo.ActivatePlayer == 0
-                ? chainInfo.ActivateId
-                : currentChainCard != null && currentChainCard.Controller == 0 ? currentChainCard.Id : 0;
-            CardLocation solvingLocation = chainInfo != null && chainInfo.ActivatePlayer == 0
-                ? chainInfo.ActivateLocation
-                : currentChainCard != null && currentChainCard.Controller == 0 ? currentChainCard.Location : 0;
+            ChainInfo chainInfo = Duel.GetCurrentSolvingChainInfo() ?? Duel.GetCurrentChainInfo();
+            int solvingId = chainInfo != null && chainInfo.ActivatePlayer == 0 ? chainInfo.ActivateId : 0;
+            CardLocation solvingLocation = chainInfo != null && chainInfo.ActivatePlayer == 0 ? chainInfo.ActivateLocation : 0;
             switch (hint)
             {
                 case HintMsg.Discard:
@@ -603,12 +597,12 @@ namespace WindBot.Game.AI.Decks
         }
         private bool ActivateNekoQuick()
         {
-            if (Duel.CurrentChain.Any(i => i.IsCode(Card.Id)))
+            if (Duel.CurrentChainInfo.Any(i => i.IsActivateCode(Card.Id)))
                 return false;
             if (Duel.LastChainPlayer == 0 && !Duel.LastChainTargets.Any(i => i.HasSetcode(SetCode.Neko)
                 && Bot.GetMonsters().Contains(i)))
                 return false;
-            if (Duel.CurrentChain.Any(i => i.IsCode(CardId.Neko_Link))
+            if (Duel.CurrentChainInfo.Any(i => i.IsActivateCode(CardId.Neko_Link))
                 && Bot.GetMonsters().Count(i => i.HasSetcode(SetCode.Neko)) < 4
             )
                 return false;

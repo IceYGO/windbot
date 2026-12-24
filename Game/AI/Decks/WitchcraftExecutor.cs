@@ -1059,7 +1059,7 @@ namespace WindBot.Game.AI.Decks
                 int[] SS_priority = { CardId.Schmietta, CardId.Pittore, CardId.Genni, CardId.Potterie };
                 foreach (int cardid in SS_priority)
                 {
-                    if (!UseSSEffect.Contains(cardid) && Card.Id != cardid && Bot.HasInDeck(cardid)
+                    if (!UseSSEffect.Contains(cardid) && !Card.IsOriginalCode(cardid) && Bot.HasInDeck(cardid)
                         && Bot.MonsterZone.GetFirstMatchingCard(card => card.Id == cardid && card.IsFaceup()) == null)
                     {
                         summonId = cardid;
@@ -1728,10 +1728,10 @@ namespace WindBot.Game.AI.Decks
                 // negate
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = Util.GetLastChainCard().GetOriginCode();
+                    int code = GetCurrentChainOriginCode();
                     if (code == 0) return false;
                     if (!DefaultShouldNegateLastChain()) return false;
-                    ClientCard target = Enemy.Graveyard.GetFirstMatchingCard(card => card.IsMonster() && card.IsOriginalCode(code));
+                    ClientCard target = DefaultGetCalledByTheGraveTarget(code);
                     if (target != null)
                     {
                         if (!(Card.Location == CardLocation.SpellZone))
@@ -1750,7 +1750,7 @@ namespace WindBot.Game.AI.Decks
                     if (Duel.ChainTargets.Contains(cards))
                     {
                         AI.SelectCard(cards);
-                        DefaultAddPendingChainNegation(Card, cards.GetOriginCode());
+                        DefaultAddPendingChainNegation(Card, cards.OriginCode);
                         return true;
                     }
                 }
@@ -1764,7 +1764,7 @@ namespace WindBot.Game.AI.Decks
                         enemy_monsters.Sort(CardContainer.CompareCardAttack);
                         enemy_monsters.Reverse();
                         AI.SelectCard(enemy_monsters);
-                        DefaultAddPendingChainNegation(Card, enemy_monsters[0].GetOriginCode());
+                        DefaultAddPendingChainNegation(Card, enemy_monsters[0].OriginCode);
                         return true;
                     }
                 }
@@ -1779,7 +1779,7 @@ namespace WindBot.Game.AI.Decks
                     SelectSTPlace(null, true);
                 }
                 AI.SelectCard(targets);
-                DefaultAddPendingChainNegation(Card, targets[0].GetOriginCode());
+                DefaultAddPendingChainNegation(Card, targets[0].OriginCode);
                 return true;
             }
 
@@ -1825,10 +1825,10 @@ namespace WindBot.Game.AI.Decks
             // negate 
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = Util.GetLastChainCard().GetOriginCode();
+                int code = GetCurrentChainOriginCode();
                 if (code == 0) return false;
                 if (!DefaultShouldNegateLastChain()) return false;
-                if (Bot.HasInDeck(code))
+                if (Bot.HasInDeckByOriginCode(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
                     {
@@ -2036,8 +2036,8 @@ namespace WindBot.Game.AI.Decks
             {
                 if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 // select randomly (TODO)
-                IList<ClientCard> target_1 = Bot.Graveyard.GetMatchingCards(card => card.IsSpell() && Bot.HasInDeck(card.GetNonAltartCode()));
-                IList<ClientCard> target_2 = Enemy.Graveyard.GetMatchingCards(card => card.IsSpell() && Bot.HasInDeck(card.GetNonAltartCode()));
+                IList<ClientCard> target_1 = Bot.Graveyard.GetMatchingCards(card => card.IsSpell() && Bot.HasInDeck(card.Id));
+                IList<ClientCard> target_2 = Enemy.Graveyard.GetMatchingCards(card => card.IsSpell() && Bot.HasInDeck(card.Id));
                 List<ClientCard> targets = target_1.Union(target_2).ToList();
                 Util.ShuffleListInPlace(targets);
                 AI.SelectCard(targets);

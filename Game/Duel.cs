@@ -100,9 +100,9 @@ namespace WindBot.Game
             if (isXyz)
             {
                 ClientCard card = cards[seq];
-                if (card == null || subSeq >= card.Overlays.Count)
+                if (card == null || subSeq >= card.RawOverlays.Count)
                     return null;
-                return new ClientCard(card.Overlays[subSeq], CardLocation.Overlay, 0, 0);
+                return new ClientCard(card.RawOverlays[subSeq], CardLocation.Overlay, 0, 0);
             }
 
             return cards[seq];
@@ -213,6 +213,12 @@ namespace WindBot.Game
         {
             if (SolvingChainIndex != 0 || CurrentChain.Count == 0) return null;
             return CurrentChain[CurrentChain.Count - 1];
+        }
+
+        public ChainInfo GetCurrentChainInfo()
+        {
+            if (SolvingChainIndex != 0 || CurrentChainInfo.Count == 0) return null;
+            return CurrentChainInfo[CurrentChainInfo.Count - 1];
         }
 
         /// <summary>

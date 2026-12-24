@@ -775,28 +775,16 @@ namespace WindBot.Game.AI.Decks
         }
         private bool CalledbytheGraveEffect()
         {
-            ClientCard card = Util.GetLastChainCard();
-            if (card == null) return false;
-            int id = card.Id;
-            List<ClientCard> g_cards = Enemy.GetGraveyardMonsters().Where(g_card => g_card != null && g_card.Id == id).ToList();
-            if (Duel.LastChainPlayer != 0 && card != null)
+            ClientCard card = Duel.GetCurrentChainCard();
+            if (Duel.LastChainPlayer != 1 || card == null || !card.IsMonster()) return false;
+            ClientCard target = DefaultGetCalledByTheGraveTarget(GetCurrentChainOriginCode(), card);
+            if (target == null) return false;
+            if (Card.Location == CardLocation.Hand)
             {
-                if (Card.Location == CardLocation.Hand)
-                {
-                    AI.SelectPlace(SelectSTPlace(Card, true));
-                }
-                if (card.Location == CardLocation.Grave && card.HasType(CardType.Monster))
-                {
-                    AI.SelectCard(card);
-                }
-                else if (g_cards.Count() > 0 && card.HasType(CardType.Monster))
-                {
-                    AI.SelectCard(g_cards);
-                }
-                else return false;
-                return true;
+                AI.SelectPlace(SelectSTPlace(Card, true));
             }
-            return false;
+            AI.SelectCard(target);
+            return true;
         }
         private bool MekkKnightCrusadiaAvramaxSummon()
         {

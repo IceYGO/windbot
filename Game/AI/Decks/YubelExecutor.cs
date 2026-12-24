@@ -399,18 +399,16 @@ namespace WindBot.Game.AI.Decks
             if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = Util.GetLastChainCard().Id;
-                int alias = Util.GetLastChainCard().Alias;
-                if (alias != 0 && alias - code < 10) code = alias;
+                int code = GetCurrentChainOriginCode();
                 if (code == 0) return false;
-                if (Bot.HasInDeck(code))
+                if (Bot.HasInDeckByOriginCode(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
                     {
                         SelectSTPlace(null, true);
                     }
                     AI.SelectAnnounceID(code);
-                    currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.IsCode(code)));
+                    currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.OriginCode == code));
                     return true;
                 }
             }
@@ -420,7 +418,7 @@ namespace WindBot.Game.AI.Decks
         public bool CalledbytheGraveActivate()
         {
             if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
-            if (CheckAtAdvantage() && Duel.LastChainPlayer == 1 && Util.GetLastChainCard().IsCode(_CardId.MaxxC))
+            if (CheckAtAdvantage() && Duel.LastChainPlayer == 1 && Duel.GetCurrentChainInfo()?.IsActivateCode(_CardId.MaxxC) == true)
             {
                 return false;
             }
@@ -428,13 +426,9 @@ namespace WindBot.Game.AI.Decks
             {
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = Util.GetLastChainCard().GetOriginCode();
+                    int code = GetCurrentChainOriginCode();
                     if (code == 0) return false;
-                    if (Util.GetLastChainCard().IsCode(_CardId.MaxxC) && CheckAtAdvantage())
-                    {
-                        return false;
-                    }
-                    ClientCard graveTarget = Enemy.Graveyard.GetFirstMatchingCard(card => card.IsMonster() && card.GetOriginCode() == code);
+                    ClientCard graveTarget = DefaultGetCalledByTheGraveTarget(code);
                     if (graveTarget != null)
                     {
                         if (!(Card.Location == CardLocation.SpellZone))
@@ -455,7 +449,6 @@ namespace WindBot.Game.AI.Decks
                         {
                             SelectSTPlace(null, true);
                         }
-                        int code = graveCard.Id;
                         AI.SelectCard(graveCard);
                         currentDestroyCardList.Add(graveCard);
                         return true;
@@ -469,8 +462,7 @@ namespace WindBot.Game.AI.Decks
                     {
                         enemyMonsters.Sort(CardContainer.CompareCardAttack);
                         enemyMonsters.Reverse();
-                        int code = enemyMonsters[0].Id;
-                        AI.SelectCard(code);
+                        AI.SelectCard(enemyMonsters[0]);
                         currentDestroyCardList.Add(enemyMonsters[0]);
                         return true;
                     }
@@ -481,12 +473,11 @@ namespace WindBot.Game.AI.Decks
             List<ClientCard> targets = GetDangerousCardinEnemyGrave(true);
             if (targets.Count > 0)
             {
-                int code = targets[0].Id;
                 if (!(Card.Location == CardLocation.SpellZone))
                 {
                     SelectSTPlace(null, true);
                 }
-                AI.SelectCard(code);
+                AI.SelectCard(targets[0]);
                 currentDestroyCardList.Add(targets[0]);
                 return true;
             }
@@ -2048,7 +2039,7 @@ namespace WindBot.Game.AI.Decks
                     return new[] { chosen };
                 }
                 // === SPIRIT GATES selections ===
-                if (solving != null && solving.ActivateId == CardId.SPIRIT_GATES && cards != null && cards.Count > 0)
+                if (solving != null && solving.IsActivateCode(CardId.SPIRIT_GATES) && cards != null && cards.Count > 0)
                 {
                     // 2.1: เลือก Continuous Spell จากสุสาน (Recycle)
                     if (_gateWantsRecycle)
@@ -2121,7 +2112,7 @@ namespace WindBot.Game.AI.Decks
                     }
                 }
                 // === Throne: เลือกการ์ดที่ค้นเจอ ===
-                if (solving != null && solving.ActivateId == CardId.NIGHTMARE_THRONE && _throneStage == ThroneStage.Searching && thronePending && !throneSearched)
+                if (solving != null && solving.IsActivateCode(CardId.NIGHTMARE_THRONE) && _throneStage == ThroneStage.Searching && thronePending && !throneSearched)
                 {
                     throneSearched = true;
                     _throneStage = ThroneStage.AwaitDestroyPrompt;
@@ -2146,7 +2137,7 @@ namespace WindBot.Game.AI.Decks
                     // ปล่อยให้ base ตัดสินใจ หรือจะ return null ก็ได้ตามฐานของคุณ
                 }
                 // --- Varudras: เลือกเป้าหมายทำลาย ---
-                if (solving != null && solving.ActivateId == CardId.VARUDASN_FINAL_BRINGER && hint == 502 && cards != null && cards.Count > 0)
+                if (solving != null && solving.IsActivateCode(CardId.VARUDASN_FINAL_BRINGER) && hint == 502 && cards != null && cards.Count > 0)
                 {
                     // พยายามเลือกฝั่งศัตรูก่อน (คัดใบที่อันตราย/ป่วนที่สุด)
                     var enemyPick = cards
@@ -2158,7 +2149,7 @@ namespace WindBot.Game.AI.Decks
                     return new[] { cards[0] }; // fallback
                 }
                 // --- Abomination: เลือกเป้าหมายทำลาย ---
-                if (solving != null && solving.ActivateId == CardId.UNCHAINDEDABOMINATION && hint == 502 && cards != null && cards.Count > 0)
+                if (solving != null && solving.IsActivateCode(CardId.UNCHAINDEDABOMINATION) && hint == 502 && cards != null && cards.Count > 0)
                 {
                     // พยายามเลือกฝั่งศัตรูก่อน (คัดใบที่อันตราย/ป่วนที่สุด)
                     var enemyPick = cards

@@ -2974,7 +2974,7 @@ namespace WindBot.Game.AI.Decks
             // only when the effect resolves. SelectResolutionCard will then
             // restrict that candidate list to opponent monsters.
             // The server asks for TY-PHON's single overlay material separately.
-            AI.SelectCard(Card.Overlays);
+            AI.SelectCard(Card.Overlays.ToList());
             return true;
         }
 

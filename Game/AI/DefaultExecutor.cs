@@ -862,14 +862,9 @@ namespace WindBot.Game.AI
                     retaliatingCSummonedByOwnEffect.Remove(card);
                 // 用发动快照识别卡名，避免 RelatedCard 离场后 Id 变化
                 ChainInfo currentSolvingChain = Duel.GetCurrentSolvingChainInfo();
-                if (currentSolvingChain != null && currentLocation == (int)CardLocation.Removed)
+                if (currentSolvingChain != null && currentLocation == (int)CardLocation.Removed && card.Id > 0)
                 {
-                    int originId = card.Id;
-                    if (card.Data != null)
-                    {
-                        if (card.Data.Alias > 0) originId = card.Data.Alias;
-                        else originId = card.Id;
-                    }
+                    int originId = card.OriginCode;
                     if (currentSolvingChain.IsActivateCode(_CardId.CalledByTheGrave))
                     {
                         calledbytheGraveIdCountMap[originId] = 2;
@@ -1122,6 +1117,20 @@ namespace WindBot.Game.AI
                 return false;
             return DefaultDisableMonster();
         }
+
+        protected int GetCurrentChainOriginCode()
+        {
+            return Duel.GetCurrentChainInfo()?.ActivateOriginCode ?? 0;
+        }
+
+        protected ClientCard DefaultGetCalledByTheGraveTarget(int originCode, ClientCard preferred = null)
+        {
+            if (originCode <= 0) return null;
+            if (preferred != null && preferred.OriginCode == originCode && preferred.IsMonster() && Enemy.Graveyard.Contains(preferred))
+                return preferred;
+            return Enemy.Graveyard.FirstOrDefault(c => c.OriginCode == originCode && (DefaultGetCardType(c) & CardType.Monster) != 0);
+        }
+
         /// <summary>
         /// Chain common hand traps
         /// </summary>
@@ -1140,15 +1149,13 @@ namespace WindBot.Game.AI
             };
             if (Duel.LastChainPlayer == 1 && UniqueFaceupSpell())
             {
-                foreach (int id in targetList)
-                {
-                    if (Util.GetLastChainCard().IsCode(id))
-                    {
-                        AI.SelectCard(id);
-                        DefaultAddPendingChainNegation(Card, id);
-                        return true;
-                    }
-                }
+                int code = GetCurrentChainOriginCode();
+                if (!targetList.Contains(code)) return false;
+                ClientCard target = DefaultGetCalledByTheGraveTarget(code);
+                if (target == null) return false;
+                AI.SelectCard(target);
+                DefaultAddPendingChainNegation(Card, code);
+                return true;
             }
             return false;
         }
@@ -1246,7 +1253,7 @@ namespace WindBot.Game.AI
             ChainInfo lastChain = Duel.CurrentChainInfo.LastOrDefault();
             if (lastChain != null &&
                 lastChain.ActivatePlayer == 1 &&
-                lastChain.RelatedCard.IsCode(_CardId.MysticalSpaceTyphoon, _CardId.GalaxyCyclone) &&
+                lastChain.IsActivateCode(_CardId.MysticalSpaceTyphoon, _CardId.GalaxyCyclone) &&
                 lastChain.Targets.Any(card => card.IsFacedown() && card.Controller == 0))
             {
                 return false;
@@ -2531,10 +2538,10 @@ namespace WindBot.Game.AI
             if (DefaultWouldEffectBeNegated(chainInfo)) return false;
             int chainIndex = Duel.CurrentChainInfo.IndexOf(chainInfo);
             if (Duel.SolvingChainIndex > 0 && chainIndex >= Duel.SolvingChainIndex) return false;
-            if (Duel.Phase == DuelPhase.Standby && NamedCard.Get(chainInfo.ActivateId)?.HasSetcode(_Setcode.TimeLord) == true)
+            if (Duel.Phase == DuelPhase.Standby && NamedCard.Get(chainInfo.ActivateRawId)?.HasSetcode(_Setcode.TimeLord) == true)
                 return false;
 
-            int originId = chainInfo.ActivateAlias > 0 ? chainInfo.ActivateAlias : chainInfo.ActivateId;
+            int originId = chainInfo.ActivateOriginCode;
             PendingChainNegation pending;
             if (pendingChainNegations.TryGetValue(chainInfo, out pending)
                 && pending.ExpectedSourceChainIndex < Duel.CurrentChainInfo.Count
@@ -2547,7 +2554,7 @@ namespace WindBot.Game.AI
                 {
                     if (sourceChain.IsActivateCode(_CardId.CalledByTheGrave)
                         && !sourceChain.Targets.Any(card => card != null && card.Location == CardLocation.Grave
-                            && card.GetOriginCode() == originId)) return true;
+                            && card.OriginCode == originId)) return true;
                     return false;
                 }
             }
@@ -2563,12 +2570,10 @@ namespace WindBot.Game.AI
         protected void DefaultAddPendingChainNegation(ClientCard source, int cardId)
         {
             if (source == null || cardId <= 0 || Duel.SolvingChainIndex != 0) return;
-            NamedCard cardData = NamedCard.Get(cardId);
-            int originId = cardData != null && cardData.Alias != 0 ? cardData.Alias : cardId;
+            int originId = NamedCard.GetOriginCode(cardId);
             foreach (ChainInfo chainInfo in Duel.CurrentChainInfo)
             {
-                int chainOriginId = chainInfo.ActivateAlias > 0 ? chainInfo.ActivateAlias : chainInfo.ActivateId;
-                if (chainInfo.ActivatePlayer == 1 && chainOriginId == originId)
+                if (chainInfo.ActivatePlayer == 1 && chainInfo.ActivateOriginCode == originId)
                 {
                     pendingChainNegations[chainInfo] = new PendingChainNegation
                     {
@@ -2584,13 +2589,13 @@ namespace WindBot.Game.AI
             if (info == null) return true;
             int index = Duel.CurrentChainInfo.IndexOf(info);
             if (index < 0 || Duel.NegatedChainIndexList.Contains(index + 1)) return true;
-            if (DefaultIsCardNameNegated(info.ActivateAlias > 0 ? info.ActivateAlias : info.ActivateId)) return true;
+            if (DefaultIsCardNameNegated(info.ActivateOriginCode)) return true;
 
             ClientCard card = info.RelatedCard;
             bool remainsFaceup = card != null && card.Location == info.ActivateLocation && card.IsOnField() && card.IsFaceup();
             if (remainsFaceup && card.IsDisabled()) return true;
             CardType type = (CardType)info.ActivateType;
-            if (type == 0) type = (CardType)(NamedCard.Get(info.ActivateId)?.Type ?? 0);
+            if (type == 0) type = (CardType)(NamedCard.Get(info.ActivateRawId)?.Type ?? 0);
             return DefaultWouldEffectBeNegatedByFieldState(type, info.ActivateLocation, info.ActivateController,
                 info.ActivateSequence, remainsFaceup, card);
         }
@@ -2602,7 +2607,7 @@ namespace WindBot.Game.AI
         protected bool DefaultWouldEffectBeNegated(ClientCard card, bool leavesFieldAsCost = false)
         {
             if (card == null) return true;
-            if (DefaultIsCardNameNegated(card.GetOriginCode())) return true;
+            if (DefaultIsCardNameNegated(card.OriginCode)) return true;
 
             // 无效来源不随状态同步。只有技能抽取适用时才假设离场能解除无效，无法区分同时适用的效遮或泡影。
             bool faceup = card.IsOnField() && card.IsFaceup();
@@ -2619,8 +2624,7 @@ namespace WindBot.Game.AI
         /// </summary>
         protected bool DefaultIsCardNameNegated(int cardId)
         {
-            NamedCard cardData = NamedCard.Get(cardId);
-            int originId = cardData != null && cardData.Alias != 0 ? cardData.Alias : cardId;
+            int originId = NamedCard.GetOriginCode(cardId);
             return originId > 0 && (crossoutDesignatorIdList.Contains(originId)
                 || (calledbytheGraveIdCountMap.ContainsKey(originId) && calledbytheGraveIdCountMap[originId] > 0));
         }
@@ -2780,8 +2784,7 @@ namespace WindBot.Game.AI
 
         protected int GetCalledbytheGraveIdCount(int cardId)
         {
-            NamedCard cardData = NamedCard.Get(cardId);
-            int originId = cardData != null && cardData.Alias != 0 ? cardData.Alias : cardId;
+            int originId = NamedCard.GetOriginCode(cardId);
             if (!calledbytheGraveIdCountMap.ContainsKey(originId)) return 0;
             return calledbytheGraveIdCountMap[originId];
         }

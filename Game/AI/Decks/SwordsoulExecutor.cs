@@ -1513,7 +1513,7 @@ namespace WindBot.Game.AI.Decks
         public bool CalledbytheGraveActivate()
         {
             if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
-            if (CheckAtAdvantage() && Duel.LastChainPlayer == 1 && Util.GetLastChainCard().IsCode(_CardId.MaxxC))
+            if (CheckAtAdvantage() && Duel.LastChainPlayer == 1 && Duel.GetCurrentChainInfo()?.IsActivateCode(_CardId.MaxxC) == true)
             {
                 return false;
             }
@@ -1522,13 +1522,9 @@ namespace WindBot.Game.AI.Decks
                 // negate
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = Util.GetLastChainCard().GetOriginCode();
+                    int code = GetCurrentChainOriginCode();
                     if (code == 0) return false;
-                    if (Util.GetLastChainCard().IsCode(_CardId.MaxxC) && CheckAtAdvantage())
-                    {
-                        return false;
-                    }
-                    ClientCard graveTarget = Enemy.Graveyard.GetFirstMatchingCard(card => card.IsMonster() && card.GetOriginCode() == code);
+                    ClientCard graveTarget = DefaultGetCalledByTheGraveTarget(code);
                     if (graveTarget != null)
                     {
                         if (!(Card.Location == CardLocation.SpellZone))
@@ -1552,7 +1548,7 @@ namespace WindBot.Game.AI.Decks
                             SelectSTPlace(null, true);
                         }
                         AI.SelectCard(cards);
-                        DefaultAddPendingChainNegation(Card, cards.GetOriginCode());
+                        DefaultAddPendingChainNegation(Card, cards.OriginCode);
                         return true;
                     }
                 }
@@ -1565,8 +1561,8 @@ namespace WindBot.Game.AI.Decks
                     {
                         enemyMonsters.Sort(CardContainer.CompareCardAttack);
                         enemyMonsters.Reverse();
-                        int code = enemyMonsters[0].GetOriginCode();
-                        AI.SelectCard(code);
+                        int code = enemyMonsters[0].OriginCode;
+                        AI.SelectCard(enemyMonsters[0]);
                         DefaultAddPendingChainNegation(Card, code);
                         return true;
                     }
@@ -1577,12 +1573,12 @@ namespace WindBot.Game.AI.Decks
             if (Duel.LastChainPlayer == 1) return false;
             List<ClientCard> targets = CheckDangerousCardinEnemyGrave(true);
             if (targets.Count() > 0) {
-                int code = targets[0].GetOriginCode();
+                int code = targets[0].OriginCode;
                 if (!(Card.Location == CardLocation.SpellZone))
                 {
                     SelectSTPlace(null, true);
                 }
-                AI.SelectCard(code);
+                AI.SelectCard(targets[0]);
                 DefaultAddPendingChainNegation(Card, code);
                 return true;
             }
@@ -1596,9 +1592,9 @@ namespace WindBot.Game.AI.Decks
             // negate 
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = Util.GetLastChainCard().GetOriginCode();
+                int code = GetCurrentChainOriginCode();
                 if (code == 0) return false;
-                if (Bot.HasInDeck(code))
+                if (Bot.HasInDeckByOriginCode(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
                     {

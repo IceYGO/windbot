@@ -157,34 +157,15 @@ namespace WindBot.Game.AI.Decks
         {
             if(Duel.LastChainPlayer==1)
             {
-                ClientCard lastCard = Util.GetLastChainCard();
-                if (lastCard.IsCode(CardId.MaxxC))
+                int code = GetCurrentChainOriginCode();
+                if (code == CardId.MaxxC || code == CardId.LockBird || code == CardId.Ghost || code == CardId.AshBlossom)
                 {
-                    AI.SelectCard(CardId.MaxxC);
-                    if(Util.ChainContainsCard(CardId.TheMelodyOfAwakeningDragon))
-                        AI.SelectNextCard(CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesAlternativeWhiteDragon);
-                    return UniqueFaceupSpell();
-                }
-                if (lastCard.IsCode(CardId.LockBird))
-                {
-                    AI.SelectCard(CardId.LockBird);
+                    ClientCard target = DefaultGetCalledByTheGraveTarget(code);
+                    if (target == null || !UniqueFaceupSpell()) return false;
+                    AI.SelectCard(target);
                     if (Util.ChainContainsCard(CardId.TheMelodyOfAwakeningDragon))
                         AI.SelectNextCard(CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesAlternativeWhiteDragon);
-                    return UniqueFaceupSpell();
-                }
-                if (lastCard.IsCode(CardId.Ghost))
-                {
-                    AI.SelectCard(CardId.Ghost);
-                    if (Util.ChainContainsCard(CardId.TheMelodyOfAwakeningDragon))
-                        AI.SelectNextCard(CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesAlternativeWhiteDragon);
-                    return UniqueFaceupSpell();
-                }
-                if (lastCard.IsCode(CardId.AshBlossom))
-                {
-                    AI.SelectCard(CardId.AshBlossom);
-                    if (Util.ChainContainsCard(CardId.TheMelodyOfAwakeningDragon))
-                        AI.SelectNextCard(CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesAlternativeWhiteDragon);
-                    return UniqueFaceupSpell();
+                    return true;
                 }
             }
             return false;

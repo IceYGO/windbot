@@ -2,6 +2,7 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 using WindBot.Game.AI;
+using YGOSharp.OCGWrapper;
 using YGOSharp.OCGWrapper.Enums;
 
 namespace WindBot.Game
@@ -809,7 +810,7 @@ namespace WindBot.Game
             int selector_selected = m_place;
             m_place = 0;
 
-            int executor_selected = Executor.OnSelectPlace(cardId, player, location, filter);
+            int executor_selected = Executor.OnSelectPlace(NamedCard.GetNonAltartCode(cardId), player, location, filter);
 
             if ((executor_selected & filter) > 0)
                 filter &= executor_selected;
