@@ -365,7 +365,7 @@ namespace WindBot.Game.AI.Decks
                 _pendingWebChainIndex = 0;
             // The incoming ChainInfo is not in the list yet. Use the callback
             // arguments to record the event, not the previous chain link.
-            if (player == 1 && card != null && IsMonsterActivation(card.Id, card.Type, card.Location))
+            if (player == 1 && card != null && IsMonsterActivation(card.IsMonster(), card.Location))
             {
                 foreach (ClientCard monster in Bot.GetMonsters().Where(c => c.IsFaceup() &&
                     c.IsCode(CardId.AshtrayaMikumariNoMikoto)))
@@ -592,15 +592,10 @@ namespace WindBot.Game.AI.Decks
                 !Duel.NegatedChainIndexList.Contains(Duel.CurrentChainInfo.Count);
         }
 
-        private static bool IsMonsterActivation(int id, int type, CardLocation location)
+        private static bool IsMonsterActivation(bool isMonster, CardLocation location)
         {
-            // A revealed hand card may have an ID but no QUERY_TYPE update.
             // A monster card activated as a Spell/Trap is still not a monster effect.
-            if (location == CardLocation.SpellZone || location == CardLocation.PendulumZone)
-                return false;
-            if (type == 0)
-                type = NamedCard.Get(id)?.Type ?? 0;
-            return (type & (int)CardType.Monster) != 0;
+            return isMonster && location != CardLocation.SpellZone && location != CardLocation.PendulumZone;
         }
 
         private bool OpponentResponse()
@@ -1507,12 +1502,9 @@ namespace WindBot.Game.AI.Decks
 
         private bool CanUseDomainNegate(ChainInfo chain, int excludeResponse = 0)
         {
-            if (chain == null || chain.ActivatePlayer != 1)
+            if (chain == null || chain.ActivatePlayer != 1 || chain.ActivateLocation == CardLocation.MonsterZone)
                 return false;
-            int type = chain.ActivateType;
-            if (type == 0 && chain.ActivateLocation != CardLocation.MonsterZone)
-                type = NamedCard.Get(chain.ActivateId)?.Type ?? 0;
-            return (type & (int)(CardType.Spell | CardType.Trap)) != 0 &&
+            return (chain.ActivateType & (int)(CardType.Spell | CardType.Trap)) != 0 &&
                 !IsOpponentChainCovered(Duel.CurrentChainInfo.IndexOf(chain) + 1, excludeResponse) &&
                 !Enemy.GetMonsters().Concat(Enemy.GetSpells()).Any(c => c.IsFacedown());
         }
@@ -1654,7 +1646,7 @@ namespace WindBot.Game.AI.Decks
             if (Card.Location != CardLocation.Hand || Used(Card.Id, 0) || StopExtraSummons() ||
                 _phantasmalHandGraveRestriction || !CanRespondToOpponent() ||
                 latest.ActivateLocation != CardLocation.MonsterZone ||
-                latest.ActivateType != 0 && (latest.ActivateType & (int)CardType.Monster) == 0 ||
+                (latest.ActivateType & (int)CardType.Monster) == 0 ||
                 IsOpponentChainCovered(Duel.CurrentChainInfo.Count) ||
                 DefaultCheckWhetherCardIsNegated(Card) ||
                 Duel.CurrentChainInfo.Any(c => c.ActivatePlayer == 0 &&
@@ -1851,7 +1843,7 @@ namespace WindBot.Game.AI.Decks
         {
             ChainInfo latest = Duel.CurrentChainInfo.LastOrDefault();
             if (Card.Location != CardLocation.MonsterZone || !CanRespondToOpponent() ||
-                !IsMonsterActivation(latest.ActivateId, latest.ActivateType, latest.ActivateLocation) ||
+                !IsMonsterActivation((latest.ActivateType & (int)CardType.Monster) != 0, latest.ActivateLocation) ||
                 _killerTuneUses >= 2 ||
                 DefaultCheckWhetherCardIsNegated(Card) ||
                 !Bot.Graveyard.Concat(Bot.Banished).Any(c => KillerTuneTargetPriority(c) < 100))
