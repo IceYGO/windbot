@@ -466,7 +466,7 @@ namespace WindBot.Game.AI.Decks
             // Use its original data outside the field; Sheep only revives Level 4 or lower.
             int level = card.Data != null ? card.Data.Level : card.Level;
             return level >= 1 && level <= 4 && card.IsCanRevive() &&
-                (card.HasType(CardType.Tuner) || card.Data != null && card.Data.HasType(CardType.Tuner));
+                (card.IsTuner() || card.HasOriginalType(CardType.Tuner));
         }
 
         private int TunerPriority(ClientCard card)

@@ -315,10 +315,9 @@ namespace WindBot.Game.AI.Decks
                     if (hint == HintMsg.RemoveXyz)
                     {
                         List<ClientCard> selected = new List<ClientCard>();
-                        // 取除素材的候选是临时对象，没有同步场上的 Type。按已公开卡号查询原本种类。
-                        ClientCard trap = cards.FirstOrDefault(card => card.Data?.HasType(CardType.Trap) == true);
-                        ClientCard spell = cards.FirstOrDefault(card => card.Data?.HasType(CardType.Spell) == true);
-                        ClientCard monster = cards.FirstOrDefault(card => card.Data?.HasType(CardType.Monster) == true);
+                        ClientCard trap = cards.FirstOrDefault(card => card.IsTrap());
+                        ClientCard spell = cards.FirstOrDefault(card => card.IsSpell());
+                        ClientCard monster = cards.FirstOrDefault(card => card.IsMonster());
                         bool needsProtection = ShouldUseRedoerMonsterMaterial(solvingChain.RelatedCard);
                         if (trap != null && (Duel.Player != 0 || Duel.Phase != DuelPhase.Main2 ||
                             needsProtection || Util.GetProblematicEnemyCard() != null))
@@ -427,9 +426,9 @@ namespace WindBot.Game.AI.Decks
                 .Distinct()
                 .ToList();
             selected.AddRange(cards.Where(card =>
-                !selected.Contains(card) && card.Data?.HasType(CardType.Monster) == true));
+                !selected.Contains(card) && card.IsMonster()));
             selected.AddRange(cards.Where(card =>
-                !selected.Contains(card) && card.Data?.HasType(CardType.Spell) == true));
+                !selected.Contains(card) && card.IsSpell()));
             selected.AddRange(cards.Where(card => !selected.Contains(card)));
             return Util.CheckSelectCount(selected, cards, min, max);
         }

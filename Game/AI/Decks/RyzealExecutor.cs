@@ -608,8 +608,8 @@ namespace WindBot.Game.AI.Decks
             }
 
             // sending monsters in spell zone
-            List<ClientCard> monstersInSpellZone = Bot.SpellZone.Where(c => c != null && c.Data != null
-                && c.Data.HasType(CardType.Monster) && !c.Data.HasType(CardType.Pendulum | CardType.Token) && !resultList.Contains(c)).ToList();
+            List<ClientCard> monstersInSpellZone = Bot.SpellZone.Where(c => c != null && c.HasOriginalType(CardType.Monster)
+                && !c.HasOriginalType(CardType.Pendulum | CardType.Token) && !resultList.Contains(c)).ToList();
             resultList.AddRange(monstersInSpellZone);
 
             // send enemy monsters

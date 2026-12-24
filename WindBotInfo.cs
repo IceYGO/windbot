@@ -2,6 +2,7 @@
 {
     public class WindBotInfo
     {
+        internal Game.DuelLogCache.Entry LogEntry { get; set; }
         public string Name { get; set; } = Config.Name;
         public string Deck { get; set; } = Config.Deck;
         public string DeckFile { get; set; } = Config.DeckFile;
@@ -14,7 +15,6 @@
         public int Hand { get; set; } = Config.Hand;
         public int Seed { get; set; } = Config.Seed;
         public bool GoFirst { get; set; } = Config.GoFirst;
-        public bool Debug { get; set; } = Config.Debug;
         public bool Chat { get; set; } = Config.Chat;
     }
 }

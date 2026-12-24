@@ -9,6 +9,7 @@ namespace WindBot.Game
 {
     public class ClientField
     {
+        internal DuelLogger Log;
         private IDictionary<int, int> _deckCardCounts;
         public bool DeckTrackingActive;
 
@@ -85,6 +86,7 @@ namespace WindBot.Game
 
             if (cardId == 0)
             {
+                Log?.Event("error", "Deck tracking: an unknown card entered the deck.");
                 Logger.WriteErrorLine("Deck tracking: an unknown card entered the deck.");
                 return;
             }
@@ -106,6 +108,7 @@ namespace WindBot.Game
 
             // No currently OCG card moves a card directly from one player's Deck to another zone hidden to that player,
             // so an unknown or untracked departure indicates a protocol parsing or state-sync error.
+            Log?.Event("error", "Deck tracking: an unknown or untracked card left the deck.");
             Logger.WriteErrorLine("Deck tracking: an unknown or untracked card left the deck.");
         }
 
@@ -119,6 +122,7 @@ namespace WindBot.Game
             {
                 if (card == null || card.Id == 0)
                 {
+                    Log?.Event("error", "Deck tracking: an unknown card was found while replacing the deck.");
                     Logger.WriteErrorLine("Deck tracking: an unknown card was found while replacing the deck.");
                     continue;
                 }
@@ -135,6 +139,7 @@ namespace WindBot.Game
             if (trackedCount == actualCount)
                 return;
 
+            Log?.Event("error", "Deck tracking count mismatch: tracked=" + trackedCount + ", actual=" + actualCount + ".");
             Logger.WriteErrorLine("Deck tracking count mismatch: tracked=" + trackedCount + ", actual=" + actualCount + ".");
         }
 
@@ -143,9 +148,10 @@ namespace WindBot.Game
             if (_deckCardCounts != null && DeckTrackingActive) return true;
             if (_deckCardCounts != null)
             {
-                Logger.DebugWriteLine("Deck contents cannot be queried while this bot's deck is inactive in a tag duel.");
+                Log?.Event("warning", new { code = "INACTIVE_TAG_DECK" });
                 return false;
             }
+            Log?.Event("error", "Deck contents cannot be queried because the opponent's deck is hidden to AI.");
             Logger.WriteErrorLine("Deck contents cannot be queried because the opponent's deck is hidden to AI.");
             return false;
         }
