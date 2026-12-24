@@ -1,6 +1,7 @@
 # Changelog
 
 ## Current (latest)
+ - Add RaiseMoon deck (v2): 41-card build, side deck removed, stale card logic removed
 
  - New deck: Amazoness
  - Support Base64-encoded custom deck lists via `DeckCode` or the `/runbot` parameter `deckcode`. `DeckCode` takes precedence over `DeckFile`
