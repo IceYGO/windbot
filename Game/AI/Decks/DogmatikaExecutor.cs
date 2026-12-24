@@ -890,16 +890,12 @@ namespace WindBot.Game.AI.Decks
                         List<int> discardIfKnightmare = new List<int>{ 96380700, 48068378, 14812471, 32995276, 30342076, CardId.Linguriboh, 3679218 };
                         foreach (ClientCard card in cards)
                         {
-                            YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(card.Id);
-                            if (cardData != null)
-                            {
-                                confirmLink2 |= cardData.HasType(CardType.Link) && cardData.Level <= 2;
-                                avoid2Monster |= (cardData.HasType(CardType.Link) && cardData.Level <= 2) || cardData.HasType(CardType.Synchro | CardType.Xyz);
-                                if (Enemy.HasInMonstersZone(CardId.KnightmareCorruptorIblee))
-                                {
-                                    if (discardIfKnightmare.Contains(card.Id)) discardList.Add(card);
-                                }
-                            }
+                            if (card.Data == null) continue;
+                            bool lowLink = card.HasOriginalType(CardType.Link) && card.Data.Level <= 2;
+                            confirmLink2 |= lowLink;
+                            avoid2Monster |= lowLink || card.HasOriginalType(CardType.Synchro | CardType.Xyz);
+                            if (Enemy.HasInMonstersZone(CardId.KnightmareCorruptorIblee) && discardIfKnightmare.Contains(card.Id))
+                                discardList.Add(card);
                         }
                         Util.ShuffleListInPlace(discardList);
 
@@ -907,9 +903,8 @@ namespace WindBot.Game.AI.Decks
                         foreach (ClientCard card in cards)
                         {
                             if (discardList.Contains(card)) continue;
-                            YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(card.Id);
-                            if (cardData != null && Enemy.HasInMonstersZone(CardId.KnightmareCorruptorIblee)
-                                && cardData.HasType(CardType.Link) && cardData.Level <= Enemy.GetMonsterCount())
+                            if (card.HasOriginalType(CardType.Link) && Enemy.HasInMonstersZone(CardId.KnightmareCorruptorIblee)
+                                && card.Data.Level <= Enemy.GetMonsterCount())
                             {
                                 discardList.Add(card);
                             }

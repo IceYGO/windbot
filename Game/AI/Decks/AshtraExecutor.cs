@@ -365,7 +365,7 @@ namespace WindBot.Game.AI.Decks
                 _pendingWebChainIndex = 0;
             // The incoming ChainInfo is not in the list yet. Use the callback
             // arguments to record the event, not the previous chain link.
-            if (player == 1 && card != null && IsMonsterActivation(card.Id, card.Type, card.Location))
+            if (player == 1 && card != null && IsMonsterActivation(card.IsMonster(), card.Location))
             {
                 foreach (ClientCard monster in Bot.GetMonsters().Where(c => c.IsFaceup() &&
                     c.IsCode(CardId.AshtrayaMikumariNoMikoto)))
@@ -592,15 +592,10 @@ namespace WindBot.Game.AI.Decks
                 !Duel.NegatedChainIndexList.Contains(Duel.CurrentChainInfo.Count);
         }
 
-        private static bool IsMonsterActivation(int id, int type, CardLocation location)
+        private static bool IsMonsterActivation(bool isMonster, CardLocation location)
         {
-            // A revealed hand card may have an ID but no QUERY_TYPE update.
             // A monster card activated as a Spell/Trap is still not a monster effect.
-            if (location == CardLocation.SpellZone || location == CardLocation.PendulumZone)
-                return false;
-            if (type == 0)
-                type = NamedCard.Get(id)?.Type ?? 0;
-            return (type & (int)CardType.Monster) != 0;
+            return isMonster && location != CardLocation.SpellZone && location != CardLocation.PendulumZone;
         }
 
         private bool OpponentResponse()
@@ -829,7 +824,7 @@ namespace WindBot.Game.AI.Decks
             return Bot.GetMonstersInMainZone().Count < 5 && Bot.GetSpells()
                 .Concat(whiteForestFiend ? Enemy.GetSpells() : Enumerable.Empty<ClientCard>())
                 .Any(c => c != excluded && c.Location == CardLocation.SpellZone && c.Sequence < 5 &&
-                    c.IsFaceup() && c.Data != null && c.Data.HasType(CardType.Monster) &&
+                    c.IsFaceup() && c.HasOriginalType(CardType.Monster) &&
                     (!c.Data.IsExtraCard() || c.ProcCompleted != 0) &&
                     (!whiteForestFiend || c.HasSetcode(0x1f1) || c.Data.Level == 7 || c.Data.Level == 8) &&
                     (c.Controller == 1 || !c.IsCode(CardId.AzaminaSilvia) || !Used(c.Id, 0)));
@@ -1025,7 +1020,7 @@ namespace WindBot.Game.AI.Decks
                     return 100;
                 return 15;
             }
-            if (cost.Location != CardLocation.SpellZone || cost.Data != null && cost.Data.HasType(CardType.Monster))
+            if (cost.Location != CardLocation.SpellZone || cost.HasOriginalType(CardType.Monster))
                 return 100;
             if (!cost.IsDisabled() &&
                 (cost.IsCode(CardId.WhiteForest) && (!Used(cost.Id, 2) && HasWhiteForestFieldPayoff() ||
@@ -1096,7 +1091,7 @@ namespace WindBot.Game.AI.Decks
                     return 85;
                 if (card.HasType(CardType.Continuous | CardType.Field) &&
                     (card.IsDisabled() || !card.IsFloodgate() &&
-                        (card.Data == null || !card.Data.HasType(CardType.Monster))))
+                        !card.HasOriginalType(CardType.Monster)))
                     return 5;
             }
             if (card.IsCode(CardId.WhiteForestFiend) && IsSpentWhiteForestFiend())
@@ -1433,7 +1428,7 @@ namespace WindBot.Game.AI.Decks
             if (enemies.Count == 0 ||
                 !Bot.Graveyard.Any(c => c.IsTrap()) &&
                 (materials == null || !materials.Any(c =>
-                    ((c.Data != null ? c.Data.Type : c.Type) & (int)CardType.Trap) != 0 &&
+                    (c.Data != null ? c.HasOriginalType(CardType.Trap) : c.IsTrap()) &&
                     WillSynchroMaterialReachGraveyard(c))))
                 return false;
             return enemies.Any(c => c.IsFloodgate() || c.IsFaceup() &&
@@ -1507,12 +1502,9 @@ namespace WindBot.Game.AI.Decks
 
         private bool CanUseDomainNegate(ChainInfo chain, int excludeResponse = 0)
         {
-            if (chain == null || chain.ActivatePlayer != 1)
+            if (chain == null || chain.ActivatePlayer != 1 || chain.ActivateLocation == CardLocation.MonsterZone)
                 return false;
-            int type = chain.ActivateType;
-            if (type == 0 && chain.ActivateLocation != CardLocation.MonsterZone)
-                type = NamedCard.Get(chain.ActivateId)?.Type ?? 0;
-            return (type & (int)(CardType.Spell | CardType.Trap)) != 0 &&
+            return (chain.ActivateType & (int)(CardType.Spell | CardType.Trap)) != 0 &&
                 !IsOpponentChainCovered(Duel.CurrentChainInfo.IndexOf(chain) + 1, excludeResponse) &&
                 !Enemy.GetMonsters().Concat(Enemy.GetSpells()).Any(c => c.IsFacedown());
         }
@@ -1654,7 +1646,7 @@ namespace WindBot.Game.AI.Decks
             if (Card.Location != CardLocation.Hand || Used(Card.Id, 0) || StopExtraSummons() ||
                 _phantasmalHandGraveRestriction || !CanRespondToOpponent() ||
                 latest.ActivateLocation != CardLocation.MonsterZone ||
-                latest.ActivateType != 0 && (latest.ActivateType & (int)CardType.Monster) == 0 ||
+                (latest.ActivateType & (int)CardType.Monster) == 0 ||
                 IsOpponentChainCovered(Duel.CurrentChainInfo.Count) ||
                 DefaultCheckWhetherCardIsNegated(Card) ||
                 Duel.CurrentChainInfo.Any(c => c.ActivatePlayer == 0 &&
@@ -1851,7 +1843,7 @@ namespace WindBot.Game.AI.Decks
         {
             ChainInfo latest = Duel.CurrentChainInfo.LastOrDefault();
             if (Card.Location != CardLocation.MonsterZone || !CanRespondToOpponent() ||
-                !IsMonsterActivation(latest.ActivateId, latest.ActivateType, latest.ActivateLocation) ||
+                !IsMonsterActivation((latest.ActivateType & (int)CardType.Monster) != 0, latest.ActivateLocation) ||
                 _killerTuneUses >= 2 ||
                 DefaultCheckWhetherCardIsNegated(Card) ||
                 !Bot.Graveyard.Concat(Bot.Banished).Any(c => KillerTuneTargetPriority(c) < 100))
@@ -2049,9 +2041,8 @@ namespace WindBot.Game.AI.Decks
             if (!IsPhantasmalFusion(fusion))
                 return null;
             List<ClientCard> pool = Bot.GetMonsters().Concat(Bot.ExtraDeck)
-                .Where(c => c != fusion && c.Data != null &&
-                    !_fusionSummonedDiabellze.Contains(c) || c != fusion && c.Data != null && c.IsFacedown())
-                .Where(c => c.Data.HasType(CardType.Monster) &&
+                .Where(c => c != fusion && c.HasOriginalType(CardType.Monster) &&
+                    (!_fusionSummonedDiabellze.Contains(c) || c.IsFacedown()) &&
                     (c.Location != CardLocation.Extra ||
                         !DefaultCheckWhetherBotWillBeBanished(CardType.Monster, CardLocation.Extra)) &&
                     PhantasmalMaterialPriority(c) < 100)
@@ -2081,7 +2072,7 @@ namespace WindBot.Game.AI.Decks
         private bool MatchesPhantasmalMaterials(ClientCard fusion, ClientCard first, ClientCard second)
         {
             if (fusion.IsCode(CardId.SaintAzamina))
-                return first.Data.HasType(CardType.Fusion) && SynchroLevel(first) >= 6 &&
+                return first.HasOriginalType(CardType.Fusion) && SynchroLevel(first) >= 6 &&
                     IsSynchroCard(second) && SynchroLevel(second) >= 6;
             CardRace race = (CardRace)(second.Race != 0 ? second.Race : second.Data.Race);
             CardAttribute attribute = (CardAttribute)(second.Attribute != 0 ? second.Attribute :
@@ -2092,7 +2083,7 @@ namespace WindBot.Game.AI.Decks
                 return firstRace == CardRace.Illusion && race == CardRace.SpellCaster &&
                     attribute == CardAttribute.Light;
             }
-            return (first.Data.HasType(CardType.Fusion) || IsSynchroCard(first)) &&
+            return (first.HasOriginalType(CardType.Fusion) || IsSynchroCard(first)) &&
                 (race == CardRace.SpellCaster || race == CardRace.Illusion);
         }
 
@@ -2271,8 +2262,7 @@ namespace WindBot.Game.AI.Decks
         private bool IsWaterMonster(ClientCard card)
         {
             // Treat a Trap Monster as its original Trap card once sent away.
-            return card.Data != null &&
-                card.Data.HasType(CardType.Monster) &&
+            return card.HasOriginalType(CardType.Monster) &&
                 card.Data.Attribute == (int)CardAttribute.Water;
         }
 
@@ -2553,15 +2543,14 @@ namespace WindBot.Game.AI.Decks
 
         private static bool IsSynchroCard(ClientCard card)
         {
-            return card.HasType(CardType.Synchro) || card.Type == 0 && card.Data != null &&
-                card.Data.HasType(CardType.Synchro);
+            return card.HasType(CardType.Synchro);
         }
 
         private bool IsSynchroTuner(ClientCard card)
         {
             return card.IsTuner() || card.Location != CardLocation.MonsterZone &&
                 (IsAshtraTrap(card) && card.Location == CardLocation.SpellZone ||
-                    card.Data != null && card.Data.HasType(CardType.Tuner));
+                    card.HasOriginalType(CardType.Tuner));
         }
 
         private int SynchroLevel(ClientCard card)
@@ -2577,7 +2566,7 @@ namespace WindBot.Game.AI.Decks
         {
             // Trap monsters return to their original trap type in the GY.
             // Use that type for redirects such as Dimensional Fissure.
-            CardType originalType = (CardType)(card.Data != null ? card.Data.Type : card.Type);
+            CardType originalType = (CardType)(card.Data?.Type ?? card.Type);
             return (originalType & (CardType.Token | CardType.Pendulum)) == 0 &&
                 !DefaultCheckWhetherBotWillBeBanished(originalType, CardLocation.MonsterZone);
         }
@@ -2851,7 +2840,7 @@ namespace WindBot.Game.AI.Decks
                 (_susanooRemoval.Link == chainIndex + 1 || _susanooRemoval.Link == chainIndex &&
                     activating != null && activating.Controller == 0 && activating.IsCode(CardId.AshtrajaSusanoo)) &&
                 cards.All(c => c.Controller == 0 && c.Location == CardLocation.Grave &&
-                    (c.IsTrap() || c.Data != null && c.Data.HasType(CardType.Trap))))
+                    (c.IsTrap() || c.HasOriginalType(CardType.Trap))))
                 return SelectSusanooRemovalCost(cards, min, max);
             if (solving == null && hint == HintMsg.Confirm && _pendingSolemnLink == chainIndex + 1 &&
                 cards.Count > 0 && cards.All(c => c.Controller == 0 &&
