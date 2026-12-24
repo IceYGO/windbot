@@ -72,7 +72,7 @@ namespace WindBot.Game.AI.Decks
             public const int Linkuriboh = 41999284;
             public const int PSY_FramelordOmega = 74586817;
 
-            public const int MechaPhantomBeastToken = 44097051;
+            public const int MechaPhantomBeastToken = 31533705;
         }
         private bool opt_0 = false;
         private bool opt_1 = false;
@@ -1535,7 +1535,7 @@ namespace WindBot.Game.AI.Decks
                 foreach (var card in Bot.GetMonsters())
                 {
                     if (card == null || IsNoLinkCards(card)) continue;
-                    if (card.Id == CardId.MechaPhantomBeastToken) tRelease.Add(card); else nRelease.Add(card);
+                    if (card.IsCode(CardId.MechaPhantomBeastToken)) tRelease.Add(card); else nRelease.Add(card);
                 }
                 int count = tRelease.Count() + nRelease.Count();
                 opt_0 = false;
@@ -2081,7 +2081,7 @@ namespace WindBot.Game.AI.Decks
                 foreach (var card in cards)
                 {
                     if (card == null || IsNoLinkCards(card)) continue;
-                    if (card.Id == CardId.MechaPhantomBeastToken) tRelease.Add(card);
+                    if (card.IsCode(CardId.MechaPhantomBeastToken)) tRelease.Add(card);
                     else if (card.Id == CardId.Raidraptor_WiseStrix) tRelease.Insert(0, card);
                     else nRelease.Add(card);
                 }

@@ -26,7 +26,7 @@ namespace WindBot.Game.AI.Decks
             public const int RedRoseDragon = 26118970;
             public const int ScrapRecycler = 4334811;
             public const int MechaPhantomBeastOLion = 72291078;
-            public const int MechaPhantomBeastOLionToken = 72291079;
+            public const int MechaPhantomBeastToken = 31533705;
             public const int JetSynchron = 9742784;
 
             public const int UnexpectedDai = 911883;
@@ -419,7 +419,7 @@ namespace WindBot.Game.AI.Decks
                 return false;
 
             SelectLinkMaterials(
-                CardId.MechaPhantomBeastOLionToken,
+                CardId.MechaPhantomBeastToken,
                 CardId.PhotonThrasher,
                 CardId.Goblindbergh,
                 CardId.AngelTrumpeter,
@@ -465,7 +465,7 @@ namespace WindBot.Game.AI.Decks
                         CardId.CalledbyTheGrave,
                         CardId.PhotonThrasher,
                         CardId.PerformageTrickClown,
-                        CardId.MechaPhantomBeastOLionToken,
+                        CardId.MechaPhantomBeastToken,
                         CardId.WorldCarrotweightChampion,
                         CardId.WhiteRoseDragon,
                         CardId.Goblindbergh,
@@ -513,7 +513,7 @@ namespace WindBot.Game.AI.Decks
                     CardId.MaskedChameleon,
 
                     CardId.PerformageTrickClown,
-                    CardId.MechaPhantomBeastOLionToken,
+                    CardId.MechaPhantomBeastToken,
                     CardId.ScrapRecycler,
                     CardId.WhiteRoseDragon,
                     CardId.PhotonThrasher,
@@ -523,7 +523,7 @@ namespace WindBot.Game.AI.Decks
             else
             {
                 SelectLinkMaterials(
-                    CardId.MechaPhantomBeastOLionToken,
+                    CardId.MechaPhantomBeastToken,
                     CardId.ScrapRecycler,
                     CardId.WhiteRoseDragon,
                     CardId.PhotonThrasher,
@@ -721,7 +721,7 @@ namespace WindBot.Game.AI.Decks
 
             AI.SelectCard(new[] {
                 CardId.CalledbyTheGrave,
-                CardId.MechaPhantomBeastOLionToken,
+                CardId.MechaPhantomBeastToken,
                 CardId.ScrapRecycler,
                 CardId.WhiteRoseDragon,
                 CardId.PhotonThrasher,

@@ -46,7 +46,7 @@ namespace WindBot.Game.AI.Decks
             public const int IP = 65741786;
 
             public const int Token = 10389143;
-            public const int Token_2 = 44097051;
+            public const int MechaPhantomBeastToken = 31533705;
         }
         bool isSummoned = false;
         bool onlyXyzSummon = false;
@@ -360,13 +360,13 @@ namespace WindBot.Game.AI.Decks
                 foreach (var card in cards)
                 {
                     if (card == null || (card.IsExtraCard() && card.Id != CardId.DiablosistheMindHacker) || card.IsFacedown()) continue;
-                    if (card.Id == CardId.Token || card.Id == CardId.Token_2)
+                    if (card.IsCode(CardId.Token, CardId.MechaPhantomBeastToken))
                         tRelease.Add(card);
                     else nRelease.Add(card);
                 }
                 if (opt_1)
                 {
-                    IList<int> cardsId = new List<int>() { CardId.Token, CardId.Token_2 };
+                    IList<int> cardsId = new List<int>() { CardId.Token, CardId.MechaPhantomBeastToken };
                     tRelease = CardsIdToClientCards(cardsId, tRelease, false).ToList();
                     if(tRelease?.Count > 0) nRelease.AddRange(tRelease);
                     if (nRelease.Count <= 0) return null;
@@ -653,7 +653,7 @@ namespace WindBot.Game.AI.Decks
         {
             List<ClientCard> materials = Util.GetSynchroMaterials(Bot.GetFaceupMonsters(), Card.Level, 1, 1,
                 allowMoreNonTuners: false, tunerFilter: c => c.IsCode(CardId.MechaPhantom),
-                nonTunerFilter: c => c.IsCode(CardId.Token_2)).FirstOrDefault();
+                nonTunerFilter: c => c.IsCode(CardId.MechaPhantomBeastToken)).FirstOrDefault();
             if (materials == null) return false;
             AI.SelectMaterials(materials);
             return true;
@@ -662,7 +662,7 @@ namespace WindBot.Game.AI.Decks
         {
             List<ClientCard> materials = Util.GetSynchroMaterials(Bot.GetFaceupMonsters(), Card.Level, 1, 1,
                 allowMoreNonTuners: false, tunerFilter: c => c.IsCode(CardId.CupidPitch),
-                nonTunerFilter: c => c.IsCode(CardId.Token_2)).FirstOrDefault();
+                nonTunerFilter: c => c.IsCode(CardId.MechaPhantomBeastToken)).FirstOrDefault();
             if (materials == null) return false;
             AI.SelectMaterials(materials);
             link_mode = false;
@@ -680,7 +680,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool IPSummon()
         {
-            if (!Bot.HasInMonstersZone(CardId.Token) && !Bot.HasInMonstersZone(CardId.Token_2)) return false;
+            if (!Bot.HasInMonstersZone(CardId.Token) && !Bot.HasInMonstersZone(CardId.MechaPhantomBeastToken)) return false;
             if (!Bot.HasInExtra(CardId.MechaPhantomBeastAuroradon) || !(Bot.HasInExtra(CardId.MekkKnightCrusadiaAvramax) && (Bot.HasInExtra(CardId.QliphortGenius) || Bot.HasInMonstersZone(CardId.QliphortGenius, false, false, true)))) return false;
             List<ClientCard> cards = Bot.GetMonsters().Where(card => card != null && !card.HasType(CardType.Link) && card.IsFaceup() && card.HasType(CardType.Monster) && !card.HasType(CardType.Xyz)).ToList();
             if (cards?.Count < 2 && !link_mode) return false;
@@ -718,7 +718,7 @@ namespace WindBot.Game.AI.Decks
                 foreach (var card in Bot.GetMonsters())
                 {
                     if (card == null || (card.IsExtraCard() && card.Id != CardId.DiablosistheMindHacker) || card.IsFacedown()) continue;
-                    if (card.Id == CardId.Token || card.Id == CardId.Token_2)
+                    if (card.IsCode(CardId.Token, CardId.MechaPhantomBeastToken))
                         tRelease.Add(card);
                     else nRelease.Add(card);
                 }
