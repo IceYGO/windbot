@@ -12,9 +12,13 @@ namespace WindBot
 {
     public class Program
     {
-        private static int _randomSeed = Environment.TickCount;
-        private static readonly ThreadLocal<Random> _random = new ThreadLocal<Random>(
-            () => new Random(Interlocked.Increment(ref _randomSeed)));
+        private static readonly ThreadLocal<Random> _random = new ThreadLocal<Random>(() =>
+        {
+            byte[] seed = new byte[sizeof(int)];
+            using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
+                rng.GetBytes(seed);
+            return new Random(BitConverter.ToInt32(seed, 0) & int.MaxValue);
+        });
 
         internal static Random Rand => _random.Value;
 
