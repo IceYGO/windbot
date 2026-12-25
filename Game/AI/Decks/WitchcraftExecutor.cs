@@ -1835,7 +1835,7 @@ namespace WindBot.Game.AI.Decks
                 // banish target
                 foreach (ClientCard cards in Enemy.Graveyard)
                 {
-                    if (Duel.ChainTargets.Contains(cards))
+                    if (Duel.ChainTargets.Contains(cards) && cards.IsMonster())
                     {
                         int code = cards.GetOriginCode();
                         AI.SelectCard(cards);
