@@ -647,6 +647,16 @@ namespace WindBot.Game.AI.Decks
                     }
                 }
 
+                // 已选素材可能还在手牌中。神炎龙需要另留一张手牌支付代价，只有不存在其他合法选择时才用掉它。
+                if (hint == HintMsg.FusionMaterial && fusionTarget != null && fusionTarget.IsCode(CardId.LubellionTheSearingDragon)
+                    && currentSolvingChain.IsActivateCode(CardId.BrandedInWhite, CardId.BrandedFusion, CardId.BrandedInRed, CardId.AlbionTheBrandedDragon, CardId.BlazingCartesiaTheVirtuous)
+                    && Bot.Hand.Count(c => !selectedFusionMaterial.Contains(c)) == 1)
+                {
+                    List<ClientCard> nonHandMaterials = cards.Where(c => c.Location != CardLocation.Hand).ToList();
+                    if (nonHandMaterials.Count > 0 && nonHandMaterials.Count >= min)
+                        cards = nonHandMaterials;
+                }
+
                 switch (currentSolvingChain.ActivateId)
                 {
                     // for lubellion
@@ -751,19 +761,16 @@ namespace WindBot.Game.AI.Decks
                                 )
                             );
 
-                            if (cartesiaSummonGoal > 0)
+                            ClientCard target;
+                            List<ClientCard> plannedMaterials;
+                            BlazingCartesiaTheVirtuousFusionCheck(cards, cartesiaSummonGoal, materialList, cartesiaMaterialList, out target, out plannedMaterials);
+                            if (target == null && cartesiaSummonGoal > 0)
+                                BlazingCartesiaTheVirtuousFusionCheck(cards, 0, materialList, cartesiaMaterialList, out target, out plannedMaterials);
+                            if (target != null)
                             {
-                                BlazingCartesiaTheVirtuousFusionCheck(cards, cartesiaSummonGoal, materialList, cartesiaMaterialList, out ClientCard _fusionTarget1, out _);
-                                if (_fusionTarget1 != null)
-                                {
-                                    fusionTarget = _fusionTarget1;
-                                    return Util.CheckSelectCount(new List<ClientCard> { fusionTarget }, cards, min, max);
-                                }
-                            }
-                            BlazingCartesiaTheVirtuousFusionCheck(cards, 0, materialList, cartesiaMaterialList, out ClientCard _fusionTarget2, out _);
-                            if (_fusionTarget2 != null)
-                            {
-                                fusionTarget = _fusionTarget2;
+                                fusionTarget = target;
+                                if (fusionTarget.IsCode(CardId.LubellionTheSearingDragon))
+                                    cartesiaMaterialList = plannedMaterials;
                                 return Util.CheckSelectCount(new List<ClientCard> { fusionTarget }, cards, min, max);
                             }
 
@@ -981,7 +988,7 @@ namespace WindBot.Game.AI.Decks
                                 {
                                     foreach (CardLocation loc in new[] { CardLocation.Grave, CardLocation.MonsterZone, CardLocation.Hand })
                                     {
-                                        ClientCard albaz = cards.Where(c => c.CurrentCode == CardId.FallenOfAlbaz).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
+                                        ClientCard albaz = cards.Where(c => c.Location == loc && c.CurrentCode == CardId.FallenOfAlbaz).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
                                         if (albaz != null)
                                         {
                                             selectedFusionMaterial.Add(albaz);
@@ -1030,6 +1037,18 @@ namespace WindBot.Game.AI.Decks
                     case CardId.BrandedFusion:
                         if (hint == HintMsg.SpSummon)
                         {
+                            // 仅剩的手牌可能就是唯一的阿不思，必须在选融合怪兽时预留弃牌。
+                            bool canKeepDiscard = Bot.Hand.Count > 0;
+                            if (Bot.Hand.Count == 1 || Bot.Hand.Count == 2)
+                            {
+                                List<ClientCard> fieldMaterials = Bot.GetMonsters().Where(c => !c.IsCode(cannotBeFusionMaterialIdList)).ToList();
+                                int albazCount = Bot.GetCardCountInDeckByOriginalCodeRule(CardId.FallenOfAlbaz);
+                                int darkCount = albazCount + Bot.GetCardCountInDeck(new[] { CardId.DespianTragedy, CardId.BystialSaronir,
+                                    CardId.AlbionTheShroudedDragon, CardId.AluberTheJesterOfDespia, CardId.TriBrigadeMercourier, CardId.SpringansKitt })
+                                    + fieldMaterials.Count(c => c.HasAttribute(CardAttribute.Dark));
+                                canKeepDiscard = darkCount + Bot.Hand.Count >= 3
+                                    && (Bot.Hand.Count > 1 || albazCount > 0 || fieldMaterials.Any(c => c.CurrentCode == CardId.FallenOfAlbaz));
+                            }
                             Dictionary<int, Func<bool>> brandedFusionCheckDict = new Dictionary<int, Func<bool>>
                             {
                                 {CardId.TitanikladTheAshDragon, () => Enemy.HasInMonstersZone(CardId.KashtiraAriseHeart) },
@@ -1041,7 +1060,7 @@ namespace WindBot.Game.AI.Decks
                                     checkFlag |= Bot.GetMonsters().Any(c => c.GetDefensePower() <= 1800 && c.HasAttribute(CardAttribute.Dark) && !c.IsCode(cannotBeFusionMaterialIdList));
                                     return checkFlag;
                                 } },
-                                {CardId.LubellionTheSearingDragon, () => !CheckWhetherNegated(true, true, CardType.Monster) && Bot.Hand.Count > 0 },
+                                {CardId.LubellionTheSearingDragon, () => canKeepDiscard && !CheckWhetherNegated(true, true, CardType.Monster) },
                                 {CardId.MirrorjadeTheIcebladeDragon, () => Bot.HasInMonstersZone(new List<int>{
                                     CardId.GranguignolTheDuskDragon, CardId.AlbionTheBrandedDragon, CardId.LubellionTheSearingDragon}) }
                             };
@@ -1054,6 +1073,13 @@ namespace WindBot.Game.AI.Decks
                                     fusionTarget = target;
                                     return Util.CheckSelectCount(new List<ClientCard> { target }, cards, min, max);
                                 }
+                            }
+                            if (!canKeepDiscard)
+                            {
+                                fusionTarget = cards.FirstOrDefault(c => c.IsCode(CardId.AlbionTheBrandedDragon))
+                                    ?? cards.FirstOrDefault(c => !c.IsCode(CardId.LubellionTheSearingDragon));
+                                if (fusionTarget != null)
+                                    return Util.CheckSelectCount(new List<ClientCard> { fusionTarget }, cards, min, max);
                             }
                         }
                         if (hint == HintMsg.FusionMaterial)
@@ -1099,6 +1125,11 @@ namespace WindBot.Game.AI.Decks
                                             }
                                         }
                                     }
+                                }
+                                if (fusionTarget.IsCode(CardId.LubellionTheSearingDragon) && cards.Count > 0)
+                                {
+                                    selectedFusionMaterial.Add(cards[0]);
+                                    return Util.CheckSelectCount(new List<ClientCard> { cards[0] }, cards, min, max);
                                 }
                             }
                         }
@@ -1224,10 +1255,13 @@ namespace WindBot.Game.AI.Decks
                                 )
                             );
 
-                            BrandedInRedFusionCheck(cards, 0, materialList, brandedInRedMaterialList, out ClientCard _fusionTarget, out _);
+                            List<ClientCard> plannedMaterials;
+                            BrandedInRedFusionCheck(cards, 0, materialList, brandedInRedMaterialList, out ClientCard _fusionTarget, out plannedMaterials);
                             if (_fusionTarget != null)
                             {
                                 fusionTarget = _fusionTarget;
+                                if (fusionTarget.IsCode(CardId.LubellionTheSearingDragon))
+                                    brandedInRedMaterialList = plannedMaterials;
                                 return Util.CheckSelectCount(new List<ClientCard> { fusionTarget }, cards, min, max);
                             }
 
@@ -1861,6 +1895,18 @@ namespace WindBot.Game.AI.Decks
 
                     default:
                         break;
+                }
+
+                // 没有找到能保留弃牌的方案时，默认选择首项可能重新选到神炎龙。手牌也可能全部是必需素材。
+                if (currentSolvingChain.ActivatePlayer == 0 && hint == HintMsg.SpSummon && Bot.Hand.Count <= 2
+                    && currentSolvingChain.IsActivateCode(CardId.FallenOfAlbaz, CardId.BrandedInWhite, CardId.BrandedInRed,
+                        CardId.AlbionTheBrandedDragon, CardId.BlazingCartesiaTheVirtuous)
+                    && cards.Count > 1 && cards[0].IsCode(CardId.LubellionTheSearingDragon))
+                {
+                    fusionTarget = cards.FirstOrDefault(c => c.Location == CardLocation.Extra && c.HasType(CardType.Fusion)
+                        && !c.IsCode(CardId.LubellionTheSearingDragon));
+                    if (fusionTarget != null)
+                        return Util.CheckSelectCount(new List<ClientCard> { fusionTarget }, cards, min, max);
                 }
             }
 
@@ -3392,8 +3438,8 @@ namespace WindBot.Game.AI.Decks
                             if (checkFlag)
                             {
                                 fusionTarget = currentFusionTarget;
-                                selectedFusionMaterial.Add(material1);
-                                selectedFusionMaterial.Add(material2);
+                                selectedFusionMaterialList.Add(material1);
+                                selectedFusionMaterialList.Add(material2);
                                 return;
                             }
                         }
@@ -3685,7 +3731,7 @@ namespace WindBot.Game.AI.Decks
                     List<ClientCard> checkMaterialList = new List<ClientCard>(Bot.Graveyard.Where(c => c != null && c.IsMonster()).OrderBy(c => c.GetDefensePower())).ToList();
                     checkMaterialList.AddRange(Bot.GetMonsters().OrderBy(c => c.GetDefensePower()));
                     checkMaterialList.AddRange(Bot.Hand);
-                    ClientCard albaz = checkMaterialList.Where(c => c.CurrentCode == CardId.FallenOfAlbaz).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
+                    ClientCard albaz = checkMaterialList.FirstOrDefault(c => c.CurrentCode == CardId.FallenOfAlbaz);
                     ClientCard darkMonster = checkMaterialList.Where(c => c != albaz && c.HasAttribute(CardAttribute.Dark)).FirstOrDefault();
                     if (albaz == null || darkMonster == null) return false;
                     if (Bot.Hand.Count(c => c != albaz && c != darkMonster && !c.IsCode(CardId.BrandedInWhite)) == 0) return false;
