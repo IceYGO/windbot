@@ -2,6 +2,7 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 using WindBot.Game.AI;
+using WindBot.Game.AI.Enums;
 using YGOSharp.OCGWrapper;
 using YGOSharp.OCGWrapper.Enums;
 
@@ -1781,7 +1782,9 @@ namespace WindBot.Game
             Executor.SetCard(type, card, desc, timing);
             if (card.Id != 0 && type == ExecutorType.Activate)
             {
-                bool limited = _activatedCards.ContainsKey(card.Id) && _activatedCards[card.Id] >= 9;
+                int activated;
+                bool limited = _activatedCards.TryGetValue(card.Id, out activated) && activated >= 9 &&
+                    (activated >= 27 || !System.Enum.IsDefined(typeof(HighActivationLimit), card.Id));
                 if (Log != null) Log.CandidateIndex = aiIndex;
                 try
                 {

@@ -5,7 +5,7 @@ using YGOSharp.OCGWrapper.Enums;
 namespace WindBot.Game.AI.Decks
 {
     [Deck("SixSamurai506", "AI_SixSamurai506")]
-    class SixSamurai506Executor : DefaultExecutor
+    class SixSamurai506Executor : Classic506Executor
     {
         private class CardId
         {
@@ -25,16 +25,16 @@ namespace WindBot.Game.AI.Decks
             public const int Typhoon = 5318639; // 旋风
             public const int Shrink = 55713623; // 收缩
             public const int Mask = 29549364; // 牲祭封印之假面
-            public const int MirrorForce = 44095762; // 神圣防护罩 -反射镜力-
-            public const int Torrential = 53582587; // 激流葬
-            public const int Bottomless = 29401950; // 奈落的落穴
-            public const int Armor = 56120475; // 炸裂装甲
             public const int Oppression = 93016201; // 王宫的弹压
+            public const int ZombieMaster = 17259470;
+            public const int BookOfLife = 2204140;
+            public const int GravekeepersSpy = 24317029;
+            public const int FearMonger = 80744121;
+            public const int LightAndDarknessDragon = 47297616;
             public const int Pulling = 34717238; // 叠返
             public const int Dustshoot = 64697231; // 滑槽
         }
 
-        private const int Gorz = 44330098;
         private List<ClientCard> setShrinks = new List<ClientCard>();
 
         public SixSamurai506Executor(GameAI ai, Duel duel)
@@ -43,20 +43,11 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.Pulling, () => Duel.LastChainPlayer == 1);
             AddExecutor(ExecutorType.Activate, CardId.Dustshoot);
             AddExecutor(ExecutorType.Activate, CardId.Mask, () => Duel.Player == 1 && !Bot.HasInSpellZone(CardId.Mask, true, true));
-            AddExecutor(ExecutorType.Activate, CardId.GrandMole, () => Enemy.BattlingMonster != null &&
-                (Enemy.BattlingMonster.IsFacedown() || Enemy.BattlingMonster.GetDefensePower() >= Card.Attack ||
-                    Enemy.BattlingMonster.IsMonsterInvincible() || Enemy.BattlingMonster.IsMonsterDangerous()));
-            AddExecutor(ExecutorType.Activate, CardId.WarriorLady, () => Enemy.BattlingMonster != null &&
-                (Enemy.BattlingMonster.GetDefensePower() >= Card.Attack || Enemy.BattlingMonster.IsMonsterInvincible() || Enemy.BattlingMonster.IsMonsterDangerous()));
+            AddExecutor(ExecutorType.Activate, CardId.GrandMole, BattleRemovalActivate);
+            AddExecutor(ExecutorType.Activate, CardId.WarriorLady, BattleRemovalActivate);
             AddExecutor(ExecutorType.Activate, CardId.Oppression, Oppression);
             AddExecutor(ExecutorType.Activate, CardId.ThunderKing, () => Duel.SummoningCards.Any(c => c.Controller == 1 && (c.IsExtraCard() || c.Attack >= Card.Attack)));
-            AddExecutor(ExecutorType.Activate, CardId.Bottomless, DefaultBottomlessTrapHole);
-            AddExecutor(ExecutorType.Activate, CardId.Torrential, DefaultTorrentialTribute);
-            AddExecutor(ExecutorType.Activate, CardId.MirrorForce, () => !Util.HasChainedTrap(0));
-            AddExecutor(ExecutorType.Activate, CardId.Armor, () => !Util.HasChainedTrap(0) && Enemy.BattlingMonster != null &&
-                (Enemy.BattlingMonster.IsMonsterDangerous() || Enemy.BattlingMonster.IsCode(CardId.GrandMole, CardId.WarriorLady) ||
-                    (Bot.BattlingMonster == null ? Enemy.BattlingMonster.Attack >= 1400 || Enemy.BattlingMonster.Attack >= Bot.LifePoints
-                        : Enemy.BattlingMonster.Attack >= Bot.BattlingMonster.GetDefensePower())));
+            RegisterDefensiveTraps();
             AddExecutor(ExecutorType.Activate, CardId.Shrink, Shrink);
             AddExecutor(ExecutorType.Activate, CardId.Shien, ReplaceDestruction);
             AddExecutor(ExecutorType.Activate, CardId.Zanji, ReplaceDestruction);
@@ -65,7 +56,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.HeavyStorm, DefaultHeavyStorm);
             AddExecutor(ExecutorType.Activate, CardId.Typhoon, DefaultMysticalSpaceTyphoon);
             AddExecutor(ExecutorType.SpSummon, CardId.CyberDragon);
-            AddExecutor(ExecutorType.Activate, CardId.Breaker, Breaker);
+            AddExecutor(ExecutorType.Activate, CardId.Breaker, BreakerActivate);
             AddExecutor(ExecutorType.Activate, CardId.Yaichi, Yaichi);
             AddExecutor(ExecutorType.SpSummon, CardId.Shien);
             AddExecutor(ExecutorType.Activate, CardId.Reinforcement, Reinforcement);
@@ -83,9 +74,10 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Summon, CardId.Irou);
             AddExecutor(ExecutorType.Summon, CardId.Breaker);
             AddExecutor(ExecutorType.Summon, CardId.Yaichi, () => HasPartner(CardId.Yaichi) || Enemy.GetMonsterCount() == 0 && Duel.Turn > 1);
+            AddExecutor(ExecutorType.Summon, CardId.WarriorLady, () => !Util.IsTurn1OrMain2() && Enemy.GetMonsterCount() == 0);
             AddExecutor(ExecutorType.MonsterSet, CardId.WarriorLady);
             AddExecutor(ExecutorType.MonsterSet, CardId.Yaichi);
-            AddExecutor(ExecutorType.Summon, CardId.GrandMole, () => Enemy.GetMonsterCount() > 0 || Duel.Turn > 1 && Enemy.LifePoints <= 900);
+            AddExecutor(ExecutorType.Summon, CardId.GrandMole, () => Enemy.GetMonsterCount() > 0 || !Util.IsTurn1OrMain2());
 
             AddExecutor(ExecutorType.Activate, CardId.SmashingGround, DefaultSmashingGround);
             AddExecutor(ExecutorType.Activate, CardId.United, Equip);
@@ -104,17 +96,29 @@ namespace WindBot.Game.AI.Decks
         {
             if (Bot.LifePoints <= 800)
                 return false;
-            // 盖放时还可以单纯翻开。只有带无效效果的候选才支付代价。
-            if (Card.IsFacedown() && ActivateDescription != Util.GetStringId(CardId.Oppression, 0))
+            // 从盖放发动后，提示 94 询问是否同时使用效果，此时弹压自身已是最新连锁环节。
+            int count = Duel.CurrentChainInfo.Count;
+            if (ActivateDescription == 94 && count > 0 && Duel.CurrentChainInfo[count - 1].RelatedCard == Card)
+                count--;
+            if (count == 0)
+                return Duel.SummoningCards.Any(c => c.Controller == 1);
+
+            ChainInfo source = Duel.CurrentChainInfo[count - 1];
+            if (source.ActivatePlayer != 1 || source.IsActivateCode(TreebornFrog))
                 return false;
-            if (Duel.LastChainPlayer == 1)
-                return Duel.GetCurrentChainCard()?.IsCode(_CardId.TreebornFrog) != true;
-            return Duel.LastChainPlayer == -1 && Duel.SummoningCards.Any(c => c.Controller == 1);
+            if (ActivateDescription == 94 || Card.IsFaceup() || ActivateDescription == Util.GetStringId(CardId.Oppression, 0))
+                return true;
+
+            // 盖放时普通翻开也会成为候选，只有预计能无效特召的连锁才翻开。
+            return source.IsSpell() && (source.HasType(CardType.Ritual) || source.RelatedCard.IsFusionSpell()) ||
+                source.IsActivateCode(PrematureBurial, _CardId.MonsterReborn, _CardId.CallOfTheHaunted, _CardId.Scapegoat,
+                    Malicious, CardId.ZombieMaster, CardId.BookOfLife, CardId.GravekeepersSpy, CardId.FearMonger) ||
+                source.IsActivateCode(CardId.LightAndDarknessDragon) && source.ActivateLocation == CardLocation.Grave;
         }
 
         private bool Reinforcement()
         {
-            if (Bot.HasInMonstersZone(CardId.ThunderKing, true, false, true) || Enemy.HasInMonstersZone(CardId.ThunderKing, true, false, true))
+            if (!DefaultCheckWhetherBotCanSearch())
                 return false;
             if (Bot.HasInHand(CardId.Shien) && HasPartner(CardId.Zanji) && !Bot.HasInHand(CardId.Zanji))
                 AI.SelectCard(CardId.Zanji, CardId.Irou, CardId.Yaichi);
@@ -129,15 +133,9 @@ namespace WindBot.Game.AI.Decks
             return true;
         }
 
-        private bool Breaker()
+        protected override bool StopAttack()
         {
-            if (ActivateDescription == Util.GetStringId(CardId.Breaker, 0))
-                return true;
-            ClientCard target = Util.GetBestEnemySpell(canBeTarget: true);
-            if (target == null)
-                return false;
-            AI.SelectCard(target);
-            return true;
+            return Enemy.BattlingMonster?.IsCode(CardId.GrandMole, CardId.WarriorLady) == true || base.StopAttack();
         }
 
         private ClientCard GetYaichiTarget()
@@ -240,9 +238,6 @@ namespace WindBot.Game.AI.Decks
 
         public override bool OnPreBattleBetween(ClientCard attacker, ClientCard defender)
         {
-            if (!attacker.IsDisabled() && !defender.IsMonsterHasPreventActivationEffectInBattle() &&
-                (attacker.IsCode(CardId.GrandMole) || attacker.IsCode(CardId.WarriorLady) && defender.RealPower - attacker.Attack < Bot.LifePoints))
-                defender.RealPower = 0;
             // 斩次即使战斗破坏也能在伤害步骤结束时换掉大怪，须留足承受战伤的生命值。
             if (!attacker.IsDisabled() && attacker.IsCode(CardId.Zanji) && HasPartner(CardId.Zanji) && defender.RealPower - attacker.Attack < Bot.LifePoints &&
                 (defender.IsDefense() || defender.Attack > Util.GetBestPower(Bot)))

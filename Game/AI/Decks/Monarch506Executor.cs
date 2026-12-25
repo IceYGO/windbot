@@ -9,7 +9,7 @@ using WindBot.Game.AI;
 namespace WindBot.Game.AI.Decks
 {
     [Deck("Monarch506", "AI_Monarch506")]
-    class Monarch506Executor : DefaultExecutor
+    class Monarch506Executor : Classic506Executor
     {
         private const int HeroSetcode = 0x8;
 
@@ -54,14 +54,6 @@ namespace WindBot.Game.AI.Decks
         private int _diskCommanderSentToGraveTurn = -1;
         private int _soulExchangeTurn = -1;
 
-        /*
-        命运英雄 圆盘人：原版可当回合复活、可重复触发且属于必发效果；削弱版限制当回合复活并记录一决斗一次。
-        三眼怪：削弱模式避免优先检索需要当回合发动效果的卡。
-        死之卡组破坏病毒：原版不受伤害归零副作用影响，并考虑三回合持续收益；削弱版保留更谨慎的发动条件。
-        洗脑：原版允许选择任意合法表侧怪兽；削弱版只考虑可通常召唤/盖放的怪兽。
-        */
-        private bool UseNerfedCardEffects { get; set; }
-
         private bool DiskCommanderEffectAvailable
         {
             get { return !UseNerfedCardEffects || !_diskCommanderEffectUsed; }
@@ -70,8 +62,6 @@ namespace WindBot.Game.AI.Decks
         public Monarch506Executor(GameAI ai, Duel duel)
             : base(ai, duel)
         {
-            UseNerfedCardEffects = !Config.UsePreErrataEffects;
-
             // 光暗龙的无效效果是强制效果，必须先于所有可选响应处理。
             AddExecutor(ExecutorType.Activate, CardId.LightAndDarknessDragon);
             AddExecutor(ExecutorType.Activate, CardId.GorzTheEmissaryOfDarkness);
@@ -112,11 +102,16 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Summon, CardId.NeoSpacianGrandMole, NeoSpacianGrandMoleSummon);
             AddExecutor(ExecutorType.Summon, CardId.DDWarriorLady, DDWarriorLadySummon);
             AddExecutor(ExecutorType.Summon, CardId.SpiritReaper, SpiritReaperSummon);
+            AddExecutor(ExecutorType.Summon, CardId.CyberDragon, () => !Util.IsTurn1OrMain2() &&
+                Bot.GetMonsters().Any(c => c.IsCode(CardId.TreebornFrog, CardId.Sangan, CardId.DestinyHEROMalicious, CardId.DestinyHERODiskCommander)) &&
+                (Enemy.GetMonsterCount() == 0 || Util.GetBestPower(Enemy) < Card.Attack));
+            AddExecutor(ExecutorType.Summon, CardId.Sangan, () => !Util.IsTurn1OrMain2() && Enemy.GetMonsterCount() == 0);
+            AddExecutor(ExecutorType.Summon, CardId.NeoSpacianGrandMole, () => !Util.IsTurn1OrMain2() && Enemy.GetMonsterCount() == 0);
 
             AddExecutor(ExecutorType.Activate, CardId.ElementalHEROStratos, ElementalHEROStratosActivate);
             AddExecutor(ExecutorType.Activate, CardId.BreakerTheMagicalWarrior, BreakerTheMagicalWarriorActivate);
-            AddExecutor(ExecutorType.Activate, CardId.DDWarriorLady, DDWarriorLadyActivate);
-            AddExecutor(ExecutorType.Activate, CardId.NeoSpacianGrandMole, NeoSpacianGrandMoleActivate);
+            AddExecutor(ExecutorType.Activate, CardId.DDWarriorLady, () => !OwnLightAndDarknessDragonCanNegate() && BattleRemovalActivate());
+            AddExecutor(ExecutorType.Activate, CardId.NeoSpacianGrandMole, () => !OwnLightAndDarknessDragonCanNegate() && BattleRemovalActivate());
             AddExecutor(ExecutorType.Activate, CardId.SpiritReaper);
 
             AddExecutor(ExecutorType.SpellSet, SpellSetForHandLimit);
@@ -406,15 +401,9 @@ namespace WindBot.Game.AI.Decks
 
         public override bool OnPreBattleBetween(ClientCard attacker, ClientCard defender)
         {
-            if (attacker.IsCode(CardId.NeoSpacianGrandMole) && !attacker.IsDisabled() &&
-                !defender.IsMonsterHasPreventActivationEffectInBattle() && !OwnLightAndDarknessDragonCanNegate())
-            {
-                attacker.RealPower = 9999;
-                return true;
-            }
-
-            return DefaultPreBattleBetween(attacker, defender,
-                attacker.IsCode(CardId.DDWarriorLady) && !OwnLightAndDarknessDragonCanNegate());
+            if (attacker.IsCode(CardId.NeoSpacianGrandMole, CardId.DDWarriorLady) && OwnLightAndDarknessDragonCanNegate())
+                return DefaultPreBattleBetween(attacker, defender, false);
+            return base.OnPreBattleBetween(attacker, defender);
         }
 
         private bool OwnLightAndDarknessDragonCanNegate()
@@ -533,7 +522,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool ShouldStopAttack(ClientCard attacker)
         {
-            if (attacker == null)
+            if (attacker == null || attacker.Location != CardLocation.MonsterZone || attacker.Controller != 1)
                 return false;
 
             if (Bot.BattlingMonster != null)
@@ -711,15 +700,7 @@ namespace WindBot.Game.AI.Decks
                 return false;
 
             List<ClientCard> targets = Enemy.GetMonsters()
-                .Where(card => card.IsFaceup() &&
-                    (!UseNerfedCardEffects ||
-                    !card.IsExtraCard() &&
-                    !card.HasType(
-                        CardType.Ritual |
-                        CardType.SpSummon |
-                        CardType.Token)) &&
-                    !card.IsShouldNotBeTarget() &&
-                    !card.IsShouldNotBeSpellTrapTarget())
+                .Where(IsBrainControlTarget)
                 .OrderByDescending(card => card.IsMonsterDangerous())
                 .ThenByDescending(card => card.GetDefensePower())
                 .ToList();
@@ -1397,6 +1378,9 @@ namespace WindBot.Game.AI.Decks
             if (Bot.HasInDeck(CardId.DestinyHEROFearMonger))
                 searchPriority.Add(CardId.DestinyHEROFearMonger);
 
+            if (!DefaultCheckWhetherBotCanSearch())
+                searchPriority.Clear();
+
             int otherHeroCount = Bot.GetMonsters().Count(card =>
                 !card.Equals(Card) &&
                 card.IsFaceup() &&
@@ -1472,38 +1456,20 @@ namespace WindBot.Game.AI.Decks
 
         private bool NeoSpacianGrandMoleSummon()
         {
-            return !OwnLightAndDarknessDragonCanNegate() &&
+            return !IsSanganRestricted(Card) && !OwnLightAndDarknessDragonCanNegate() &&
                 Enemy.GetMonsters().Any(card =>
                 card.IsMonsterDangerous() ||
                 card.IsMonsterInvincible() ||
                 card.GetDefensePower() >= 1800);
         }
 
-        private bool NeoSpacianGrandMoleActivate()
-        {
-            ClientCard target = Enemy.BattlingMonster;
-            return !OwnLightAndDarknessDragonCanNegate() &&
-                target != null &&
-                (target.IsMonsterDangerous() ||
-                target.IsMonsterInvincible() ||
-                target.GetDefensePower() >= Card.Attack);
-        }
-
         private bool DDWarriorLadySummon()
         {
+            if (IsSanganRestricted(Card) && Util.GetBestPower(Enemy) >= Card.Attack)
+                return false;
             return Enemy.GetMonsterCount() > 0 ||
                 Enemy.GetMonsterCount() == 0 &&
                 !Util.IsTurn1OrMain2();
-        }
-
-        private bool DDWarriorLadyActivate()
-        {
-            ClientCard target = Enemy.BattlingMonster;
-            return !OwnLightAndDarknessDragonCanNegate() &&
-                target != null &&
-                (target.IsMonsterDangerous() ||
-                target.IsMonsterInvincible() ||
-                target.GetDefensePower() >= Card.Attack);
         }
 
         private bool SpiritReaperSummon()
@@ -1585,7 +1551,7 @@ namespace WindBot.Game.AI.Decks
         private bool MonsterRepos()
         {
             if (Card.IsCode(CardId.GravekeepersSpy) && Card.IsFacedown())
-                return Bot.HasInDeck(CardId.GravekeepersSpy);
+                return Bot.HasInDeck(CardId.GravekeepersSpy) || !Util.IsTurn1OrMain2() && Enemy.GetMonsterCount() == 0;
 
             if (Card.IsCode(
                 CardId.TreebornFrog,
