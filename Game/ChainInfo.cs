@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using YGOSharp.OCGWrapper;
 using YGOSharp.OCGWrapper.Enums;
 
 namespace WindBot.Game
@@ -11,8 +10,25 @@ namespace WindBot.Game
     {
         public ClientCard RelatedCard { get; private set; }
         public int ActivatePlayer { get; private set; }
+
+        /// <summary>
+        /// The raw card ID (ClientCard.RawId) at activation.
+        /// Use it to look up the exact printing, distinguish alternate artworks, and log the card.
+        /// </summary>
+        public int ActivateRawId { get; private set; }
+
+        /// <summary>
+        /// The card ID used for effect logic, script descriptions, and usage tracking.
+        /// Alternate artworks share an ID, while distinct cards with the same name by rule retain their own IDs.
+        /// </summary>
         public int ActivateId { get; private set; }
-        public int ActivateAlias { get; private set; }
+
+        /// <summary>
+        /// The code for the original name at activation, as used by Called by the Grave.
+        /// It resolves artwork and rule-name aliases and ignores name-changing effects.
+        /// </summary>
+        public int ActivateOriginalCodeRule { get; private set; }
+
         public int ActivateController { get; private set; }
         public int ActivatePosition { get; private set; }
         public int ActivateSequence { get; private set; }
@@ -37,8 +53,9 @@ namespace WindBot.Game
         {
             RelatedCard = card;
             ActivatePlayer = player;
+            ActivateRawId = card.RawId;
             ActivateId = card.Id;
-            ActivateAlias = card.Alias;
+            ActivateOriginalCodeRule = card.OriginalCodeRule;
             ActivateController = card.Controller;
             ActivatePosition = card.Position;
             ActivateSequence = card.Sequence;
@@ -84,32 +101,17 @@ namespace WindBot.Game
 
         public bool IsActivateCode(int id)
         {
-            return ActivateId == id || ActivateAlias == id && NamedCard.IsAltartAlias(ActivateId, ActivateAlias);
+            return ActivateId == id;
         }
 
         public bool IsActivateCode(IList<int> ids)
         {
-            if (ids == null)
-                return false;
-            // 对每个 id 走发动快照匹配，规则与单参 IsActivateCode 一致
-            foreach (int id in ids)
-            {
-                if (IsActivateCode(id))
-                    return true;
-            }
-            return false;
+            return ids != null && ids.Contains(ActivateId);
         }
 
         public bool IsActivateCode(params int[] ids)
         {
-            if (ids == null)
-                return false;
-            foreach (int id in ids)
-            {
-                if (IsActivateCode(id))
-                    return true;
-            }
-            return false;
+            return IsActivateCode((IList<int>)ids);
         }
 
         public bool IsCode(int id)

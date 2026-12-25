@@ -285,24 +285,22 @@ namespace WindBot.Game.AI.Decks
             if (CheckWhetherNegated() || !CheckLastChainShouldNegated()) return false;
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = Util.GetLastChainCard().Id;
-                int alias = Util.GetLastChainCard().Alias;
                 ClientCard last = Util.GetLastChainCard();
+                int code = Duel.CurrentChainInfo.Last().ActivateOriginalCodeRule;
                 if (last.IsMonster() && (last.HasType(CardType.Fusion) || last.HasType(CardType.Synchro) || last.HasType(CardType.Xyz) || last.HasType(CardType.Link)))
                 {
                     return false;
                 }
-                if (alias != 0 && alias - code < 10) code = alias;
                 if (code == 0) return false;
                 if (DefaultCheckWhetherCardIdIsNegated(code)) return false;
-                if (Bot.HasInDeck(code))
+                if (Bot.HasInDeckByOriginalCodeRule(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
                     {
                         SelectSTPlace(null, true);
                     }
                     AI.SelectAnnounceID(code);
-                    currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.IsCode(code)));
+                    currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.OriginalCodeRule == code));
                     return true;
                 }
             }
@@ -404,14 +402,14 @@ namespace WindBot.Game.AI.Decks
             {
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = Util.GetLastChainCard().GetOriginCode();
+                    int code = Duel.CurrentChainInfo.Last().ActivateOriginalCodeRule;
                     if (code == 0) return false;
                     if (DefaultCheckWhetherCardIdIsNegated(code)) return false;
                     if (Util.GetLastChainCard().IsCode(_CardId.MaxxC) && CheckAtAdvantage() && Duel.Turn > 1)
                     {
                         return false;
                     }
-                    ClientCard graveTarget = Enemy.Graveyard.GetFirstMatchingCard(card => card.IsMonster() && card.GetOriginCode() == code);
+                    ClientCard graveTarget = Enemy.Graveyard.GetFirstMatchingCard(card => card.IsMonster() && card.OriginalCodeRule == code);
                     if (graveTarget != null)
                     {
                         if (!(Card.Location == CardLocation.SpellZone))
@@ -895,7 +893,7 @@ namespace WindBot.Game.AI.Decks
 
             var gy = Bot.Graveyard.ToList();
 
-            var be = gy.FirstOrDefault(c => c.IsCode(CardId.BlueEyesWhiteDragon));
+            var be = gy.FirstOrDefault(c => c.CurrentCode == CardId.BlueEyesWhiteDragon);
 
             var tuner = gy.FirstOrDefault(c =>
                 c.Level == 1 && c.IsTuner() && c.HasAttribute(CardAttribute.Light)
@@ -903,7 +901,7 @@ namespace WindBot.Game.AI.Decks
 
             if (be == null && tuner == null) return false;
 
-            if (!Bot.HasInMonstersZone(CardId.BlueEyesWhiteDragon))
+            if (!Bot.MonsterZone.Any(c => c?.CurrentCode == CardId.BlueEyesWhiteDragon))
                 AI.SelectCard(be ?? tuner);
             else
                 AI.SelectCard(tuner ?? be);
@@ -1020,7 +1018,7 @@ namespace WindBot.Game.AI.Decks
                 return false;
             }
             AI.SelectCard(CardId.MaidenOfWhite, CardId.SpiritWithEyesOfBlue, CardId.DeepEyes);
-            if (Bot.HasInGraveyard(CardId.BlueEyesWhiteDragon))
+            if (Bot.Graveyard.Any(c => c.CurrentCode == CardId.BlueEyesWhiteDragon))
             {
                 AI.SelectNextCard(CardId.BlueEyesJetDragon);
             }
@@ -1163,14 +1161,14 @@ namespace WindBot.Game.AI.Decks
         private bool MausoleumOfWhiteEff()
         {
             bool canNormal = Bot.HasInHandOrInSpellZone(CardId.MausoleumOfWhite) ? normalSummon < 2 : normalSummon < 1;
-            if (Bot.HasInMonstersZone(CardId.MaidenOfWhite) && Bot.HasInGraveyard(CardId.BlueEyesWhiteDragon))
+            if (Bot.HasInMonstersZone(CardId.MaidenOfWhite) && Bot.Graveyard.Any(c => c.CurrentCode == CardId.BlueEyesWhiteDragon))
             {
                 AI.SelectCard(CardId.MaidenOfWhite);
                 return true;
             }
             else if (Bot.HasInMonstersZone(CardId.SpiritWithEyesOfBlue) && Bot.HasInGraveyard(CardId.MaidenOfWhite))
             {
-                if (Bot.HasInHandOrInGraveyard(CardId.BlueEyesWhiteDragon) || (canNormal && Bot.HasInHand(CardId.KaibamanTheLegend))) { 
+                if (Bot.Hand.Concat(Bot.Graveyard).Any(c => c.CurrentCode == CardId.BlueEyesWhiteDragon) || (canNormal && Bot.HasInHand(CardId.KaibamanTheLegend))) {
                     return false;
                 }
                 AI.SelectCard(CardId.SpiritWithEyesOfBlue);
@@ -1182,7 +1180,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (!DontSelfNG()) return false;
             bool maidenInGY = Bot.Graveyard.Any(c => c.Id == CardId.MaidenOfWhite);
-            bool bewdInHandOrGY = Bot.HasInHand(new[] { CardId.BlueEyesWhiteDragon }) || Bot.Graveyard.Any(c => c.Id == CardId.BlueEyesWhiteDragon);
+            bool bewdInHandOrGY = Bot.Hand.Concat(Bot.Graveyard).Any(c => c.CurrentCode == CardId.BlueEyesWhiteDragon);
 
             if (!Bot.HasInHand(CardId.Wishes) && !useWishes && Duel.Player == 0 && Bot.HasInDeck(CardId.Wishes))
             {
@@ -1200,14 +1198,14 @@ namespace WindBot.Game.AI.Decks
                 AI.SelectCard(CardId.RoarOfTheBlueEyedDragons);
                 return true;
             }
-            else if (Bot.HasInHandOrInGraveyard(CardId.BlueEyesWhiteDragon) && Bot.HasInMonstersZoneOrInGraveyard(CardId.MaidenOfWhite) &&
+            else if (bewdInHandOrGY && Bot.HasInMonstersZoneOrInGraveyard(CardId.MaidenOfWhite) &&
                 Bot.HasInHand(CardId.SynchroRumble) && !Bot.HasInMonstersZone(CardId.SpiritWithEyesOfBlue))
             {
                 Logger.DebugWriteLine("TrueLight SSBE with rumble");
                 AI.SelectOption(0);
                 return true;
             }
-            else if (Bot.HasInGraveyard(CardId.BlueEyesWhiteDragon) && Bot.HasInDeck(CardId.MajestyOfTheWhiteDragons) &&
+            else if (Bot.Graveyard.Any(c => c.CurrentCode == CardId.BlueEyesWhiteDragon) && Bot.HasInDeck(CardId.MajestyOfTheWhiteDragons) &&
                      Bot.GetMonsterCount() >= 2 && Bot.HasInGraveyard(CardId.SpiritWithEyesOfBlue))
             {
                 Logger.DebugWriteLine("TrueLight Search Majesty");
@@ -1216,15 +1214,15 @@ namespace WindBot.Game.AI.Decks
                 AI.SelectCard(CardId.MajestyOfTheWhiteDragons);
                 return true;
             }
-            else if (needBE && Bot.HasInHandOrInGraveyard(CardId.BlueEyesWhiteDragon) && !Bot.HasInMonstersZone(CardId.SpiritWithEyesOfBlue))
+            else if (needBE && bewdInHandOrGY && !Bot.HasInMonstersZone(CardId.SpiritWithEyesOfBlue))
             {
                 Logger.DebugWriteLine("TrueLight SSBE");
                 AI.SelectOption(0);
                 return true;
             }
-            else if (Bot.HasInHandOrInGraveyard(CardId.BlueEyesWhiteDragon) && !Bot.HasInMonstersZone(CardId.SpiritWithEyesOfBlue) &&
+            else if (bewdInHandOrGY && !Bot.HasInMonstersZone(CardId.SpiritWithEyesOfBlue) &&
                      Bot.HasInHandOrHasInMonstersZone(CardId.MaidenOfWhite) && !Bot.HasInGraveyard(CardId.MaidenOfWhite) &&
-                     !Bot.HasInMonstersZone(CardId.BlueEyesWhiteDragon))
+                     !Bot.MonsterZone.Any(c => c?.CurrentCode == CardId.BlueEyesWhiteDragon))
             {
                 Logger.DebugWriteLine("TrueLight Emergency SSBE");
                 AI.SelectOption(0);
@@ -1264,19 +1262,19 @@ namespace WindBot.Game.AI.Decks
             {
                 Logger.DebugWriteLine("Wishes GY");
                 if (Card.Location != CardLocation.Grave) return false;
-                ClientCard be = Bot.MonsterZone.FirstOrDefault(c => c != null && c.IsFaceup() && c.IsCode(CardId.BlueEyesWhiteDragon));
+                ClientCard be = Bot.MonsterZone.FirstOrDefault(c => c != null && c.IsFaceup() && c.CurrentCode == CardId.BlueEyesWhiteDragon);
                 if (be == null) return false;
                 if (Bot.GetSpellCount() >= 5) return false;
                 if (Bot.HasInHandOrInSpellZone(CardId.UltimateFusion) && Bot.HasInExtra(CardId.BlueEyesUltimateDragon) && Bot.HasInHandOrInMonstersZoneOrInGraveyard(CardId.KaibamanTheLegend))
                 {
                     Logger.DebugWriteLine("Magia");
-                    AI.SelectCard(CardId.BlueEyesWhiteDragon);
+                    AI.SelectCard(be);
                     AI.SelectNextCard(CardId.BlueEyesUltimateDragon);
                 }
                 else if (!Bot.HasInHandOrInSpellZone(CardId.UltimateFusion) && Bot.HasInExtra(CardId.NeoBlueEyesUltimateDragon))
                 {
                     Logger.DebugWriteLine("No Magia");
-                    AI.SelectCard(CardId.BlueEyesWhiteDragon);
+                    AI.SelectCard(be);
                     AI.SelectNextCard(CardId.NeoBlueEyesUltimateDragon);
                 }
                 else
@@ -1309,12 +1307,12 @@ namespace WindBot.Game.AI.Decks
             {
                 Logger.DebugWriteLine("Check Link1 Active");
                 if (Bot.GetMonsterCountWithoutExtraMonster() >= 5) return false;
-                ClientCard pick = Bot.Graveyard.FirstOrDefault(x => x != null && x.IsCode(CardId.BlueEyesWhiteDragon));
+                ClientCard pick = Bot.Graveyard.FirstOrDefault(x => x != null && x.CurrentCode == CardId.BlueEyesWhiteDragon);
 
 				if (pick == null)
 				{
 					pick = Bot.Hand.FirstOrDefault(
-						x => x != null && x.IsCode(CardId.BlueEyesWhiteDragon));
+						x => x != null && x.CurrentCode == CardId.BlueEyesWhiteDragon);
 				}
 
 				if (pick == null) return false;
@@ -1356,7 +1354,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool SynchroRumbleEff()
         {
-            if (Bot.HasInGraveyard(CardId.MaidenOfWhite) && Bot.HasInMonstersZoneOrInGraveyard(CardId.BlueEyesWhiteDragon)
+            if (Bot.HasInGraveyard(CardId.MaidenOfWhite) && Bot.MonsterZone.Concat(Bot.Graveyard).Any(c => c?.CurrentCode == CardId.BlueEyesWhiteDragon)
                 && maidenRebornThisTurn == false && !Bot.HasInMonstersZone(CardId.SpiritWithEyesOfBlue))
             {
                 AI.SelectCard(CardId.MaidenOfWhite);
@@ -1440,9 +1438,9 @@ namespace WindBot.Game.AI.Decks
             if (CheckWhetherNegated(true, true, CardType.Trap)) return false;
 
             List<ClientCard> revealCards = new List<ClientCard>();
-            revealCards.AddRange(Bot.Graveyard.Where(c => c != null && c.IsCode(CardId.BlueEyesWhiteDragon)));
-            revealCards.AddRange(Bot.GetMonsters().Where(c => c != null && c.IsFaceup() && c.IsCode(CardId.BlueEyesWhiteDragon)));
-            revealCards.AddRange(Bot.Hand.Where(c => c != null && c.IsCode(CardId.BlueEyesWhiteDragon)));
+            revealCards.AddRange(Bot.Graveyard.Where(c => c != null && c.CurrentCode == CardId.BlueEyesWhiteDragon));
+            revealCards.AddRange(Bot.GetMonsters().Where(c => c != null && c.IsFaceup() && c.CurrentCode == CardId.BlueEyesWhiteDragon));
+            revealCards.AddRange(Bot.Hand.Where(c => c != null && c.CurrentCode == CardId.BlueEyesWhiteDragon));
 
             int ct = Math.Min(3, Math.Min(revealCards.Count, Enemy.GetFieldCount()));
             if (ct == 0) return false;
@@ -1554,10 +1552,9 @@ namespace WindBot.Game.AI.Decks
 
         private bool TyrantSummon()
         {
-            if (!Bot.HasInMonstersZone(CardId.BlueEyesWhiteDragon)) return false;
             // TODO(foohyfooh): Rank the choices in the potential case where multiple exist
             ClientCard card = Bot.MonsterZone
-                  .Where(c => c != null && c.IsCode(CardId.BlueEyesWhiteDragon))
+                  .Where(c => c != null && c.CurrentCode == CardId.BlueEyesWhiteDragon)
                   .FirstOrDefault(c => c.EquipCards.Any(e => e.IsCode(CardId.BlueEyesUltimateDragon, CardId.NeoBlueEyesUltimateDragon)));
             return card != null;
         }
@@ -1587,9 +1584,9 @@ namespace WindBot.Game.AI.Decks
             if (card.IsCode(CardId.MajestyOfTheWhiteDragons))
             {
                 // TODO (foohyfooh): Rank based on number of Blue-Eyes vs Imperm based on field conditions (desturction protection, floodgate effect, etc)
-                bool hasBEWD = Bot.Hand.Any(c => c.IsCode(CardId.BlueEyesWhiteDragon)) ||
-                               Bot.MonsterZone.Any(c => c != null && c.IsCode(CardId.BlueEyesWhiteDragon)) ||
-                               Bot.Graveyard.Any(c => c != null && c.IsCode(CardId.BlueEyesWhiteDragon));
+                bool hasBEWD = Bot.Hand.Any(c => c.CurrentCode == CardId.BlueEyesWhiteDragon) ||
+                               Bot.MonsterZone.Any(c => c != null && c.CurrentCode == CardId.BlueEyesWhiteDragon) ||
+                               Bot.Graveyard.Any(c => c != null && c.CurrentCode == CardId.BlueEyesWhiteDragon);
                 return hasBEWD ? 1 : 5;
             }
             if (card.IsCode(_CardId.InfiniteImpermanence)) return 2;

@@ -3312,7 +3312,7 @@ namespace WindBot.Game.AI.Decks
 
             ChainInfo latest = GetLatestChainInfo();
             if (latest != null && latest.ActivatePlayer == 1 &&
-                HasDamageText(NamedCard.Get(latest.ActivateId)))
+                HasDamageText(NamedCard.Get(latest.ActivateRawId)))
                 return true;
 
             ClientCard latestCard = GetCurrentOpponentChainCard();

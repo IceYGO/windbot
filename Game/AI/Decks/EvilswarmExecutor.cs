@@ -114,7 +114,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.Duster, () => Enemy.GetSpellCount() > 0 && !DefaultSpellWillBeNegated());
             AddExecutor(ExecutorType.Activate, CardId.Reinforcement, () => Bot.HasInDeck(CardId.Castor) && !DefaultSpellWillBeNegated());
             AddExecutor(ExecutorType.Activate, CardId.Ophion, () => !Card.IsDisabled() &&
-                (Card.Overlays.Count > 1 || Bot.GetFaceupMonsters().Any(c => c != Card && c.IsCode(CardId.Ophion) && c.HasXyzMaterial() && !c.IsDisabled())));
+                (Card.OverlayCount > 1 || Bot.GetFaceupMonsters().Any(c => c != Card && c.IsCode(CardId.Ophion) && c.HasXyzMaterial() && !c.IsDisabled())));
             AddExecutor(ExecutorType.Activate, CardId.Allure, () => Bot.Deck.Count >= 2 && !DefaultSpellWillBeNegated() &&
                 (Bot.Hand.Count(c => c.HasAttribute(CardAttribute.Dark)) >= 3 ||
                 Bot.Hand.Any(c => c.HasAttribute(CardAttribute.Dark)) && !HasOpening() &&

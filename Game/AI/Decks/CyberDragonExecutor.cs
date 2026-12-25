@@ -22,7 +22,7 @@ namespace WindBot.Game.AI.Decks
             public const int Duplication = 63995093;
             public const int Overload = 3659803;
             public const int Bond = 37630732;
-            public const int Duster = 18144507;
+            public const int Duster = 18144506;
             public const int Reborn = 83764718;
             public const int Overflow = 82428674;
             public const int Hole = 53129443;

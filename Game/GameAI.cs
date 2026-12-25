@@ -2,6 +2,7 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 using WindBot.Game.AI;
+using YGOSharp.OCGWrapper;
 using YGOSharp.OCGWrapper.Enums;
 
 namespace WindBot.Game
@@ -851,7 +852,7 @@ namespace WindBot.Game
             Log?.Consume("place");
             m_place = 0;
 
-            int executor_selected = Executor.OnSelectPlace(cardId, player, location, filter);
+            int executor_selected = Executor.OnSelectPlace(NamedCard.GetNonAltartCode(cardId), player, location, filter);
 
             if (Log != null)
                 Log.Source = (executor_selected & filter) > 0 ? "callback" : (selector_selected & filter) > 0 ? "preselected" : "default";
@@ -960,7 +961,7 @@ namespace WindBot.Game
         /// <returns>Selected position.</returns>
         public CardPosition OnSelectPosition(int cardId, IList<CardPosition> positions)
         {
-            CardPosition executor_selected = Executor.OnSelectPosition(cardId, positions);
+            CardPosition executor_selected = Executor.OnSelectPosition(NamedCard.GetNonAltartCode(cardId), positions);
 
             bool hasPreference = m_position.Count > 0;
             CardPosition selector_selected = GetSelectedPosition();
@@ -1786,7 +1787,7 @@ namespace WindBot.Game
                 {
                     if (limited || !Executor.OnPreActivate(card))
                     {
-                        if (Log != null && exec.Type == type && (exec.CardId == -1 || card.IsOriginalCode(exec.CardId)))
+                        if (Log != null && exec.Type == type && (exec.CardId == -1 || card.Id == exec.CardId))
                         {
                             Log.Check(card, desc, aiIndex, Log.Number(exec), blocked: limited ? "ACTIVATION_LIMIT" : "OnPreActivate");
                             if (limited) Log.Event("warning", new { code = "ACTIVATION_LIMIT", card }, "Activation limit");
@@ -1800,7 +1801,7 @@ namespace WindBot.Game
                 }
             }
             bool result = card != null && exec.Type == type &&
-                (exec.CardId == -1 || card.IsOriginalCode(exec.CardId)) &&
+                (exec.CardId == -1 || card.Id == exec.CardId) &&
                 Evaluate(exec, card, desc, aiIndex);
             if (card.Id != 0 && type == ExecutorType.Activate && result)
             {

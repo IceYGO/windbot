@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using YGOSharp.OCGWrapper;
 using YGOSharp.OCGWrapper.Enums;
 using WindBot;
 using WindBot.Game;
@@ -852,21 +853,16 @@ namespace WindBot.Game.AI
                     retaliatingCSummonedByOwnEffect.Remove(card);
                 // 用发动快照识别卡名，避免 RelatedCard 离场后 Id 变化
                 ChainInfo currentSolvingChain = Duel.GetCurrentSolvingChainInfo();
-                if (currentSolvingChain != null && currentLocation == (int)CardLocation.Removed)
+                if (currentSolvingChain != null && currentLocation == (int)CardLocation.Removed && card.Id > 0)
                 {
-                    int originId = card.Id;
-                    if (card.Data != null)
-                    {
-                        if (card.Data.Alias > 0) originId = card.Data.Alias;
-                        else originId = card.Id;
-                    }
+                    int originalCodeRule = card.OriginalCodeRule;
                     if (currentSolvingChain.IsActivateCode(_CardId.CalledByTheGrave))
                     {
-                        calledbytheGraveIdCountMap[originId] = 2;
+                        calledbytheGraveIdCountMap[originalCodeRule] = 2;
                     }
                     if (currentSolvingChain.IsActivateCode(_CardId.CrossoutDesignator))
                     {
-                        crossoutDesignatorIdList.Add(originId);
+                        crossoutDesignatorIdList.Add(originalCodeRule);
                     }
                 }
             }
@@ -1823,7 +1819,7 @@ namespace WindBot.Game.AI
         {
             if (Type != ExecutorType.Activate)
                 return true;
-            if (Executors.Any(exec => exec.Type == Type && Card.IsOriginalCode(exec.CardId)))
+            if (Executors.Any(exec => exec.Type == Type && Card.Id == exec.CardId))
                 return false;
             return Duel.LastChainPlayer != 0;
         }
@@ -1833,7 +1829,7 @@ namespace WindBot.Game.AI
         /// </summary>
         protected bool DefaultChickenGame()
         {
-            if (Executors.Count(exec => exec.Type == Type && Card.IsOriginalCode(exec.CardId)) > 1)
+            if (Executors.Count(exec => exec.Type == Type && Card.Id == exec.CardId) > 1)
                 return false;
             if (Card.IsFacedown())
                 return true;
@@ -2511,21 +2507,22 @@ namespace WindBot.Game.AI
         {
             if (card == null) return true;
             if (card.Data == null) return card.IsDisabled();
-            int originId = card.Data.Alias;
-            if (originId == 0) originId = card.Data.Id;
-            return crossoutDesignatorIdList.Contains(originId)
-                || (calledbytheGraveIdCountMap.ContainsKey(originId) && calledbytheGraveIdCountMap[originId] > 0)
+            int originalCodeRule = card.OriginalCodeRule;
+            return crossoutDesignatorIdList.Contains(originalCodeRule)
+                || (calledbytheGraveIdCountMap.ContainsKey(originalCodeRule) && calledbytheGraveIdCountMap[originalCodeRule] > 0)
                 || (card.IsDisabled() && ((int)card.Location & (int)CardLocation.Onfield) > 0);
         }
         
         protected bool DefaultCheckWhetherCardIdIsNegated(int cardId)
         {
+            cardId = NamedCard.GetOriginalCodeRule(cardId);
             return crossoutDesignatorIdList.Contains(cardId)
                 || (calledbytheGraveIdCountMap.ContainsKey(cardId) && calledbytheGraveIdCountMap[cardId] > 0);
         }
 
         protected int GetCalledbytheGraveIdCount(int cardId)
         {
+            cardId = NamedCard.GetOriginalCodeRule(cardId);
             if (!calledbytheGraveIdCountMap.ContainsKey(cardId)) return 0;
             return calledbytheGraveIdCountMap[cardId];
         }
@@ -2549,7 +2546,7 @@ namespace WindBot.Game.AI
                 }
                 foreach (CardExecutor exec in Executors)
                 {
-                    if (exec.Type == ExecutorType.Activate && Card.IsOriginalCode(exec.CardId))
+                    if (exec.Type == ExecutorType.Activate && Card.Id == exec.CardId)
                     {
                         if (exec.Func == null || exec.Func())
                         {

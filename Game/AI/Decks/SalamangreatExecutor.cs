@@ -35,8 +35,8 @@ namespace WindBot.Game.AI.Decks
 
             public const int FusionOfFire = 25800447;
             public const int Circle = 52155219;
-            public const int HarpieFeatherDuster = 18144507;
-            public const int FoolishBurial = 81439174;
+            public const int HarpieFeatherDuster = 18144506;
+            public const int FoolishBurial = 81439173;
             public const int Sanctuary = 1295111;
             public const int CalledByTheGrave = 24224830;
             public const int SalamangreatRage = 14934922;
@@ -86,7 +86,7 @@ namespace WindBot.Game.AI.Decks
             61257789, 23440231, 27354732, 12408276, 82419869, CardId.Impermanence,
             49680980, 18621798, 38814750, 17266660, 94689635,CardId.AshBlossom,
             74762582, 75286651, 4810828,  44665365, 21123811, _CardId.CrystalWingSynchroDragon,
-            82044279, 82044280, 79606837, 10443957, 1621413,
+            82044279, 79606837, 10443957, 1621413,
             90809975, 8165596,  9753964,  53347303, 88307361, _CardId.GamecieltheSeaTurtleKaiju,
             5818294,  2948263,  6150044,  26268488, 51447164, _CardId.JizukirutheStarDestroyingKaiju,
             97268402

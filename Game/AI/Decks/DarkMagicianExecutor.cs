@@ -636,15 +636,8 @@ namespace WindBot.Game.AI.Decks
 
         private bool EternalSouleff()
         {
-            IList<ClientCard> grave = Bot.Graveyard;
-            IList<ClientCard> magician = new List<ClientCard>();
-            foreach (ClientCard check in grave)
-            {
-                if (check.IsCode(CardId.DarkMagician))
-                {
-                    magician.Add(check);
-                }
-            }
+            List<ClientCard> magician = Bot.Graveyard.Where(c => c.CurrentCode == CardId.DarkMagician && c.IsCanRevive()).ToList();
+            bool hasMagician = Bot.MonsterZone.Any(c => c != null && c.IsFaceup() && c.CurrentCode == CardId.DarkMagician);
             if (Util.IsChainTarget(Card) && Bot.GetMonsterCount() == 0)
             {
                 AI.SelectYesNo(false);
@@ -663,12 +656,12 @@ namespace WindBot.Game.AI.Decks
             }
 
             if (Enemy.HasInSpellZone(CardId.DarkHole) && Card.IsFacedown() &&
-                (Bot.HasInMonstersZone(CardId.DarkMagician) || Bot.HasInMonstersZone(CardId.DarkMagicianTheDragonKnight)))
+                hasMagician)
             {
                 AI.SelectYesNo(false);
                 return true;
             }
-            if (Bot.HasInGraveyard(CardId.DarkMagicianTheDragonKnight) &&
+            if (magician.Any(c => c.IsCode(CardId.DarkMagicianTheDragonKnight)) &&
                 !Bot.HasInMonstersZone(CardId.DarkMagicianTheDragonKnight) && !plan_C)
             {
                 EternalSoulSelect();
@@ -692,13 +685,12 @@ namespace WindBot.Game.AI.Decks
                     return true;
                 }
                 if (Card.IsFacedown() &&
-                (Bot.HasInMonstersZone(CardId.DarkMagician) || Bot.HasInMonstersZone(CardId.DarkMagicianTheDragonKnight)))
+                hasMagician)
                 {
                     AI.SelectYesNo(false);
                     return true;
                 }
-                if (Bot.HasInGraveyard(CardId.DarkMagicianTheDragonKnight) ||
-                    Bot.HasInGraveyard(CardId.DarkMagician))
+                if (magician.Count > 0)
                 {
                     soul_used = true;
                     magician_sp = true;
@@ -719,8 +711,7 @@ namespace WindBot.Game.AI.Decks
             {
                 if (Bot.HasInHand(CardId.DarkMagicalCircle) && !Bot.HasInSpellZone(CardId.DarkMagicalCircle))
                     return false;
-                if (Bot.HasInGraveyard(CardId.DarkMagicianTheDragonKnight) ||
-                    Bot.HasInGraveyard(CardId.DarkMagician))
+                if (magician.Count > 0)
                 {
                     soul_used = true;
                     magician_sp = true;
@@ -744,8 +735,7 @@ namespace WindBot.Game.AI.Decks
                     AI.SelectYesNo(false);
                     return true;
                 }
-                if (Bot.HasInGraveyard(CardId.DarkMagicianTheDragonKnight) ||
-                    Bot.HasInGraveyard(CardId.DarkMagician))
+                if (magician.Count > 0)
                 {
                     soul_used = true;
                     magician_sp = true;

@@ -47,7 +47,7 @@ namespace WindBot.Game.AI.Decks
             public const int UnderworldGoddessOfTheClosedWorld = 98127546;
             public const int DragunityLordGeorgius = 70522875;
             public const int CrystronHalqifibraxPrism = 65400671;
-            public const int PrismToken = 65400672;
+            public const int CrystronToken = 55326323;
             public const int SPLittleKnight = 29301450;
             public const int CrossSheep = 50277355;
             public const int CherubiniEbonAngelOfTheBurningAbyss = 58699500;
@@ -309,9 +309,9 @@ namespace WindBot.Game.AI.Decks
                 _harpieUsed |= card.IsCode(Harpie);
             }
             if (Duel.LastChainLocation == CardLocation.SpellZone)
-                _usedSearch.Add(card.GetNonAltartCode());
+                _usedSearch.Add(card.Id);
             if (Duel.LastChainLocation == CardLocation.MonsterZone && card.IsCode(Chief, Harpie))
-                _usedSearch.Add(card.GetNonAltartCode());
+                _usedSearch.Add(card.Id);
             if (Duel.LastChainLocation == CardLocation.MonsterZone && card.IsCode(CardId.DominusteerRosepamela))
                 _usedSearch.Add(CardId.DominusteerRosepamela);
             if (Duel.LastChainLocation == CardLocation.Grave && card.IsCode(Mirror))
@@ -1222,7 +1222,7 @@ namespace WindBot.Game.AI.Decks
             AI.SelectMaterials(materials, hint);
             if (Type == ExecutorType.SpSummon)
             {
-                _plannedExtraSummon = Card.GetNonAltartCode();
+                _plannedExtraSummon = Card.Id;
                 _plannedExtraMaterials = materials.ToList();
             }
             return true;
@@ -1739,9 +1739,9 @@ namespace WindBot.Game.AI.Decks
 
         private ClientCard SwordTributeTarget(IEnumerable<ClientCard> legal, ClientCard sword)
         {
-            // Prism's tokens cannot be released even for a non-summon cost.
+            // Crystron Tokens cannot be released even for a non-summon cost.
             var own = legal.Where(c => c.Controller == 0 && c.Location == CardLocation.MonsterZone &&
-                c.Id != CardId.PrismToken).ToList();
+                !c.IsCode(CardId.CrystronToken)).ToList();
             ClientCard disposable = own.Where(c => c != sword && c != _callSweeper && !c.IsExtraCard() &&
                 (c.HasType(CardType.Token) || c.IsDisabled() ||
                  c.IsCode(Caster, Chief, Fighter, Princess, Harpie) && _usedSearch.Contains(c.Id) &&
@@ -2993,8 +2993,7 @@ namespace WindBot.Game.AI.Decks
             }
             if (player == 0 && location == CardLocation.SpellZone && (available & 0x1f) != 0)
             {
-                NamedCard data = NamedCard.Get(cardId);
-                bool imperm = cardId == CardId.InfiniteImpermanence || data != null && data.Alias == CardId.InfiniteImpermanence;
+                bool imperm = cardId == CardId.InfiniteImpermanence;
                 // Prefer a live enemy column for Imperm; keep our Quick-Plays out of that column when possible.
                 int column = Enumerable.Range(0, 5).Where(i => (available & (1 << i)) != 0)
                     .OrderBy(i => infiniteImpermanenceNegatedColumns.Contains(i))

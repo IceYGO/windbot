@@ -580,7 +580,7 @@ namespace WindBot.Game
             {
                 var drawn = _duel.Fields[player].Hand.Skip(_duel.Fields[player].Hand.Count - count).ToList();
                 Log.Event("draw", new { player, count, drawn }, Side(player) + " draw " + count +
-                    (player == 0 ? " " + string.Join(", ", drawn.Select(c => Log.Label(c.Id))) : ""));
+                    (player == 0 ? " " + string.Join(", ", drawn.Select(c => Log.Label(c.RawId))) : ""));
             }
             _ai.OnDraw(player);
         }
@@ -675,12 +675,12 @@ namespace WindBot.Game
                 if (card.IsExtraCard())
                 {
                     _duel.AddCard(CardLocation.Extra, card, player, extraSequence++,
-                        (int)CardPosition.FaceDownDefence, card.Id);
+                        (int)CardPosition.FaceDownDefence, card.RawId);
                 }
                 else
                 {
                     _duel.AddCard(CardLocation.Deck, card, player, deckSequence++,
-                        (int)CardPosition.FaceDownDefence, card.Id);
+                        (int)CardPosition.FaceDownDefence, card.RawId);
                 }
             }
 
@@ -689,7 +689,7 @@ namespace WindBot.Game
             {
                 card.LastLocation = CardLocation.Deck;
                 _duel.AddCard(CardLocation.Grave, card, player, graveSequence++,
-                    (int)CardPosition.FaceUp, card.Id);
+                    (int)CardPosition.FaceUp, card.RawId);
             }
             ValidateBotDeckCount();
         }
@@ -801,10 +801,10 @@ namespace WindBot.Game
                 string summary = _duel.Phase.ToString();
                 if (_duel.Phase == DuelPhase.Standby)
                 {
-                    summary += " Hand[" + string.Join(", ", _duel.Fields[0].Hand.Select(c => Log.Label(c.Id))) + "]";
+                    summary += " Hand[" + string.Join(", ", _duel.Fields[0].Hand.Select(c => Log.Label(c.RawId))) + "]";
                     for (int p = 0; p < 2; p++)
                         summary += " " + Side(p) + "[" + string.Join(", ", _duel.Fields[p].MonsterZone.Concat(_duel.Fields[p].SpellZone)
-                            .Where(c => c != null).Select(c => c.Location + "#" + c.Sequence + " " + Log.Label(c.Id))) + "]";
+                            .Where(c => c != null).Select(c => c.Location + "#" + c.Sequence + " " + Log.Label(c.RawId))) + "]";
                 }
                 Log.Event("phase", new { phase = _duel.Phase.ToString() }, summary);
                 Log.Snapshot();
@@ -852,7 +852,7 @@ namespace WindBot.Game
         {
             if ((location & (int)CardLocation.Overlay) == 0)
                 return (CardLocation)location + "#" + sequence;
-            return Log.Label(host?.Id ?? 0) + "@" + (CardLocation)(location & 0x7f) + "#" + sequence + "/xyz[" + position + "]";
+            return Log.Label(host?.RawId ?? 0) + "@" + (CardLocation)(location & 0x7f) + "#" + sequence + "/xyz[" + position + "]";
         }
 
         private void OnMove(BinaryReader packet)
@@ -895,7 +895,7 @@ namespace WindBot.Game
             ClientCard previousHost = null, currentHost = null;
             int trackedCardId = cardId;
             if (trackedCardId == 0 && card != null)
-                trackedCardId = card.Id;
+                trackedCardId = card.RawId;
             TrackDeckMove(trackedCardId, previousControler, previousLocation, currentControler, currentLocation);
             if ((previousLocation & (int)CardLocation.Overlay) != 0)
             {
@@ -903,9 +903,9 @@ namespace WindBot.Game
                 // with the same card ID. GetCard reconstructed the material object above.
                 int overlayTargetLocation = previousLocation & 0x7f;
                 previousHost = _duel.GetCard(previousControler, (CardLocation)overlayTargetLocation, previousSequence);
-                if (previousHost != null && previousPosition < previousHost.Overlays.Count)
+                if (previousHost != null && previousPosition < previousHost.RawOverlays.Count)
                 {
-                    previousHost.Overlays.RemoveAt(previousPosition);
+                    previousHost.RawOverlays.RemoveAt(previousPosition);
                 }
                 if (card == null)
                     card = new ClientCard(cardId, CardLocation.Overlay, 0, 0);
@@ -925,7 +925,7 @@ namespace WindBot.Game
                 currentHost = _duel.GetCard(currentControler, (CardLocation)overlayTargetLocation, currentSequence);
                 if (currentHost != null)
                 {
-                    currentHost.Overlays.Add(cardId);
+                    currentHost.RawOverlays.Add(cardId);
                 }
                 if (card != null)
                 {
@@ -959,11 +959,11 @@ namespace WindBot.Game
             ValidateBotDeckCount();
             Log?.Event("move", new { cardId, card, previousControler, previousLocation = originalLocation, previousSequence, previousPosition,
                 currentControler, currentLocation, currentSequence, currentPosition, reason },
-                Side(previousControler) + " " + Log.Label(card != null && card.Id != 0 ? card.Id : cardId) + " " +
+                Side(previousControler) + " " + Log.Label(card != null && card.RawId != 0 ? card.RawId : cardId) + " " +
                 MoveLocation(originalLocation, previousSequence, previousPosition, previousHost) + " -> " + Side(currentControler) + " " +
                 MoveLocation(currentLocation, currentSequence, currentPosition, currentHost) +
                 (currentMoveLocation == (int)CardLocation.Overlay ? "" : " " + (CardPosition)currentPosition));
-            if (Log != null && card != null && (currentLocation == (int)CardLocation.Deck || card.Id == 0))
+            if (Log != null && card != null && (currentLocation == (int)CardLocation.Deck || card.RawId == 0))
                 Log.Forget(new[] { card });
             _ai.OnMove(card, previousControler, previousMoveLocation, currentControler, currentMoveLocation);
         }
@@ -983,9 +983,9 @@ namespace WindBot.Game
             ClientCard card1 = _duel.GetCard(controler1, (CardLocation)location1, sequence1);
             ClientCard card2 = _duel.GetCard(controler2, (CardLocation)location2, sequence2);
             if (card1 == null || card2 == null) return;
-            Log?.Event("swap", new { card1, card2 }, "Swap " + Log.Label(card1.Id) + " / " + Log.Label(card2.Id));
-            int trackedCardId1 = cardId1 != 0 ? cardId1 : card1.Id;
-            int trackedCardId2 = cardId2 != 0 ? cardId2 : card2.Id;
+            Log?.Event("swap", new { card1, card2 }, "Swap " + Log.Label(card1.RawId) + " / " + Log.Label(card2.RawId));
+            int trackedCardId1 = cardId1 != 0 ? cardId1 : card1.RawId;
+            int trackedCardId2 = cardId2 != 0 ? cardId2 : card2.RawId;
             TrackDeckMove(trackedCardId1, controler1, location1, controler2, location2);
             TrackDeckMove(trackedCardId2, controler2, location2, controler1, location1);
             _duel.RemoveCard((CardLocation)location1, card1, controler1, sequence1);
@@ -1008,7 +1008,7 @@ namespace WindBot.Game
 
             ClientCard attackcard = _duel.GetCard(ca, (CardLocation)la, sa);
             ClientCard defendcard = _duel.GetCard(cd, (CardLocation)ld, sd);
-            Log?.Event("attack", new { attackcard, defendcard }, Side(ca) + " " + Log.Label(attackcard.Id) + " attacks " + (ld == 0 ? "directly" : Log.Label(defendcard?.Id ?? 0)));
+            Log?.Event("attack", new { attackcard, defendcard }, Side(ca) + " " + Log.Label(attackcard.RawId) + " attacks " + (ld == 0 ? "directly" : Log.Label(defendcard?.RawId ?? 0)));
             _duel.Fields[attackcard.Controller].BattlingMonster = attackcard;
             _duel.Fields[1 - attackcard.Controller].BattlingMonster = defendcard;
             _duel.Fields[1 - attackcard.Controller].UnderAttack = true;
@@ -1075,7 +1075,7 @@ namespace WindBot.Game
                     card.ClearEquipRelations();
                     card.ClearCardTargets();
                 }
-                Log?.Event("position", new { card, pp, cp }, Log.Label(card.Id) + " -> " + (CardPosition)cp);
+                Log?.Event("position", new { card, pp, cp }, Log.Label(card.RawId) + " -> " + (CardPosition)cp);
                 _ai.OnPosChange(card, pp, cp);
             }
         }
@@ -1088,7 +1088,7 @@ namespace WindBot.Game
             int pcs = packet.ReadSByte();
             int subs = packet.ReadSByte();
             ClientCard card = _duel.GetCard(pcc, pcl, pcs, subs);
-            if (card.Id == 0)
+            if (card.RawId == 0)
                 card.SetId(cardId);
             int cc = GetLocalPlayer(packet.ReadByte());
             int triggerLocation = packet.ReadByte();
@@ -1101,7 +1101,7 @@ namespace WindBot.Game
                 int expectedChainIndex = _duel.CurrentChain.Count + 1;
                 if (chainIndex != expectedChainIndex)
                     Log.Event("warning", new { code = "CHAIN_INDEX_MISMATCH", chainIndex, expectedChainIndex });
-                Log.Event("chain", new { stage = "build", chainIndex, card, cc, desc, pcl, pcs, triggerLocation, triggerSequence }, "C" + chainIndex + " " + Side(cc) + " " + Log.Label(card.Id));
+                Log.Event("chain", new { stage = "build", chainIndex, card, cc, desc, pcl, pcs, triggerLocation, triggerSequence }, "C" + chainIndex + " " + Side(cc) + " " + Log.Label(card.RawId));
             }
             _duel.LastChainLocation = (CardLocation)pcl;
             _ai.OnChaining(card, cc);
@@ -1288,7 +1288,7 @@ namespace WindBot.Game
                 /*int sseq = */packet.ReadByte();
                 ClientCard card = _duel.GetCard(player, (CardLocation)loc, seq);
                 if (card == null) continue;
-                Log?.Event("chain", new { stage = "target", card, chainIndex = currentChainIndex + 1 }, "Target " + Log.Label(card.Id));
+                Log?.Event("chain", new { stage = "target", card, chainIndex = currentChainIndex + 1 }, "Target " + Log.Label(card.RawId));
                 _duel.ChainTargets.Add(card);
                 _duel.LastChainTargets.Add(card);
                 _duel.ChainTargetOnly.Add(card);
@@ -1397,7 +1397,7 @@ namespace WindBot.Game
                         card = new ClientCard(id, loc, seq);
                 }
                 card.Controller = player;
-                if (card.Id == 0 || card.Location == CardLocation.Deck)
+                if (card.RawId == 0 || card.Location == CardLocation.Deck)
                     card.SetId(id);
                 if (isTribute)
                 {
@@ -1522,7 +1522,7 @@ namespace WindBot.Game
                         card = new ClientCard(id, loc, seq);
                 }
                 card.Controller = player;
-                if (card.Id == 0 || card.Location == CardLocation.Deck)
+                if (card.RawId == 0 || card.Location == CardLocation.Deck)
                     card.SetId(id);
                 Log?.Candidate("card", i, card, new { id, player, loc, seq, pos });
                 cards.Add(card);
@@ -1547,7 +1547,7 @@ namespace WindBot.Game
                 else
                     card = _duel.GetCard(player, loc, seq);
                 if (card == null) continue;
-                if (card.Id == 0 || card.Location == CardLocation.Deck)
+                if (card.RawId == 0 || card.Location == CardLocation.Deck)
                     card.SetId(id);
             }
 
@@ -1603,7 +1603,7 @@ namespace WindBot.Game
                 }
 
                 ClientCard card = _duel.GetCard(con, loc, seq, sseq);
-                if (card.Id == 0)
+                if (card.RawId == 0)
                     card.SetId(id);
 
                 Log?.Candidate("Activate", i, card, new { rawDesc, desc, flag, forced, id, con, loc, seq, sseq });
@@ -1691,7 +1691,7 @@ namespace WindBot.Game
                 return;
             }
             
-            if (card.Id == 0)
+            if (card.RawId == 0)
                 card.SetId(cardId);
 
             Log?.Request(Game.CurrentSTOCMessage, new { card, cardId, rawDesc, desc });
@@ -1870,7 +1870,7 @@ namespace WindBot.Game
                             card = new ClientCard(cardId, loc, seq);
                     }
                     card.Controller = player;
-                    if (cardId != 0 && card.Id != cardId)
+                    if (cardId != 0 && card.RawId != cardId)
                         card.SetId(cardId);
                     card.SelectSeq = i;
                     uint opParam = packet.ReadUInt32();
@@ -2254,7 +2254,7 @@ namespace WindBot.Game
             int currentSequence = packet.ReadSByte();
             int currentPosition = packet.ReadSByte();
             ClientCard card = _duel.GetCard(currentControler, (CardLocation)currentLocation, currentSequence);
-            Log?.Event("summon", new { kind = Game.CurrentSTOCMessage, card, code }, Game.CurrentSTOCMessage + " " + Log.Label(card?.Id ?? 0));
+            Log?.Event("summon", new { kind = Game.CurrentSTOCMessage, card, code }, Game.CurrentSTOCMessage + " " + Log.Label(card?.RawId ?? 0));
             _duel.SummoningCards.Add(card);
             _duel.LastSummonPlayer = currentControler;
         }
@@ -2291,7 +2291,7 @@ namespace WindBot.Game
             int currentSequence = packet.ReadSByte();
             int currentPosition = packet.ReadSByte();
             ClientCard card = _duel.GetCard(currentControler, (CardLocation)currentLocation, currentSequence);
-            Log?.Event("summon", new { kind = Game.CurrentSTOCMessage, card, code }, Game.CurrentSTOCMessage + " " + Log.Label(card?.Id ?? 0));
+            Log?.Event("summon", new { kind = Game.CurrentSTOCMessage, card, code }, Game.CurrentSTOCMessage + " " + Log.Label(card?.RawId ?? 0));
             _duel.SummoningCards.Add(card);
             _duel.LastSummonPlayer = currentControler;
             _ai.OnSpSummoning();
@@ -2322,7 +2322,7 @@ namespace WindBot.Game
                 int seq = packet.ReadByte();
                 ClientCard card = _duel.GetCard(player, (CardLocation)loc, seq);
                 if (cardId > 0) card.SetId(cardId);
-                Log?.Event("reveal", new { player, card }, Side(player) + " reveal " + Log.Label(card.Id));
+                Log?.Event("reveal", new { player, card }, Side(player) + " reveal " + Log.Label(card.RawId));
             }
         }
 
