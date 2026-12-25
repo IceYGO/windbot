@@ -3728,11 +3728,12 @@ namespace WindBot.Game.AI.Decks
                     {
                         return false;
                     }
-                    List<ClientCard> checkMaterialList = new List<ClientCard>(Bot.Graveyard.Where(c => c != null && c.IsMonster()).OrderBy(c => c.GetDefensePower())).ToList();
-                    checkMaterialList.AddRange(Bot.GetMonsters().OrderBy(c => c.GetDefensePower()));
-                    checkMaterialList.AddRange(Bot.Hand);
+                    List<ClientCard> checkMaterialList = Bot.GetGraveyardMonsters().OrderBy(c => c.GetDefensePower())
+                        .Concat(Bot.GetMonsters().OrderBy(c => c.GetDefensePower()))
+                        .Concat(Bot.Hand.Where(c => c.IsMonster()))
+                        .Where(c => !c.IsCode(cannotBeFusionMaterialIdList)).ToList();
                     ClientCard albaz = checkMaterialList.FirstOrDefault(c => c.CurrentCode == CardId.FallenOfAlbaz);
-                    ClientCard darkMonster = checkMaterialList.Where(c => c != albaz && c.HasAttribute(CardAttribute.Dark)).FirstOrDefault();
+                    ClientCard darkMonster = checkMaterialList.FirstOrDefault(c => c != albaz && c.HasAttribute(CardAttribute.Dark));
                     if (albaz == null || darkMonster == null) return false;
                     if (Bot.Hand.Count(c => c != albaz && c != darkMonster && !c.IsCode(CardId.BrandedInWhite)) == 0) return false;
 
@@ -4271,7 +4272,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool BrandedInRedActivate()
         {
-            ClientCard targetCard = BrandedInRedActivateCheck(true);
+            ClientCard targetCard = BrandedInRedActivateCheck(Card);
             if (targetCard != null)
             {
                 AI.SelectCard(targetCard);
@@ -4281,13 +4282,18 @@ namespace WindBot.Game.AI.Decks
             return false;
         }
 
-        public ClientCard BrandedInRedActivateCheck(bool updateMaterialList = false)
+        public ClientCard BrandedInRedActivateCheck(ClientCard activatingCard = null)
         {
             if (CheckWhetherNegated(true, true, CardType.Spell) || activatedCardIdList.Contains(CardId.BrandedInRed)) return null;
             if (Duel.CurrentChain.Any(c => c != null && c.Controller == 0 && c.IsCode(CardId.BlazingCartesiaTheVirtuous))) return null;
             if (Duel.CurrentChain.Any(c => c != null && c.Controller == 0 && c.IsCode(CardId.AlbionTheBrandedDragon))
                 && !Util.ChainContainPlayer(1)) return null;
             if (nadirActivated) return null;
+
+            bool updateMaterialList = activatingCard != null;
+            // 预评估时优先假设使用盖卡；从手牌发动时只扣除发动的那一张，同名副本仍可丢弃。
+            if (activatingCard == null && !Bot.HasInSpellZone(CardId.BrandedInRed))
+                activatingCard = Bot.Hand.FirstOrDefault(c => c.IsCode(CardId.BrandedInRed));
 
             List<ClientCard> materialList = Bot.MonsterZone.Where(c => c != null && c.Attack <= 2500 && !c.IsCode(cannotBeFusionMaterialIdList)).ToList();
             materialList.AddRange(Bot.Hand.Where(c => c.IsMonster()
@@ -4313,7 +4319,7 @@ namespace WindBot.Game.AI.Decks
                     foreach (ClientCard target in targetedList)
                     {
                         List<ClientCard> newMaterialList = new List<ClientCard>(materialList) { target };
-                        BrandedInRedFusionCheck(Bot.ExtraDeck, 0, newMaterialList, new List<ClientCard> { target }, out ClientCard _fusionTarget, out _);
+                        BrandedInRedFusionCheck(Bot.ExtraDeck, 0, newMaterialList, new List<ClientCard> { target }, out ClientCard _fusionTarget, out _, activatingCard);
                         if (_fusionTarget != null)
                         {
                             if (updateMaterialList) Logger.DebugWriteLine("Red prepare fusion 1: " + _fusionTarget.Name);
@@ -4339,7 +4345,7 @@ namespace WindBot.Game.AI.Decks
                         {
                             List<ClientCard> newMaterialList = new List<ClientCard>(materialList) { target };
                             BrandedInRedFusionCheck(Bot.ExtraDeck, 0, newMaterialList, chainTargetList,
-                                out ClientCard _fusionTarget, out List<ClientCard> usedMaterialList);
+                                out ClientCard _fusionTarget, out List<ClientCard> usedMaterialList, activatingCard);
 
                             if (_fusionTarget != null)
                             {
@@ -4369,7 +4375,7 @@ namespace WindBot.Game.AI.Decks
                 foreach (ClientCard target in graveTargetList)
                 {
                     List<ClientCard> newMaterialList = new List<ClientCard>(materialList) { target };
-                    BrandedInRedFusionCheck(Bot.ExtraDeck, CardId.LubellionTheSearingDragon, newMaterialList, new List<ClientCard> { target }, out ClientCard _fusionTarget, out _);
+                    BrandedInRedFusionCheck(Bot.ExtraDeck, CardId.LubellionTheSearingDragon, newMaterialList, new List<ClientCard> { target }, out ClientCard _fusionTarget, out _, activatingCard);
                     if (_fusionTarget != null)
                     {
                         return target;
@@ -4419,7 +4425,7 @@ namespace WindBot.Game.AI.Decks
         public void BrandedInRedFusionCheck(
             IList<ClientCard> canSummonList, int mustSummonId,
             List<ClientCard> materialList, List<ClientCard> mustMaterialList,
-            out ClientCard fusionTarget, out List<ClientCard> selectedFusionMaterialList)
+            out ClientCard fusionTarget, out List<ClientCard> selectedFusionMaterialList, ClientCard activatingCard = null)
         {
             fusionTarget = null;
             selectedFusionMaterialList = new List<ClientCard>();
@@ -4457,7 +4463,7 @@ namespace WindBot.Game.AI.Decks
                         (c) => !c.IsCode(cannotBeFusionMaterialIdList) && c.HasAttribute(CardAttribute.Dark)
                     },
                     (l) => !Bot.HasInMonstersZone(CardId.MirrorjadeTheIcebladeDragon, faceUp: true) && !Bot.HasInSpellZone(CardId.MirrorjadeTheIcebladeDragon, faceUp: true)
-                        && Bot.Hand.Count(c => !l.Contains(c)) > 0 && !activatedCardIdList.Contains(CardId.LubellionTheSearingDragon),
+                        && Bot.Hand.Any(c => c != activatingCard && !l.Contains(c)) && !activatedCardIdList.Contains(CardId.LubellionTheSearingDragon),
                     BrandedInRedUsing2SubFunc
                 ),
                 new Tuple<int, List<Func<ClientCard, bool>>, Func<List<ClientCard>, bool>,
