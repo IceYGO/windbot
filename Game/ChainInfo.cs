@@ -12,25 +12,22 @@ namespace WindBot.Game
         public int ActivatePlayer { get; private set; }
 
         /// <summary>
-        /// 发动时的原始卡号（ClientCard.RawId），用于查询对应版本的卡片数据、区分异画和记录日志。
+        /// The raw card ID (ClientCard.RawId) at activation.
+        /// Use it to look up the exact printing, distinguish alternate artworks, and log the card.
         /// </summary>
         public int ActivateRawId { get; private set; }
 
         /// <summary>
-        /// 发动卡对应的卡号，合并异画，保留规则同名卡各自的卡号。用于效果分支、脚本描述和效果使用记录。
+        /// The card ID used for effect logic, script descriptions, and usage tracking.
+        /// Alternate artworks share an ID, while distinct cards with the same name by rule retain their own IDs.
         /// </summary>
         public int ActivateId { get; private set; }
 
         /// <summary>
-        /// 发动时规则上的原本卡名对应的卡号，按数据库别名合并异画和规则同名卡，不受改名效果影响。主要用于墓穴的指名者等。
+        /// The code for the original name at activation, as used by Called by the Grave.
+        /// It resolves artwork and rule-name aliases and ignores name-changing effects.
         /// </summary>
-        public int ActivateOriginCode { get; private set; }
-
-        /// <summary>
-        /// 发动时的别名（ClientCard.Alias），可能反映改名效果。判断发动当时的卡名时取非零的 ActivateAlias，否则取 ActivateId。
-        /// 例如电子龙核在场上视为电子龙时，ActivateAlias 是电子龙的卡号，ActivateOriginCode 仍是电子龙核的卡号。
-        /// </summary>
-        public int ActivateAlias { get; private set; }
+        public int ActivateOriginalCodeRule { get; private set; }
 
         public int ActivateController { get; private set; }
         public int ActivatePosition { get; private set; }
@@ -58,8 +55,7 @@ namespace WindBot.Game
             ActivatePlayer = player;
             ActivateRawId = card.RawId;
             ActivateId = card.Id;
-            ActivateOriginCode = card.OriginCode;
-            ActivateAlias = card.Alias;
+            ActivateOriginalCodeRule = card.OriginalCodeRule;
             ActivateController = card.Controller;
             ActivatePosition = card.Position;
             ActivateSequence = card.Sequence;
@@ -105,19 +101,12 @@ namespace WindBot.Game
 
         public bool IsActivateCode(int id)
         {
-            return ActivateId == id || ActivateRawId == id;
+            return ActivateId == id;
         }
 
         public bool IsActivateCode(IList<int> ids)
         {
-            if (ids == null)
-                return false;
-            foreach (int id in ids)
-            {
-                if (IsActivateCode(id))
-                    return true;
-            }
-            return false;
+            return ids != null && ids.Contains(ActivateId);
         }
 
         public bool IsActivateCode(params int[] ids)

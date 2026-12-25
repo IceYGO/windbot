@@ -19,15 +19,15 @@ namespace YGOSharp.OCGWrapper
             return NamedCardsManager.GetCard(id);
         }
 
-        // 异画共用原版脚本，规则同名卡仍使用各自的脚本。
+        // Alternate artworks share the original script. Distinct cards treated as having the same name by rule keep their own scripts.
         public int NonAltartCode => IsAltartAlias(Id, Alias) ? Alias : Id;
 
-        public int OriginCode
+        public int OriginalCodeRule
         {
             get
             {
                 if (Alias <= 0) return Id;
-                // 异画的原版还可能有规则同名，例如 59128242 → 59128241 → 41463181。
+                // The original printing may itself have a rule-name alias, e.g. 59128242 -> 59128241 -> 41463181.
                 if (NonAltartCode != Id)
                 {
                     int ruleCode = Get(Alias)?.Alias ?? 0;
@@ -42,9 +42,9 @@ namespace YGOSharp.OCGWrapper
             return Get(cardId)?.NonAltartCode ?? cardId;
         }
 
-        public static int GetOriginCode(int cardId)
+        public static int GetOriginalCodeRule(int cardId)
         {
-            return Get(cardId)?.OriginCode ?? cardId;
+            return Get(cardId)?.OriginalCodeRule ?? cardId;
         }
 
         /// <summary>

@@ -1522,7 +1522,7 @@ namespace WindBot.Game.AI.Decks
                 // negate
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = GetCurrentChainOriginCode();
+                    int code = GetCurrentChainOriginalCodeRule();
                     if (code == 0) return false;
                     ClientCard graveTarget = DefaultGetCalledByTheGraveTarget(code);
                     if (graveTarget != null)
@@ -1548,7 +1548,7 @@ namespace WindBot.Game.AI.Decks
                             SelectSTPlace(null, true);
                         }
                         AI.SelectCard(cards);
-                        DefaultAddPendingChainNegation(Card, cards.OriginCode);
+                        DefaultAddPendingChainNegation(Card, cards.OriginalCodeRule);
                         return true;
                     }
                 }
@@ -1561,7 +1561,7 @@ namespace WindBot.Game.AI.Decks
                     {
                         enemyMonsters.Sort(CardContainer.CompareCardAttack);
                         enemyMonsters.Reverse();
-                        int code = enemyMonsters[0].OriginCode;
+                        int code = enemyMonsters[0].OriginalCodeRule;
                         AI.SelectCard(enemyMonsters[0]);
                         DefaultAddPendingChainNegation(Card, code);
                         return true;
@@ -1573,7 +1573,7 @@ namespace WindBot.Game.AI.Decks
             if (Duel.LastChainPlayer == 1) return false;
             List<ClientCard> targets = CheckDangerousCardinEnemyGrave(true);
             if (targets.Count() > 0) {
-                int code = targets[0].OriginCode;
+                int code = targets[0].OriginalCodeRule;
                 if (!(Card.Location == CardLocation.SpellZone))
                 {
                     SelectSTPlace(null, true);
@@ -1592,9 +1592,9 @@ namespace WindBot.Game.AI.Decks
             // negate 
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = GetCurrentChainOriginCode();
+                int code = GetCurrentChainOriginalCodeRule();
                 if (code == 0) return false;
-                if (Bot.HasInDeckByOriginCode(code))
+                if (Bot.HasInDeckByOriginalCodeRule(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
                     {

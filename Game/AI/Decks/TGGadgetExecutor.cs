@@ -214,8 +214,13 @@ namespace WindBot.Game.AI.Decks
                 return false;
             if (Card.IsCode(CardId.Pearl) && (power < 2400 || power >= Card.Attack))
                 return false;
-            if (Card.IsCode(CardId.Roach) && (power >= Card.Attack || Bot.HasInMonstersZone(CardId.Roach) || !Util.IsTurn1OrMain2()))
-                return false;
+            if (Card.IsCode(CardId.Roach))
+            {
+                if (power >= Card.Attack || Bot.HasInMonstersZone(CardId.Roach) || !Util.IsTurn1OrMain2())
+                    return false;
+                if (Duel.Phase == DuelPhase.Main2 && Bot.GetSpellCount() >= 2 && Duel.MainPhase.SpecialSummonableCards.Any(c => c.IsCode(CardId.Utopia)))
+                    return false;
+            }
             AI.SelectMaterials(materials);
             return true;
         }
@@ -243,12 +248,16 @@ namespace WindBot.Game.AI.Decks
         {
             if (Enemy.HasInMonstersZone(CardId.ThunderKing, true, false, true))
                 return false;
-            int[] picks = !Bot.HasInSpellZone(CardId.Offering) && !Bot.HasInHand(CardId.Offering)
+            int[] gadgets = { CardId.Green, CardId.Red, CardId.Yellow };
+            int[] picks = !Bot.HasInHandOrInSpellZone(CardId.Offering)
                 ? new[] { CardId.Offering, CardId.DarkHole, CardId.Green, CardId.Red, CardId.Yellow, CardId.Warning }
                 : new[] { CardId.DarkHole, CardId.Striker, CardId.Green, CardId.Red, CardId.Yellow, CardId.Reborn, CardId.Prison };
-            AI.SelectCard(picks.Concat(new[] { CardId.Reborn, CardId.Warning, CardId.Prison, CardId.MirrorForce, CardId.Torrential,
+            IEnumerable<int> priority = picks.Concat(new[] { CardId.Reborn, CardId.Warning, CardId.Prison, CardId.MirrorForce, CardId.Torrential,
                 CardId.Bottomless, CardId.Judgment, CardId.Typhoon, CardId.Striker, CardId.Warwolf, CardId.CyberDragon, CardId.Gorz,
-                CardId.Trunade, CardId.Avarice, CardId.Dustshoot, CardId.Duality, CardId.Offering }).Distinct().ToList());
+                CardId.Trunade, CardId.Avarice, CardId.Dustshoot, CardId.Duality, CardId.Offering }).Distinct();
+            if (Bot.HasInHand(gadgets))
+                priority = priority.OrderBy(id => gadgets.Contains(id));
+            AI.SelectCard(priority.ToList());
             return true;
         }
 

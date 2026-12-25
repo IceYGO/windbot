@@ -544,7 +544,7 @@ namespace WindBot.Game.AI.Decks
             // select non-exosister or effecte used's exosister first
             // never use martha first
             List<ClientCard> sortMaterialList = materialList.Where(card => 
-                (card?.Data != null && !card.HasSetcode(SetcodeExosister)) || (exosisterTransformEffectList.Contains(card.Id) && !card.IsOriginalCode(CardId.ExosisterMartha))).ToList();
+                (card?.Data != null && !card.HasSetcode(SetcodeExosister)) || (exosisterTransformEffectList.Contains(card.Id) && !card.IsCode(CardId.ExosisterMartha))).ToList();
             sortMaterialList.Sort(CardContainer.CompareCardAttack);
             foreach (ClientCard card in sortMaterialList)
             {
@@ -556,7 +556,7 @@ namespace WindBot.Game.AI.Decks
                 }
             }
 
-            List<ClientCard> valuableMaterialList = materialList.Where(card => card.IsOriginalCode(CardId.ExosisterMartha) || !exosisterTransformEffectList.Contains(card.Id)).ToList();
+            List<ClientCard> valuableMaterialList = materialList.Where(card => card.IsCode(CardId.ExosisterMartha) || !exosisterTransformEffectList.Contains(card.Id)).ToList();
             valuableMaterialList.Sort(CardContainer.CompareCardAttack);
             foreach (ClientCard card in valuableMaterialList)
             {
@@ -1020,7 +1020,7 @@ namespace WindBot.Game.AI.Decks
                 // negate
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = GetCurrentChainOriginCode();
+                    int code = GetCurrentChainOriginalCodeRule();
                     if (code == 0) return false;
                     if (!DefaultShouldNegateLastChain()) return false;
                     if (code == _CardId.MaxxC && CheckAtAdvantage())
@@ -1047,10 +1047,10 @@ namespace WindBot.Game.AI.Decks
                 // banish target
                 foreach (ClientCard cards in Enemy.Graveyard)
                 {
-                    if (Duel.ChainTargets.Contains(cards))
+                    if (Duel.ChainTargets.Contains(cards) && cards.IsMonster())
                     {
                         AI.SelectCard(cards);
-                        DefaultAddPendingChainNegation(Card, cards.OriginCode);
+                        DefaultAddPendingChainNegation(Card, cards.OriginalCodeRule);
                         return true;
                     }
                 }
@@ -1063,7 +1063,7 @@ namespace WindBot.Game.AI.Decks
                     {
                         enemyMonsters.Sort(CardContainer.CompareCardAttack);
                         enemyMonsters.Reverse();
-                        int code = enemyMonsters[0].OriginCode;
+                        int code = enemyMonsters[0].OriginalCodeRule;
                         AI.SelectCard(enemyMonsters[0]);
                         DefaultAddPendingChainNegation(Card, code);
                         return true;
@@ -1075,7 +1075,7 @@ namespace WindBot.Game.AI.Decks
             if (Duel.LastChainPlayer == 1) return false;
             List<ClientCard> targets = CheckDangerousCardinEnemyGrave(true);
             if (targets.Count() > 0) {
-                int code = targets[0].OriginCode;
+                int code = targets[0].OriginalCodeRule;
                 if (!(Card.Location == CardLocation.SpellZone))
                 {
                     SelectSTPlace(null, true);

@@ -295,11 +295,16 @@ namespace WindBot.Game
             return SpellZone[5];
         }
 
-        // 抹杀之指名者可以除外规则上同名的另一张卡，普通的指定卡检索只接受原卡和异画。
-        public bool HasInDeckByOriginCode(int originCode)
+        public bool HasInDeckByOriginalCodeRule(int originalCodeRule)
         {
-            return originCode > 0 && CanQueryDeck() && _deckCardCounts.Any(pair =>
-                pair.Value > 0 && NamedCard.GetOriginCode(pair.Key) == originCode);
+            return GetCardCountInDeckByOriginalCodeRule(originalCodeRule) > 0;
+        }
+
+        public int GetCardCountInDeckByOriginalCodeRule(int originalCodeRule)
+        {
+            if (originalCodeRule <= 0 || !CanQueryDeck()) return 0;
+            return _deckCardCounts.Where(pair => pair.Value > 0 && NamedCard.GetOriginalCodeRule(pair.Key) == originalCodeRule)
+                .Sum(pair => pair.Value);
         }
 
         public bool HasInDeck(int cardId)

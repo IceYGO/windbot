@@ -1,3 +1,4 @@
+using YGOSharp.OCGWrapper;
 using YGOSharp.OCGWrapper.Enums;
 using System.Collections.Generic;
 using System.Linq;
@@ -1844,7 +1845,7 @@ namespace WindBot.Game.AI.Decks
                 // negate
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = GetCurrentChainOriginCode();
+                    int code = GetCurrentChainOriginalCodeRule();
                     if (code == 0) return false;
                     ClientCard graveTarget = DefaultGetCalledByTheGraveTarget(code);
                     if (graveTarget != null)
@@ -1870,7 +1871,7 @@ namespace WindBot.Game.AI.Decks
                             SelectSTPlace(null, true);
                         }
                         AI.SelectCard(cards);
-                        DefaultAddPendingChainNegation(Card, cards.OriginCode);
+                        DefaultAddPendingChainNegation(Card, cards.OriginalCodeRule);
                         return true;
                     }
                 }
@@ -1884,7 +1885,7 @@ namespace WindBot.Game.AI.Decks
                         enemyMonsters.Sort(CardContainer.CompareCardAttack);
                         enemyMonsters.Reverse();
                         AI.SelectCard(enemyMonsters);
-                        DefaultAddPendingChainNegation(Card, enemyMonsters[0].OriginCode);
+                        DefaultAddPendingChainNegation(Card, enemyMonsters[0].OriginalCodeRule);
                         return true;
                     }
                 }
@@ -1899,7 +1900,7 @@ namespace WindBot.Game.AI.Decks
                     SelectSTPlace(null, true);
                 }
                 AI.SelectCard(targets);
-                DefaultAddPendingChainNegation(Card, targets[0].OriginCode);
+                DefaultAddPendingChainNegation(Card, targets[0].OriginalCodeRule);
                 return true;
             }
 
@@ -1912,11 +1913,11 @@ namespace WindBot.Game.AI.Decks
             // negate 
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = GetCurrentChainOriginCode();
+                int code = GetCurrentChainOriginalCodeRule();
                 if (code == 0) return false;
                 // do not negate black witch
                 if (code == CardId.DiabellstarTheBlackWitch) return false;
-                if (Bot.HasInDeckByOriginCode(code))
+                if (Bot.HasInDeckByOriginalCodeRule(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
                     {

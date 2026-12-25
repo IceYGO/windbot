@@ -526,7 +526,7 @@ namespace WindBot.Game.AI.Decks
                                 }
                             }
                             List<CardLocation> locList = new List<CardLocation> { CardLocation.Grave, CardLocation.Deck };
-                            if (Bot.HasInGraveyard(CardId.RindbrummTheStrikingDragon) && cards.Where(c => c.IsOriginalCode(CardId.FallenOfAlbaz) && c.Location == CardLocation.Grave).Count() == 1)
+                            if (Bot.HasInGraveyard(CardId.RindbrummTheStrikingDragon) && cards.Where(c => c.Id == CardId.FallenOfAlbaz && c.Location == CardLocation.Grave).Count() == 1)
                             {
                                 locList = new List<CardLocation> { CardLocation.Deck, CardLocation.Grave };
                             }
@@ -534,7 +534,7 @@ namespace WindBot.Game.AI.Decks
                             {
                                 foreach (CardLocation loc in locList)
                                 {
-                                    ClientCard target = cards.FirstOrDefault(c => c.IsOriginalCode(checkId) && c.Location == loc);
+                                    ClientCard target = cards.FirstOrDefault(c => c.Id == checkId && c.Location == loc);
                                     if (target != null)
                                     {
                                         return Util.CheckSelectCount(new List<ClientCard> { target }, cards, min, max);
@@ -547,11 +547,11 @@ namespace WindBot.Game.AI.Decks
                         case CardId.BrandedInHighSpirits:
                             checkDict = new Dictionary<int, Func<bool>>{
                                 {CardId.TriBrigadeMercourier, () => Bot.GetMonsters().Any(c => c.IsFaceup() && c.IsCode(albazFusionMonster))
-                                    || (Bot.HasInMonstersZone(CardId.BlazingCartesiaTheVirtuous) && Bot.HasInHandOrHasInMonstersZone(CardId.FallenOfAlbaz))},
+                                    || (Bot.HasInMonstersZone(CardId.BlazingCartesiaTheVirtuous) && Bot.Hand.Concat(Bot.MonsterZone).Any(c => c?.CurrentCode == CardId.FallenOfAlbaz))},
                                 {CardId.SpringansKitt, () => CheckWhetherCanSummon() && !activatedCardIdList.Contains(CardId.SpringansKitt + 1) },
                                 {CardId.FallenOfAlbaz, () => (CheckWhetherCanSummon() && CheckAlbazFusion()) || Bot.HasInMonstersZone(CardId.BlazingCartesiaTheVirtuous) },
                                 {CardId.GuidingQuemTheVirtuous, () => CheckWhetherCanSummon() },
-                                {CardId.BlazingCartesiaTheVirtuous, () => CheckWhetherCanSummon() || (!CheckShouldNoMoreSpSummon(CardLocation.Hand) && Bot.HasInMonstersZoneOrInGraveyard(CardId.FallenOfAlbaz))},
+                                {CardId.BlazingCartesiaTheVirtuous, () => CheckWhetherCanSummon() || (!CheckShouldNoMoreSpSummon(CardLocation.Hand) && Bot.MonsterZone.Concat(Bot.Graveyard).Any(c => c?.CurrentCode == CardId.FallenOfAlbaz))},
                                 {CardId.AlbionTheShroudedDragon, () => !DefaultCheckWhetherBotWillBeBanished(CardType.Spell | CardType.Trap, CardLocation.Hand | CardLocation.Deck) && !activatedCardIdList.Contains(CardId.AlbionTheShroudedDragon) },
                             };
                             break;
@@ -573,6 +573,16 @@ namespace WindBot.Game.AI.Decks
                             return Util.CheckSelectCount(new List<ClientCard> { target }, cards, min, max);
                         }
                     }
+                }
+
+                // 已选素材可能还在手牌中。神炎龙需要另留一张手牌支付代价，只有不存在其他合法选择时才用掉它。
+                if (hint == HintMsg.FusionMaterial && fusionTarget != null && fusionTarget.IsCode(CardId.LubellionTheSearingDragon)
+                    && currentSolvingChain.IsActivateCode(CardId.BrandedInWhite, CardId.BrandedFusion, CardId.BrandedInRed, CardId.AlbionTheBrandedDragon, CardId.BlazingCartesiaTheVirtuous)
+                    && Bot.Hand.Count(c => !selectedFusionMaterial.Contains(c)) == 1)
+                {
+                    List<ClientCard> nonHandMaterials = cards.Where(c => c.Location != CardLocation.Hand).ToList();
+                    if (nonHandMaterials.Count > 0 && nonHandMaterials.Count >= min)
+                        cards = nonHandMaterials;
                 }
 
                 switch (currentSolvingChain.ActivateId)
@@ -678,19 +688,16 @@ namespace WindBot.Game.AI.Decks
                                 )
                             );
 
-                            if (cartesiaSummonGoal > 0)
+                            ClientCard target;
+                            List<ClientCard> plannedMaterials;
+                            BlazingCartesiaTheVirtuousFusionCheck(cards, cartesiaSummonGoal, materialList, cartesiaMaterialList, out target, out plannedMaterials);
+                            if (target == null && cartesiaSummonGoal > 0)
+                                BlazingCartesiaTheVirtuousFusionCheck(cards, 0, materialList, cartesiaMaterialList, out target, out plannedMaterials);
+                            if (target != null)
                             {
-                                BlazingCartesiaTheVirtuousFusionCheck(cards, cartesiaSummonGoal, materialList, cartesiaMaterialList, out ClientCard _fusionTarget1, out _);
-                                if (_fusionTarget1 != null)
-                                {
-                                    fusionTarget = _fusionTarget1;
-                                    return Util.CheckSelectCount(new List<ClientCard> { fusionTarget }, cards, min, max);
-                                }
-                            }
-                            BlazingCartesiaTheVirtuousFusionCheck(cards, 0, materialList, cartesiaMaterialList, out ClientCard _fusionTarget2, out _);
-                            if (_fusionTarget2 != null)
-                            {
-                                fusionTarget = _fusionTarget2;
+                                fusionTarget = target;
+                                if (fusionTarget.IsCode(CardId.LubellionTheSearingDragon))
+                                    cartesiaMaterialList = plannedMaterials;
                                 return Util.CheckSelectCount(new List<ClientCard> { fusionTarget }, cards, min, max);
                             }
 
@@ -745,7 +752,7 @@ namespace WindBot.Game.AI.Decks
                             {
                                 if (Bot.HasInDeck(CardId.BlazingCartesiaTheVirtuous))
                                 {
-                                    ClientCard lulu = cards.FirstOrDefault(c => c.IsOriginalCode(CardId.DespianLuluwalilith));
+                                    ClientCard lulu = cards.FirstOrDefault(c => c.Id == CardId.DespianLuluwalilith);
                                     if (lulu != null)
                                     {
                                         return Util.CheckSelectCount(new List<ClientCard> { lulu }, cards, min, max);
@@ -753,7 +760,7 @@ namespace WindBot.Game.AI.Decks
                                 }
                                 if (!Bot.MonsterZone.Any(c => c != null && c.HasType(CardType.Fusion)) && Bot.HasInDeck(CardId.SpringansKitt))
                                 {
-                                    ClientCard ironDragon = cards.FirstOrDefault(c => c.IsOriginalCode(CardId.SprindTheIrondashDragon));
+                                    ClientCard ironDragon = cards.FirstOrDefault(c => c.Id == CardId.SprindTheIrondashDragon);
                                     if (ironDragon != null)
                                     {
                                         return Util.CheckSelectCount(new List<ClientCard> { ironDragon }, cards, min, max);
@@ -829,12 +836,12 @@ namespace WindBot.Game.AI.Decks
                                 foreach (CardLocation loc in new[] { CardLocation.Grave, CardLocation.Hand, CardLocation.MonsterZone })
                                 {
                                     List<ClientCard> cardsInLoc = cards.Where(c => c.Location == loc).OrderBy(c => c.GetDefensePower()).ToList();
-                                    int banishedAlbazCount = Bot.Banished.Where(c => c.IsOriginalCode(CardId.FallenOfAlbaz)).Count();
-                                    banishedAlbazCount += selectedFusionMaterial.Where(c => c.IsOriginalCode(CardId.FallenOfAlbaz)).Count();
+                                    int banishedAlbazCount = Bot.Banished.Where(c => c.Id == CardId.FallenOfAlbaz).Count();
+                                    banishedAlbazCount += selectedFusionMaterial.Where(c => c.Id == CardId.FallenOfAlbaz).Count();
                                     foreach (ClientCard target in cardsInLoc)
                                     {
                                         // keep albaz
-                                        if (target.IsOriginalCode(CardId.FallenOfAlbaz) && banishedAlbazCount > 0)
+                                        if (target.Id == CardId.FallenOfAlbaz && banishedAlbazCount > 0)
                                         {
                                             continue;
                                         }
@@ -908,7 +915,7 @@ namespace WindBot.Game.AI.Decks
                                 {
                                     foreach (CardLocation loc in new[] { CardLocation.Grave, CardLocation.MonsterZone, CardLocation.Hand })
                                     {
-                                        ClientCard albaz = cards.Where(c => c.IsCode(CardId.FallenOfAlbaz)).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
+                                        ClientCard albaz = cards.Where(c => c.Location == loc && c.CurrentCode == CardId.FallenOfAlbaz).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
                                         if (albaz != null)
                                         {
                                             selectedFusionMaterial.Add(albaz);
@@ -918,7 +925,7 @@ namespace WindBot.Game.AI.Decks
                                 }
                                 else
                                 {
-                                    if (fusionTarget.IsOriginalCode(CardId.AlbaLenatusTheAbyssDragon) && cancelable)
+                                    if (fusionTarget.Id == CardId.AlbaLenatusTheAbyssDragon && cancelable)
                                     {
                                         return null;
                                     }
@@ -957,6 +964,18 @@ namespace WindBot.Game.AI.Decks
                     case CardId.BrandedFusion:
                         if (hint == HintMsg.SpSummon)
                         {
+                            // 仅剩的手牌可能就是唯一的阿不思，必须在选融合怪兽时预留弃牌。
+                            bool canKeepDiscard = Bot.Hand.Count > 0;
+                            if (Bot.Hand.Count == 1 || Bot.Hand.Count == 2)
+                            {
+                                List<ClientCard> fieldMaterials = Bot.GetMonsters().Where(c => !c.IsCode(cannotBeFusionMaterialIdList)).ToList();
+                                int albazCount = Bot.GetCardCountInDeckByOriginalCodeRule(CardId.FallenOfAlbaz);
+                                int darkCount = albazCount + Bot.GetCardCountInDeck(new[] { CardId.DespianTragedy, CardId.BystialSaronir,
+                                    CardId.AlbionTheShroudedDragon, CardId.AluberTheJesterOfDespia, CardId.TriBrigadeMercourier, CardId.SpringansKitt })
+                                    + fieldMaterials.Count(c => c.HasAttribute(CardAttribute.Dark));
+                                canKeepDiscard = darkCount + Bot.Hand.Count >= 3
+                                    && (Bot.Hand.Count > 1 || albazCount > 0 || fieldMaterials.Any(c => c.CurrentCode == CardId.FallenOfAlbaz));
+                            }
                             Dictionary<int, Func<bool>> brandedFusionCheckDict = new Dictionary<int, Func<bool>>
                             {
                                 {CardId.TitanikladTheAshDragon, () => Enemy.HasInMonstersZone(CardId.KashtiraAriseHeart) },
@@ -968,7 +987,7 @@ namespace WindBot.Game.AI.Decks
                                     checkFlag |= Bot.GetMonsters().Any(c => c.GetDefensePower() <= 1800 && c.HasAttribute(CardAttribute.Dark) && !c.IsCode(cannotBeFusionMaterialIdList));
                                     return checkFlag;
                                 } },
-                                {CardId.LubellionTheSearingDragon, () => !DefaultWouldCardBeNegatedOnField(CardId.LubellionTheSearingDragon) && Bot.Hand.Count > 0 },
+                                {CardId.LubellionTheSearingDragon, () => canKeepDiscard && !DefaultWouldCardBeNegatedOnField(CardId.LubellionTheSearingDragon) },
                                 {CardId.MirrorjadeTheIcebladeDragon, () => Bot.HasInMonstersZone(new List<int>{
                                     CardId.GranguignolTheDuskDragon, CardId.AlbionTheBrandedDragon, CardId.LubellionTheSearingDragon}) }
                             };
@@ -982,6 +1001,13 @@ namespace WindBot.Game.AI.Decks
                                     return Util.CheckSelectCount(new List<ClientCard> { target }, cards, min, max);
                                 }
                             }
+                            if (!canKeepDiscard)
+                            {
+                                fusionTarget = cards.FirstOrDefault(c => c.IsCode(CardId.AlbionTheBrandedDragon))
+                                    ?? cards.FirstOrDefault(c => !c.IsCode(CardId.LubellionTheSearingDragon));
+                                if (fusionTarget != null)
+                                    return Util.CheckSelectCount(new List<ClientCard> { fusionTarget }, cards, min, max);
+                            }
                         }
                         if (hint == HintMsg.FusionMaterial)
                         {
@@ -990,7 +1016,7 @@ namespace WindBot.Game.AI.Decks
                             {
                                 foreach (CardLocation loc in new[] { CardLocation.Deck, CardLocation.Hand, CardLocation.MonsterZone })
                                 {
-                                    ClientCard target = cards.FirstOrDefault(c => c.IsOriginalCode(CardId.FallenOfAlbaz) && c.Location == loc);
+                                    ClientCard target = cards.FirstOrDefault(c => c.CurrentCode == CardId.FallenOfAlbaz && c.Location == loc);
                                     if (target != null)
                                     {
                                         selectedFusionMaterial.Add(target);
@@ -1027,6 +1053,11 @@ namespace WindBot.Game.AI.Decks
                                         }
                                     }
                                 }
+                                if (fusionTarget.IsCode(CardId.LubellionTheSearingDragon) && cards.Count > 0)
+                                {
+                                    selectedFusionMaterial.Add(cards[0]);
+                                    return Util.CheckSelectCount(new List<ClientCard> { cards[0] }, cards, min, max);
+                                }
                             }
                         }
                         break;
@@ -1060,17 +1091,17 @@ namespace WindBot.Game.AI.Decks
                         {
                             if (Duel.Phase == DuelPhase.End && Bot.HasInMonstersZone(CardId.GuidingQuemTheVirtuous))
                             {
-                                ClientCard cartesia = cards.FirstOrDefault(c => c.IsOriginalCode(CardId.BlazingCartesiaTheVirtuous));
+                                ClientCard cartesia = cards.FirstOrDefault(c => c.Id == CardId.BlazingCartesiaTheVirtuous);
                                 if (cartesia != null)
                                 {
                                     fusionTarget = cartesia;
                                     return Util.CheckSelectCount(new List<ClientCard> { cartesia }, cards, min, max);
                                 }
                             }
-                            bool activatingShroudedFlag = Duel.CurrentChain.Any(c => c.IsOriginalCode(CardId.AlbionTheShroudedDragon) && c.Location == CardLocation.Hand);
+                            bool activatingShroudedFlag = Duel.CurrentChain.Any(c => c.Id == CardId.AlbionTheShroudedDragon && c.Location == CardLocation.Hand);
                             if (activatingShroudedFlag)
                             {
-                                ClientCard shrouded = cards.FirstOrDefault(c => c.IsOriginalCode(CardId.AlbionTheShroudedDragon));
+                                ClientCard shrouded = cards.FirstOrDefault(c => c.Id == CardId.AlbionTheShroudedDragon);
                                 if (shrouded != null)
                                 {
                                     fusionTarget = shrouded;
@@ -1083,7 +1114,7 @@ namespace WindBot.Game.AI.Decks
                             };
                             foreach (int discardId in discardIdList)
                             {
-                                ClientCard target = cards.FirstOrDefault(c => c.IsOriginalCode(discardId));
+                                ClientCard target = cards.FirstOrDefault(c => c.Id == discardId);
                                 if (target != null)
                                 {
                                     // lubellion check
@@ -1106,8 +1137,8 @@ namespace WindBot.Game.AI.Decks
                             };
                             foreach (int discardId in discardIdList)
                             {
-                                if (sendToGYThisTurn.Any(c => c.IsOriginalCode(discardId))) continue;
-                                ClientCard target = cards.FirstOrDefault(c => c.IsOriginalCode(discardId));
+                                if (sendToGYThisTurn.Any(c => c.Id == discardId)) continue;
+                                ClientCard target = cards.FirstOrDefault(c => c.Id == discardId);
                                 if (target != null)
                                 {
                                     return Util.CheckSelectCount(new List<ClientCard> { target }, cards, min, max);
@@ -1151,10 +1182,13 @@ namespace WindBot.Game.AI.Decks
                                 )
                             );
 
-                            BrandedInRedFusionCheck(cards, 0, materialList, brandedInRedMaterialList, out ClientCard _fusionTarget, out _);
+                            List<ClientCard> plannedMaterials;
+                            BrandedInRedFusionCheck(cards, 0, materialList, brandedInRedMaterialList, out ClientCard _fusionTarget, out plannedMaterials);
                             if (_fusionTarget != null)
                             {
                                 fusionTarget = _fusionTarget;
+                                if (fusionTarget.IsCode(CardId.LubellionTheSearingDragon))
+                                    brandedInRedMaterialList = plannedMaterials;
                                 return Util.CheckSelectCount(new List<ClientCard> { fusionTarget }, cards, min, max);
                             }
 
@@ -1209,7 +1243,7 @@ namespace WindBot.Game.AI.Decks
                                 {
                                     foreach (int checkId in targetIdList)
                                     {
-                                        ClientCard target = chainedList.FirstOrDefault(c => c.IsOriginalCode(checkId));
+                                        ClientCard target = chainedList.FirstOrDefault(c => c.Id == checkId);
                                         if (target != null)
                                         {
                                             return Util.CheckSelectCount(new List<ClientCard> { target }, cards, min, max);
@@ -1277,7 +1311,7 @@ namespace WindBot.Game.AI.Decks
                     case CardId.AlbionTheSanctifireDragon:
                         if (hint == Util.GetStringId(CardId.AlbionTheSanctifireDragon, 1))
                         {
-                            ClientCard albaz = cards.FirstOrDefault(c => c.IsOriginalCode(CardId.FallenOfAlbaz));
+                            ClientCard albaz = cards.FirstOrDefault(c => c.Id == CardId.FallenOfAlbaz);
                             if (albaz != null && CheckAlbazFusion())
                             {
                                 return Util.CheckSelectCount(new List<ClientCard> { albaz }, cards, min, max);
@@ -1370,7 +1404,7 @@ namespace WindBot.Game.AI.Decks
                                 List<Func<ClientCard, bool>> furiousFuncList = new List<Func<ClientCard, bool>>
                             {
                                 (c) => c.IsFaceup() && c.Location == CardLocation.Removed && c.IsCode(CardId.AlbionTheBrandedDragon),
-                                (c) => c.IsFaceup() && c.Location == CardLocation.Removed && c.IsCode(CardId.FallenOfAlbaz),
+                                (c) => c.IsFaceup() && c.Location == CardLocation.Removed && c.CurrentCode == CardId.FallenOfAlbaz,
                                 (c) => c.Location == CardLocation.Grave && c.IsCode(CardId.AlbionTheBrandedDragon) && !CheckWhetherShouldKeepInGrave(c),
                                 (c) => c.IsFaceup() && c.Location == CardLocation.Removed && c.IsCode(CardId.TitanikladTheAshDragon),
                                 (c) => c.IsFaceup() && c.Location == CardLocation.Removed,
@@ -1400,7 +1434,7 @@ namespace WindBot.Game.AI.Decks
                             };
                             if (selectedFusionMaterial.Count == 0)
                             {
-                                if (fusionTarget.IsOriginalCode(CardId.DespianQuaeritis))
+                                if (fusionTarget.Id == CardId.DespianQuaeritis)
                                 {
                                     foreach (Func<ClientCard, bool> func in funcList)
                                     {
@@ -1416,7 +1450,7 @@ namespace WindBot.Game.AI.Decks
                                 {
                                     foreach (Func<ClientCard, bool> func in funcList)
                                     {
-                                        List<ClientCard> cardsWithFunc = cards.Where(c => func(c) && c.IsCode(CardId.FallenOfAlbaz)).OrderBy(c => c.GetDefensePower()).ToList();
+                                        List<ClientCard> cardsWithFunc = cards.Where(c => func(c) && c.CurrentCode == CardId.FallenOfAlbaz).OrderBy(c => c.GetDefensePower()).ToList();
                                         if (cardsWithFunc.Count > 0)
                                         {
                                             selectedFusionMaterial.Add(cardsWithFunc[0]);
@@ -1447,7 +1481,7 @@ namespace WindBot.Game.AI.Decks
                                     return Util.CheckSelectCount(cardsWithFunc, cards, min, max);
                                 }
                             }
-                            if (fusionTarget.IsOriginalCode(CardId.AlbaLenatusTheAbyssDragon) && cancelable)
+                            if (fusionTarget.Id == CardId.AlbaLenatusTheAbyssDragon && cancelable)
                             {
                                 return null;
                             }
@@ -1475,7 +1509,7 @@ namespace WindBot.Game.AI.Decks
 
                             foreach (KeyValuePair<int, Func<bool>> pair in checkDict)
                             {
-                                ClientCard target = cards.FirstOrDefault(c => c.IsOriginalCode(pair.Key));
+                                ClientCard target = cards.FirstOrDefault(c => c.Id == pair.Key);
                                 if (target != null && pair.Value())
                                 {
                                     return Util.CheckSelectCount(new List<ClientCard> { target }, cards, min, max);
@@ -1561,7 +1595,7 @@ namespace WindBot.Game.AI.Decks
                             };
                             foreach (KeyValuePair<int, Func<bool>> pair in checkDict)
                             {
-                                ClientCard target = cards.FirstOrDefault(c => c.IsOriginalCode(pair.Key));
+                                ClientCard target = cards.FirstOrDefault(c => c.Id == pair.Key);
                                 if (target != null && pair.Value())
                                 {
                                     return Util.CheckSelectCount(new List<ClientCard> { target }, cards, min, max);
@@ -1619,12 +1653,12 @@ namespace WindBot.Game.AI.Decks
                                 foreach (CardLocation loc in new[] { CardLocation.Grave, CardLocation.Hand, CardLocation.MonsterZone })
                                 {
                                     List<ClientCard> cardsInLoc = cards.Where(c => c.Location == loc).OrderBy(c => c.GetDefensePower()).ToList();
-                                    int banishedAlbazCount = Bot.Banished.Where(c => c.IsOriginalCode(CardId.FallenOfAlbaz)).Count();
-                                    banishedAlbazCount += selectedFusionMaterial.Where(c => c.IsOriginalCode(CardId.FallenOfAlbaz)).Count();
+                                    int banishedAlbazCount = Bot.Banished.Where(c => c.Id == CardId.FallenOfAlbaz).Count();
+                                    banishedAlbazCount += selectedFusionMaterial.Where(c => c.Id == CardId.FallenOfAlbaz).Count();
                                     foreach (ClientCard target in cardsInLoc)
                                     {
                                         // keep albaz
-                                        if (target.IsOriginalCode(CardId.FallenOfAlbaz) && banishedAlbazCount > 0)
+                                        if (target.Id == CardId.FallenOfAlbaz && banishedAlbazCount > 0)
                                         {
                                             continue;
                                         }
@@ -1690,7 +1724,7 @@ namespace WindBot.Game.AI.Decks
                                 {
                                     foreach (CardLocation loc in new[] { CardLocation.Grave, CardLocation.MonsterZone, CardLocation.Hand })
                                     {
-                                        ClientCard albaz = cards.Where(c => c.IsCode(CardId.FallenOfAlbaz) && c.Location == loc).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
+                                        ClientCard albaz = cards.Where(c => c.CurrentCode == CardId.FallenOfAlbaz && c.Location == loc).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
                                         if (albaz != null)
                                         {
                                             selectedFusionMaterial.Add(albaz);
@@ -1700,7 +1734,7 @@ namespace WindBot.Game.AI.Decks
                                 }
                                 else
                                 {
-                                    if (fusionTarget.IsOriginalCode(CardId.AlbaLenatusTheAbyssDragon) && cancelable)
+                                    if (fusionTarget.Id == CardId.AlbaLenatusTheAbyssDragon && cancelable)
                                     {
                                         return null;
                                     }
@@ -1730,9 +1764,9 @@ namespace WindBot.Game.AI.Decks
                             {
                                 {CardId.BrandedInHighSpirits, () => Bot.HasInMonstersZone(CardId.GuidingQuemTheVirtuous) && BrandedInHighSpiritsActivateCheck() },
                                 {CardId.BrightestBlazingBrandedKing, () => Bot.MonsterZone.Any(c => c != null && c.IsFaceup() && c.IsCode(albazFusionMonster)) },
-                                {CardId.BrandedInRed, () => Bot.Graveyard.Any(c => c != null && (c.HasSetcode(SetcodeDespain) || c.IsCode(CardId.FallenOfAlbaz))) },
+                                {CardId.BrandedInRed, () => Bot.Graveyard.Any(c => c != null && (c.HasSetcode(SetcodeDespain) || c.CurrentCode == CardId.FallenOfAlbaz)) },
                                 {CardId.BrandedRetribution, () => Bot.Graveyard.Where(c => c != null && c.IsCode(albazFusionMonster)).Count() > 1 },
-                                {CardId.BrandedFusion, () => Bot.HasInDeck(CardId.FallenOfAlbaz) },
+                                {CardId.BrandedFusion, () => Bot.HasInDeckByOriginalCodeRule(CardId.FallenOfAlbaz) },
                                 {CardId.BrandedBeast, () => Bot.MonsterZone.Any(c => c != null && c.IsFaceup() && c.HasSetcode(SetcodeBystial)) },
                                 {CardId.BrandedLost, () => true },
                                 {CardId.BrandedInWhite, () => true }
@@ -1740,7 +1774,7 @@ namespace WindBot.Game.AI.Decks
 
                             foreach (KeyValuePair<int, Func<bool>> pair in checkDict)
                             {
-                                ClientCard target = cards.FirstOrDefault(c => c.IsOriginalCode(pair.Key));
+                                ClientCard target = cards.FirstOrDefault(c => c.Id == pair.Key);
                                 if (target != null && pair.Value())
                                 {
                                     fusionTarget = target;
@@ -1776,7 +1810,7 @@ namespace WindBot.Game.AI.Decks
                             {
                                 foreach (int checkId in new List<int> { CardId.BlazingCartesiaTheVirtuous, CardId.GuidingQuemTheVirtuous })
                                 {
-                                    ClientCard target = cards.FirstOrDefault(c => c.Location == loc && c.IsOriginalCode(checkId));
+                                    ClientCard target = cards.FirstOrDefault(c => c.Location == loc && c.Id == checkId);
                                     if (target != null)
                                     {
                                         return Util.CheckSelectCount(new List<ClientCard> { target }, cards, min, max);
@@ -1788,6 +1822,18 @@ namespace WindBot.Game.AI.Decks
 
                     default:
                         break;
+                }
+
+                // 没有找到能保留弃牌的方案时，默认选择首项可能重新选到神炎龙。手牌也可能全部是必需素材。
+                if (currentSolvingChain.ActivatePlayer == 0 && hint == HintMsg.SpSummon && Bot.Hand.Count <= 2
+                    && currentSolvingChain.IsActivateCode(CardId.FallenOfAlbaz, CardId.BrandedInWhite, CardId.BrandedInRed,
+                        CardId.AlbionTheBrandedDragon, CardId.BlazingCartesiaTheVirtuous)
+                    && cards.Count > 1 && cards[0].IsCode(CardId.LubellionTheSearingDragon))
+                {
+                    fusionTarget = cards.FirstOrDefault(c => c.Location == CardLocation.Extra && c.HasType(CardType.Fusion)
+                        && !c.IsCode(CardId.LubellionTheSearingDragon));
+                    if (fusionTarget != null)
+                        return Util.CheckSelectCount(new List<ClientCard> { fusionTarget }, cards, min, max);
                 }
             }
 
@@ -2027,11 +2073,11 @@ namespace WindBot.Game.AI.Decks
                 // 1190=Add to Hand, 1153=Set
                 if (currentSolvingChain.IsActivateCode(CardId.AlbionTheBrandedDragon) && fusionTarget != null)
                 {
-                    if (fusionTarget.IsOriginalCode(CardId.BrandedInHighSpirits) && Duel.Player == 0)
+                    if (fusionTarget.Id == CardId.BrandedInHighSpirits && Duel.Player == 0)
                     {
                         return BrandedInHighSpiritsActivateCheck() ? options.IndexOf(1190) : options.IndexOf(1153);
                     }
-                    if (fusionTarget.IsOriginalCode(CardId.BrandedInRed) && Duel.Player == 0)
+                    if (fusionTarget.Id == CardId.BrandedInRed && Duel.Player == 0)
                     {
                         if (nadirActivated) return options.IndexOf(1153);
                         return BrandedInRedActivateCheck() != null ? options.IndexOf(1190) : options.IndexOf(1153);
@@ -2085,7 +2131,7 @@ namespace WindBot.Game.AI.Decks
             if (desc == Util.GetStringId(CardId.BrandedInHighSpirits, 2))
             {
                 if (DefaultCheckWhetherBotWillBeBanished(CardType.Monster, CardLocation.Hand)) return false;
-                if (fusionTarget != null && fusionTarget.IsOriginalCode(CardId.TriBrigadeMercourier))
+                if (fusionTarget != null && fusionTarget.Id == CardId.TriBrigadeMercourier)
                 {
                     return !Bot.MonsterZone.Any(c => c != null && c.IsFaceup() && c.IsCode(albazFusionMonster));
                 }
@@ -2094,7 +2140,7 @@ namespace WindBot.Game.AI.Decks
             if (desc == Util.GetStringId(CardId.RindbrummTheStrikingDragon, 2))
             {
                 bool checkFlag = Enemy.MonsterZone.Any(c => c != null);
-                checkFlag |= Bot.MonsterZone.Any(c => c != null && (c.IsOriginalCode(CardId.AluberTheJesterOfDespia) || c.IsOriginalCode(CardId.SpringansKitt)));
+                checkFlag |= Bot.MonsterZone.Any(c => c != null && (c.Id == CardId.AluberTheJesterOfDespia || c.Id == CardId.SpringansKitt));
                 return checkFlag;
             }
 
@@ -2964,10 +3010,10 @@ namespace WindBot.Game.AI.Decks
                 };
                 foreach (KeyValuePair<int, Func<ClientCard, bool>> pair in checkList)
                 {
-                    ClientCard target = Bot.Graveyard.FirstOrDefault(c => c != null && c.IsOriginalCode(pair.Key) && pair.Value(c));
+                    ClientCard target = Bot.Graveyard.FirstOrDefault(c => c != null && c.Id == pair.Key && pair.Value(c));
                     if (target != null)
                     {
-                        if (target.IsOriginalCode(CardId.FallenOfAlbaz))
+                        if (target.Id == CardId.FallenOfAlbaz)
                         {
                             spSummoningAlbaz = true;
                         }
@@ -3064,7 +3110,7 @@ namespace WindBot.Game.AI.Decks
                 skipShroudedFlag |= CheckWhetherCanSummon() && !activatedCardIdList.Contains(CardId.SpringansKitt) && Bot.HasInHand(CardId.SpringansKitt);
                 if (!skipShroudedFlag)
                 {
-                    ClientCard shrouded = Duel.CurrentChain.FirstOrDefault(c => c.Controller == 0 && c.Location == CardLocation.Hand && c.IsOriginalCode(CardId.AlbionTheShroudedDragon));
+                    ClientCard shrouded = Duel.CurrentChain.FirstOrDefault(c => c.Controller == 0 && c.Location == CardLocation.Hand && c.Id == CardId.AlbionTheShroudedDragon);
                     if (shrouded != null)
                     {
                         BlazingCartesiaTheVirtuousFusionCheck(Bot.ExtraDeck, 0, materialList, new List<ClientCard> { shrouded },
@@ -3203,22 +3249,22 @@ namespace WindBot.Game.AI.Decks
                     (c) => !c.IsCode(cannotBeFusionMaterialIdList) && c.HasAttribute(CardAttribute.Light | CardAttribute.Dark)
                 } },
                 {CardId.AlbionTheSanctifireDragon, new List<Func<ClientCard, bool>>{
-                    (c) => c.IsCode(CardId.FallenOfAlbaz),
+                    (c) => c.CurrentCode == CardId.FallenOfAlbaz,
                     (c) => !c.IsCode(cannotBeFusionMaterialIdList) && c.HasAttribute(CardAttribute.Light) && c.HasRace(CardRace.SpellCaster)
                 } },
                 {CardId.MirrorjadeTheIcebladeDragon, new List<Func<ClientCard, bool>>
                 {
-                    (c) => c.IsCode(CardId.FallenOfAlbaz),
+                    (c) => c.CurrentCode == CardId.FallenOfAlbaz,
                     (c) => !c.IsCode(cannotBeFusionMaterialIdList) && c.HasType(CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link)
                 } },
                 {CardId.AlbionTheBrandedDragon, new List<Func<ClientCard, bool>>
                 {
-                    (c) => c.IsCode(CardId.FallenOfAlbaz),
+                    (c) => c.CurrentCode == CardId.FallenOfAlbaz,
                     (c) => !c.IsCode(cannotBeFusionMaterialIdList) && c.HasAttribute(CardAttribute.Light)
                 } },
                 {CardId.LubellionTheSearingDragon, new List<Func<ClientCard, bool>>
                 {
-                    (c) => c.IsCode(CardId.FallenOfAlbaz),
+                    (c) => c.CurrentCode == CardId.FallenOfAlbaz,
                     (c) => !c.IsCode(cannotBeFusionMaterialIdList) && c.HasAttribute(CardAttribute.Dark)
                 } },
                 {CardId.DespianQuaeritis, new List<Func<ClientCard, bool>>
@@ -3297,8 +3343,8 @@ namespace WindBot.Game.AI.Decks
                             if (checkFlag)
                             {
                                 fusionTarget = currentFusionTarget;
-                                selectedFusionMaterial.Add(material1);
-                                selectedFusionMaterial.Add(material2);
+                                selectedFusionMaterialList.Add(material1);
+                                selectedFusionMaterialList.Add(material2);
                                 return;
                             }
                         }
@@ -3434,7 +3480,7 @@ namespace WindBot.Game.AI.Decks
                 {CardId.DespianLuluwalilith, () => Bot.HasInDeck(CardId.BlazingCartesiaTheVirtuous, CardId.GuidingQuemTheVirtuous) },
                 {CardId.TitanikladTheAshDragon, () => Bot.HasInDeck(CardId.GuidingQuemTheVirtuous) },
                 {CardId.SprindTheIrondashDragon, () => Bot.HasInDeck(CardId.SpringansKitt) },
-                {CardId.RindbrummTheStrikingDragon, () => Bot.Graveyard.Any(c => c != null && c.IsOriginalCode(CardId.FallenOfAlbaz)) },
+                {CardId.RindbrummTheStrikingDragon, () => Bot.Graveyard.Any(c => c != null && c.Id == CardId.FallenOfAlbaz) },
                 {CardId.AlbaLenatusTheAbyssDragon, () => force && Bot.HasInDeck(CardId.FusionDeployment, CardId.BrandedFusion) },
                 {CardId.GranguignolTheDuskDragon, () => force},
             };
@@ -3450,7 +3496,7 @@ namespace WindBot.Game.AI.Decks
                     }
                 } else
                 {
-                    ClientCard tg = cards.FirstOrDefault(c => c.IsOriginalCode(pair.Key));
+                    ClientCard tg = cards.FirstOrDefault(c => c.Id == pair.Key);
                     if (tg != null && pair.Value())
                     {
                         target = tg;
@@ -3532,14 +3578,13 @@ namespace WindBot.Game.AI.Decks
         public int BrandedInWhiteFusionTarget(IList<ClientCard> cards, out ClientCard target)
         {
             target = null;
+            bool albazInGrave = Bot.Graveyard.Any(c => c.CurrentCode == CardId.FallenOfAlbaz);
+            bool hasAlbaz = albazInGrave || Bot.Hand.Concat(Bot.MonsterZone).Any(c => c?.CurrentCode == CardId.FallenOfAlbaz);
             Dictionary<int, Func<bool>> checkDict = new Dictionary<int, Func<bool>>
             {
                 {CardId.MirrorjadeTheIcebladeDragon, () => {
                     if (Bot.HasInMonstersZone(CardId.MirrorjadeTheIcebladeDragon, faceUp: true) || Bot.HasInSpellZone(CardId.MirrorjadeTheIcebladeDragon, faceUp: true)) return false;
-                    bool albazFlag = Bot.Graveyard.Any(c => c.IsCode(CardId.FallenOfAlbaz));
-                    albazFlag |= Bot.MonsterZone.Any(c => c != null && c.IsOriginalCode(CardId.FallenOfAlbaz));
-                    albazFlag |= Bot.Hand.Any(c => c.IsOriginalCode(CardId.FallenOfAlbaz));
-                    if (!albazFlag) return false;
+                    if (!hasAlbaz) return false;
 
                     bool checkFlag = Bot.Graveyard.Any(c => c != null && !sendToGYThisTurn.Contains(c) && !c.IsCode(cannotBeFusionMaterialIdList)
                         && c.HasType(CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link));
@@ -3555,9 +3600,9 @@ namespace WindBot.Game.AI.Decks
                         List<ClientCard> graveDarkDragonList = Bot.Graveyard.Where(c => c.HasRace(CardRace.Dragon) && c.HasAttribute(CardAttribute.Dark)
                             && !c.IsCode(cannotBeFusionMaterialIdList) && !CheckWhetherShouldKeepInGrave(c) ).ToList();
 
-                        bool hasAlbaz = darkDragonList.Any(c => c.IsCode(CardId.FallenOfAlbaz)) || graveDarkDragonList.Any(c => c.IsCode(CardId.FallenOfAlbaz));
+                        bool hasDarkDragonAlbaz = darkDragonList.Any(c => c.CurrentCode == CardId.FallenOfAlbaz) || graveDarkDragonList.Any(c => c.CurrentCode == CardId.FallenOfAlbaz);
                         int darkDragonCount = darkDragonList.Count;
-                        if (hasAlbaz)
+                        if (hasDarkDragonAlbaz)
                         {
                             darkDragonCount += graveDarkDragonList.Count;
                         }
@@ -3580,11 +3625,12 @@ namespace WindBot.Game.AI.Decks
                     {
                         return false;
                     }
-                    List<ClientCard> checkMaterialList = new List<ClientCard>(Bot.Graveyard.Where(c => c != null && c.IsMonster()).OrderBy(c => c.GetDefensePower())).ToList();
-                    checkMaterialList.AddRange(Bot.GetMonsters().OrderBy(c => c.GetDefensePower()));
-                    checkMaterialList.AddRange(Bot.Hand);
-                    ClientCard albaz = checkMaterialList.Where(c => c.IsCode(CardId.FallenOfAlbaz)).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
-                    ClientCard darkMonster = checkMaterialList.Where(c => c != albaz && c.HasAttribute(CardAttribute.Dark)).FirstOrDefault();
+                    List<ClientCard> checkMaterialList = Bot.GetGraveyardMonsters().OrderBy(c => c.GetDefensePower())
+                        .Concat(Bot.GetMonsters().OrderBy(c => c.GetDefensePower()))
+                        .Concat(Bot.Hand.Where(c => c.IsMonster()))
+                        .Where(c => !c.IsCode(cannotBeFusionMaterialIdList)).ToList();
+                    ClientCard albaz = checkMaterialList.FirstOrDefault(c => c.CurrentCode == CardId.FallenOfAlbaz);
+                    ClientCard darkMonster = checkMaterialList.FirstOrDefault(c => c != albaz && c.HasAttribute(CardAttribute.Dark));
                     if (albaz == null || darkMonster == null) return false;
                     if (Bot.Hand.Count(c => c != albaz && c != darkMonster && !c.IsCode(CardId.BrandedInWhite)) == 0) return false;
 
@@ -3595,7 +3641,7 @@ namespace WindBot.Game.AI.Decks
                     List<ClientCard> checkMaterialList = new List<ClientCard>(Bot.Graveyard.Where(c => c != null && c.IsMonster()).OrderBy(c => c.GetDefensePower())).ToList();
                     checkMaterialList.AddRange(Bot.GetMonsters().OrderBy(c => c.GetDefensePower()));
                     checkMaterialList.AddRange(Bot.Hand);
-                    ClientCard albaz = checkMaterialList.FirstOrDefault(c => c.IsCode(CardId.FallenOfAlbaz));
+                    ClientCard albaz = checkMaterialList.FirstOrDefault(c => c.CurrentCode == CardId.FallenOfAlbaz);
                     ClientCard lightSpellcaster = checkMaterialList.FirstOrDefault(c => c.HasRace(CardRace.SpellCaster) && c.HasAttribute(CardAttribute.Light));
                     if (albaz == null || lightSpellcaster == null) return false;
 
@@ -3606,9 +3652,7 @@ namespace WindBot.Game.AI.Decks
                 } },
                 {CardId.RindbrummTheStrikingDragon, () => {
                     if (!Bot.HasInGraveyard(CardId.TriBrigadeMercourier)) return false;
-                    bool albazCheck = Bot.HasInHandOrHasInMonstersZone(CardId.FallenOfAlbaz);
-                    albazCheck |= Bot.HasInGraveyard(CardId.FallenOfAlbaz);
-                    return albazCheck;
+                    return hasAlbaz;
                 } },
                 {CardId.DespianQuaeritis, () =>
                 {
@@ -3619,9 +3663,7 @@ namespace WindBot.Game.AI.Decks
                             .OrderBy(c => c.GetDefensePower()).FirstOrDefault();
                         if (despianInGrave != null)
                         {
-                            bool albazCheck = Bot.HasInHandOrHasInMonstersZone(CardId.FallenOfAlbaz);
-                            albazCheck |= Bot.HasInGraveyard(CardId.FallenOfAlbaz);
-                            return albazCheck;
+                            return hasAlbaz;
                         }
                         List<ClientCard> fusionMaterialList = Bot.Hand.Where(c => c.IsMonster()).OrderBy(c => c.GetDefensePower()).ToList();
                         fusionMaterialList.AddRange(Bot.MonsterZone.Where(c => c != null && !c.IsCode(cannotBeFusionMaterialIdList)).OrderBy(c => c.GetDefensePower()).ToList());
@@ -3629,7 +3671,7 @@ namespace WindBot.Game.AI.Decks
                         if (despian != null)
                         {
                             checkFlag = fusionMaterialList.Any(c => c != despian && c.HasAttribute(CardAttribute.Light | CardAttribute.Dark));
-                            checkFlag |= Bot.HasInGraveyard(CardId.FallenOfAlbaz);
+                            checkFlag |= albazInGrave;
                             return checkFlag;
                         }
                     }
@@ -3641,7 +3683,7 @@ namespace WindBot.Game.AI.Decks
                     List<ClientCard> checkMaterialList = new List<ClientCard>(Bot.Graveyard.Where(c => c != null && c.IsMonster()).OrderBy(c => c.GetDefensePower())).ToList();
                     checkMaterialList.AddRange(Bot.GetMonsters().OrderBy(c => c.GetDefensePower()));
                     checkMaterialList.AddRange(Bot.Hand);
-                    ClientCard albaz = checkMaterialList.Where(c => c.IsCode(CardId.FallenOfAlbaz)).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
+                    ClientCard albaz = checkMaterialList.Where(c => c.CurrentCode == CardId.FallenOfAlbaz).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
 
                     foreach (ClientCard material in checkMaterialList)
                     {
@@ -3664,11 +3706,8 @@ namespace WindBot.Game.AI.Decks
                 {
                     if (Util.GetOneEnemyBetterThanMyBest() == null && Duel.MainPhase.CanBattlePhase)
                     {
-                        ClientCard albaz = Bot.Graveyard.FirstOrDefault(c => c != null && c.IsOriginalCode(CardId.FallenOfAlbaz));
-                        if (albaz == null)
-                        {
-                            albaz = Bot.Graveyard.FirstOrDefault(c => c != null && c.IsCode(CardId.FallenOfAlbaz));
-                        }
+                        ClientCard albaz = Bot.Graveyard.Where(c => c.CurrentCode == CardId.FallenOfAlbaz)
+                            .OrderByDescending(c => c.Id == CardId.FallenOfAlbaz).FirstOrDefault();
                         if (albaz == null) return false;
                         foreach (ClientCard material in Bot.Graveyard)
                         {
@@ -3772,7 +3811,7 @@ namespace WindBot.Game.AI.Decks
         private bool BrandedFusionActivateCheck(ClientCard spell = null, bool endPhaseCheck = true)
         {
             if (IsBrandedSpellLikelyToBeNegated(CardId.BrandedFusion, spell) || activatedCardIdList.Contains(CardId.BrandedFusion)) return false;
-            if (!Bot.HasInHandOrHasInMonstersZone(CardId.FallenOfAlbaz) && !Bot.HasInDeck(CardId.FallenOfAlbaz)) return false;
+            if (!Bot.HasInDeckByOriginalCodeRule(CardId.FallenOfAlbaz) && !Bot.Hand.Concat(Bot.MonsterZone).Any(c => c?.CurrentCode == CardId.FallenOfAlbaz)) return false;
             if (endPhaseCheck && Duel.Phase >= DuelPhase.End) return false;
             return true;
         }
@@ -3913,7 +3952,7 @@ namespace WindBot.Game.AI.Decks
             }
 
             // albaz
-            if (!Bot.HasInGraveyard(CardId.FallenOfAlbaz))
+            if (!Bot.Graveyard.Any(c => c.CurrentCode == CardId.FallenOfAlbaz))
             {
                 bool albazCheckFlag = Bot.HasInHand(new List<int> { CardId.BrandedInRed, CardId.BrandedInWhite });
                 albazCheckFlag |= Bot.HasInHand(CardId.BlazingCartesiaTheVirtuous) && Bot.MonsterZone.Count(c => c != null && c.Sequence < 5) < 5;
@@ -3922,15 +3961,15 @@ namespace WindBot.Game.AI.Decks
                     int albazCountCheck = Bot.HasInHandOrInSpellZone(CardId.BrandedFusion) ? 2 : 1;
                     if (cards != null)
                     {
-                        List<ClientCard> albazList = cards.Where(c => c.IsCode(CardId.FallenOfAlbaz)).ToList();
+                        List<ClientCard> albazList = cards.Where(c => c.CurrentCode == CardId.FallenOfAlbaz).ToList();
                         if (albazList.Count >= albazCountCheck)
                         {
                             target = albazList.First();
-                            return CardId.FallenOfAlbaz;
+                            return target.Id;
                         }
                     } else
                     {
-                        if (Bot.GetCardCountInDeck(CardId.FallenOfAlbaz) >= albazCountCheck)
+                        if (Bot.GetCardCountInDeckByOriginalCodeRule(CardId.FallenOfAlbaz) >= albazCountCheck)
                         {
                             target = null;
                             return CardId.FallenOfAlbaz;
@@ -3955,7 +3994,7 @@ namespace WindBot.Game.AI.Decks
                 // negate
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = GetCurrentChainOriginCode();
+                    int code = GetCurrentChainOriginalCodeRule();
                     if (code == 0) return false;
                     ClientCard graveTarget = DefaultGetCalledByTheGraveTarget(code);
                     if (graveTarget != null)
@@ -4049,7 +4088,7 @@ namespace WindBot.Game.AI.Decks
                 {CardId.TitanikladTheAshDragon, () => !sendToGYThisTurn.Any(c => c.IsCode(CardId.TitanikladTheAshDragon)) && !lubellionCheck
                     && Bot.Hand.Any(c => BrandedInHighSpiritDiscardDragonCheck(c) )
                     && Bot.HasInDeck(CardId.GuidingQuemTheVirtuous, CardId.FallenOfAlbaz)},
-                {CardId.GranguignolTheDuskDragon, () => Bot.Hand.Any(c => c.HasRace(CardRace.SpellCaster) && !(CheckWhetherCanSummon() && c.IsOriginalCode(CardId.GuidingQuemTheVirtuous))) },
+                {CardId.GranguignolTheDuskDragon, () => Bot.Hand.Any(c => c.HasRace(CardRace.SpellCaster) && !(CheckWhetherCanSummon() && c.Id == CardId.GuidingQuemTheVirtuous)) },
                 {CardId.RindbrummTheStrikingDragon, () => Bot.Hand.Any(c => c.HasRace(CardRace.WindBeast)
                     && (!c.IsCode(CardId.TriBrigadeMercourier) || !Bot.MonsterZone.Any(c2 => c2 != null && c2.IsFaceup() && c2.IsCode(albazFusionMonster)))) }
             };
@@ -4069,8 +4108,8 @@ namespace WindBot.Game.AI.Decks
             if (!card.HasRace(CardRace.Dragon)) return false;
             if (Duel.Player == 0 && (Duel.Phase <= DuelPhase.Main1 || Duel.Phase == DuelPhase.Main2))
             {
-                if (card.IsOriginalCode(CardId.AlbionTheShroudedDragon) && !activatedCardIdList.Contains(CardId.AlbionTheShroudedDragon)) return false;
-                if (card.IsOriginalCode(CardId.TheBystialLubellion) && !activatedCardIdList.Contains(CardId.TheBystialLubellion) && Bot.HasInDeck(CardId.BystialSaronir)) return false;
+                if (card.Id == CardId.AlbionTheShroudedDragon && !activatedCardIdList.Contains(CardId.AlbionTheShroudedDragon)) return false;
+                if (card.Id == CardId.TheBystialLubellion && !activatedCardIdList.Contains(CardId.TheBystialLubellion) && Bot.HasInDeck(CardId.BystialSaronir)) return false;
             }
 
             return true;
@@ -4104,9 +4143,9 @@ namespace WindBot.Game.AI.Decks
             // negate 
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = GetCurrentChainOriginCode();
+                int code = GetCurrentChainOriginalCodeRule();
                 if (code == 0) return false;
-                if (Bot.HasInDeckByOriginCode(code))
+                if (Bot.HasInDeckByOriginalCodeRule(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
                     {
@@ -4139,6 +4178,11 @@ namespace WindBot.Game.AI.Decks
                 && !Util.ChainContainPlayer(1)) return null;
             if (nadirActivated) return null;
 
+            ClientCard activatingCard = spell;
+            // 预评估时优先假设使用盖卡；从手牌发动时只扣除发动的那一张，同名副本仍可丢弃。
+            if (activatingCard == null && !Bot.HasInSpellZone(CardId.BrandedInRed))
+                activatingCard = Bot.Hand.FirstOrDefault(c => c.IsCode(CardId.BrandedInRed));
+
             List<ClientCard> materialList = Bot.MonsterZone.Where(c => c != null && c.Attack <= 2500 && !c.IsCode(cannotBeFusionMaterialIdList)).ToList();
             materialList.AddRange(Bot.Hand.Where(c => c.IsMonster()
                 && !(CheckWhetherCanSummon() &&
@@ -4149,21 +4193,21 @@ namespace WindBot.Game.AI.Decks
             );
             
             List<ClientCard> graveTargetList = Bot.Graveyard.Where(c => c != null && c.IsMonster() && !c.HasType(CardType.Fusion | CardType.Synchro)
-                            && (c.IsCode(CardId.FallenOfAlbaz) || c.HasSetcode(SetcodeDespain))).ToList();
+                            && (c.CurrentCode == CardId.FallenOfAlbaz || c.HasSetcode(SetcodeDespain))).ToList();
 
             // select targeted monster
             if (Duel.LastChainPlayer == 1)
             {
                 // escape grave monster
                 List<ClientCard> targetedList = Duel.LastChainTargets.Where(c => c != null && c.Location == CardLocation.Grave && c.Controller == 0
-                    && !c.HasType(CardType.Fusion | CardType.Synchro) && (c.IsCode(CardId.FallenOfAlbaz) || c.HasSetcode(SetcodeDespain))).ToList();
+                    && !c.HasType(CardType.Fusion | CardType.Synchro) && (c.CurrentCode == CardId.FallenOfAlbaz || c.HasSetcode(SetcodeDespain))).ToList();
 
                 if (targetedList.Count > 0)
                 {
                     foreach (ClientCard target in targetedList)
                     {
                         List<ClientCard> newMaterialList = new List<ClientCard>(materialList) { target };
-                        BrandedInRedFusionCheck(Bot.ExtraDeck, 0, newMaterialList, new List<ClientCard> { target }, out ClientCard _fusionTarget, out _);
+                        BrandedInRedFusionCheck(Bot.ExtraDeck, 0, newMaterialList, new List<ClientCard> { target }, out ClientCard _fusionTarget, out _, activatingCard);
                         if (_fusionTarget != null)
                         {
                             if (updateMaterialList) Logger.DebugWriteLine("Red prepare fusion 1: " + _fusionTarget.Name);
@@ -4189,7 +4233,7 @@ namespace WindBot.Game.AI.Decks
                         {
                             List<ClientCard> newMaterialList = new List<ClientCard>(materialList) { target };
                             BrandedInRedFusionCheck(Bot.ExtraDeck, 0, newMaterialList, chainTargetList,
-                                out ClientCard _fusionTarget, out List<ClientCard> usedMaterialList);
+                                out ClientCard _fusionTarget, out List<ClientCard> usedMaterialList, activatingCard);
 
                             if (_fusionTarget != null)
                             {
@@ -4219,7 +4263,7 @@ namespace WindBot.Game.AI.Decks
                 foreach (ClientCard target in graveTargetList)
                 {
                     List<ClientCard> newMaterialList = new List<ClientCard>(materialList) { target };
-                    BrandedInRedFusionCheck(Bot.ExtraDeck, CardId.LubellionTheSearingDragon, newMaterialList, new List<ClientCard> { target }, out ClientCard _fusionTarget, out _);
+                    BrandedInRedFusionCheck(Bot.ExtraDeck, CardId.LubellionTheSearingDragon, newMaterialList, new List<ClientCard> { target }, out ClientCard _fusionTarget, out _, activatingCard);
                     if (_fusionTarget != null)
                     {
                         return target;
@@ -4260,13 +4304,21 @@ namespace WindBot.Game.AI.Decks
             return null;
         }
 
+        private static int GetBrandedInRedMaterialCode(ClientCard card)
+        {
+            // 赫之烙印先将墓地目标加入手牌再融合，黑衣龙回手后不再视为阿不思。
+            return card.Location == CardLocation.Grave ? card.OriginalCodeRule : card.CurrentCode;
+        }
+
         public void BrandedInRedFusionCheck(
             IList<ClientCard> canSummonList, int mustSummonId,
             List<ClientCard> materialList, List<ClientCard> mustMaterialList,
-            out ClientCard fusionTarget, out List<ClientCard> selectedFusionMaterialList)
+            out ClientCard fusionTarget, out List<ClientCard> selectedFusionMaterialList, ClientCard activatingCard = null)
         {
             fusionTarget = null;
             selectedFusionMaterialList = new List<ClientCard>();
+
+            Func<ClientCard, bool> isAlbaz = c => GetBrandedInRedMaterialCode(c) == CardId.FallenOfAlbaz;
 
             // fusion id
             // material condition
@@ -4285,7 +4337,7 @@ namespace WindBot.Game.AI.Decks
                 Func<List<ClientCard>, List<ClientCard>, List<Func<ClientCard, bool>>, Func<List<ClientCard>, bool>, List<ClientCard>>>(
                     CardId.MirrorjadeTheIcebladeDragon, new List<Func<ClientCard, bool>>
                     {
-                        (c) => c.IsCode(CardId.FallenOfAlbaz),
+                        isAlbaz,
                         (c) => !c.IsCode(cannotBeFusionMaterialIdList) && c.HasType(CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link)
                     },
                     (l) => !Bot.HasInMonstersZone(CardId.MirrorjadeTheIcebladeDragon, faceUp: true) && !Bot.HasInSpellZone(CardId.MirrorjadeTheIcebladeDragon, faceUp: true),
@@ -4295,11 +4347,11 @@ namespace WindBot.Game.AI.Decks
                 Func<List<ClientCard>, List<ClientCard>, List<Func<ClientCard, bool>>, Func<List<ClientCard>, bool>, List<ClientCard>>>(
                     CardId.LubellionTheSearingDragon, new List<Func<ClientCard, bool>>
                     {
-                        (c) => c.IsCode(CardId.FallenOfAlbaz),
+                        isAlbaz,
                         (c) => !c.IsCode(cannotBeFusionMaterialIdList) && c.HasAttribute(CardAttribute.Dark)
                     },
                     (l) => !Bot.HasInMonstersZone(CardId.MirrorjadeTheIcebladeDragon, faceUp: true) && !Bot.HasInSpellZone(CardId.MirrorjadeTheIcebladeDragon, faceUp: true)
-                        && Bot.Hand.Count(c => !l.Contains(c)) > 0 && !activatedCardIdList.Contains(CardId.LubellionTheSearingDragon),
+                        && Bot.Hand.Any(c => c != activatingCard && !l.Contains(c)) && !activatedCardIdList.Contains(CardId.LubellionTheSearingDragon),
                     BrandedInRedUsing2SubFunc
                 ),
                 new Tuple<int, List<Func<ClientCard, bool>>, Func<List<ClientCard>, bool>,
@@ -4333,7 +4385,7 @@ namespace WindBot.Game.AI.Decks
                 Func<List<ClientCard>, List<ClientCard>, List<Func<ClientCard, bool>>, Func<List<ClientCard>, bool>, List<ClientCard>>>(
                     CardId.AlbionTheSanctifireDragon, new List<Func<ClientCard, bool>>
                     {
-                        (c) => c.IsCode(CardId.FallenOfAlbaz),
+                        isAlbaz,
                         (c) => !c.IsCode(cannotBeFusionMaterialIdList) && c.HasAttribute(CardAttribute.Light) && c.HasRace(CardRace.SpellCaster)
                     },
                     (l) => Enemy.Graveyard.Count(c => c != null && c.IsMonster() && c.IsCanRevive())
@@ -4402,15 +4454,15 @@ namespace WindBot.Game.AI.Decks
                         checkFlag &= (extraCheckFunc == null || extraCheckFunc(new List<ClientCard> { material1, material2 }));
                         if (checkFlag)
                         {
-                            selectedFusionMaterial.Add(material1);
-                            selectedFusionMaterial.Add(material2);
+                            selectedFusionMaterialList.Add(material1);
+                            selectedFusionMaterialList.Add(material2);
                             return selectedFusionMaterialList;
                         }
                     }
                 }
             }
 
-            return selectedFusionMaterial;
+            return selectedFusionMaterialList;
         }
 
         public List<ClientCard> BrandedInRedForChimeraFunc(List<ClientCard> materialList, List<ClientCard> mustMaterialList,
@@ -4436,12 +4488,12 @@ namespace WindBot.Game.AI.Decks
                     for (int fieldIndex1 = 0; fieldIndex1 < fieldMaterialList.Count - 1; ++fieldIndex1)
                     {
                         ClientCard fieldMonster1 = fieldMaterialList[fieldIndex1];
-                        if (fieldMonster1.CurrentCode == handMonster.CurrentCode) continue;
+                        if (fieldMonster1.CurrentCode == GetBrandedInRedMaterialCode(handMonster)) continue;
                         for (int fieldIndex2 = fieldIndex1 + 1; fieldIndex2 < fieldMaterialList.Count; ++fieldIndex2)
                         {
                             ClientCard fieldMonster2 = fieldMaterialList[fieldIndex2];
                             if (fieldMonster2.CurrentCode == fieldMonster1.CurrentCode) continue;
-                            if (fieldMonster2.CurrentCode == handMonster.CurrentCode) continue;
+                            if (fieldMonster2.CurrentCode == GetBrandedInRedMaterialCode(handMonster)) continue;
 
                             return new List<ClientCard> { handMonster, fieldMonster1, fieldMonster2 };
                         }
@@ -4455,12 +4507,12 @@ namespace WindBot.Game.AI.Decks
                 for (int handIndex1 = 0; handIndex1 < handMaterialList.Count - 1; ++ handIndex1)
                 {
                     ClientCard handMonster1 = handMaterialList[handIndex1];
-                    if (handMonster1.CurrentCode == fieldMonster.CurrentCode) continue;
+                    if (GetBrandedInRedMaterialCode(handMonster1) == fieldMonster.CurrentCode) continue;
                     for (int handIndex2 = handIndex1 + 1; handIndex2 < handMaterialList.Count; ++handIndex2)
                     {
                         ClientCard handMonster2 = handMaterialList[handIndex2];
-                        if (handMonster2.CurrentCode == handMonster1.CurrentCode) continue;
-                        if (handMonster2.CurrentCode == fieldMonster.CurrentCode) continue;
+                        if (GetBrandedInRedMaterialCode(handMonster2) == GetBrandedInRedMaterialCode(handMonster1)) continue;
+                        if (GetBrandedInRedMaterialCode(handMonster2) == fieldMonster.CurrentCode) continue;
 
                         return new List<ClientCard> { fieldMonster, handMonster1, handMonster2 };
                     }
@@ -4634,7 +4686,7 @@ namespace WindBot.Game.AI.Decks
                         if (releaseMonster == null)
                         {
                             releaseMonster = Bot.MonsterZone.Where(c => c != null && c.HasRace(CardRace.Dragon)
-                                && !(c.IsOriginalCode(CardId.FallenOfAlbaz) && Util.ChainContainsCard(CardId.FallenOfAlbaz))).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
+                                && !(c.Id == CardId.FallenOfAlbaz && Util.ChainContainsCard(CardId.FallenOfAlbaz))).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
                         }
                     }
 
@@ -4658,7 +4710,7 @@ namespace WindBot.Game.AI.Decks
                     if (releaseMonster == null)
                     {
                         releaseMonster = Bot.MonsterZone.Where(c => c != null && c.HasRace(CardRace.Dragon)
-                            && !(c.IsOriginalCode(CardId.FallenOfAlbaz) && Util.ChainContainsCard(CardId.FallenOfAlbaz))).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
+                            && !(c.Id == CardId.FallenOfAlbaz && Util.ChainContainsCard(CardId.FallenOfAlbaz))).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
                     }
                 }
 
@@ -4759,7 +4811,7 @@ namespace WindBot.Game.AI.Decks
 
                     if (albazFlag)
                     {
-                        ClientCard albaz = allTargetList.FirstOrDefault(c => c.IsOriginalCode(CardId.FallenOfAlbaz));
+                        ClientCard albaz = allTargetList.FirstOrDefault(c => c.Id == CardId.FallenOfAlbaz);
                         ClientCard worstMonster = allTargetList.Where(c => c != albaz && !currentDestroyCardList.Contains(c)).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
                         if (albaz != null && worstMonster != null
                             && (GetProblematicEnemyMonster(0, false, false, CardType.Monster) != null || Math.Max(worstMonster.Attack, worstMonster.Defense) <= albaz.Defense))
@@ -4918,7 +4970,7 @@ namespace WindBot.Game.AI.Decks
                             () =>!sendToGYThisTurn.Any(c => c.IsCode(CardId.AlbionTheBrandedDragon)) && !DefaultIsEffectLikelyToBeNegated(CardId.AlbionTheBrandedDragon, CardLocation.Grave)
                             && !(Duel.Player == 0 && Bot.HasInMonstersZone(CardId.AlbionTheBrandedDragon) && Bot.HasInGraveyard(CardId.TheBystialLubellion))},
                         {CardId.RindbrummTheStrikingDragon,
-                            () => Duel.Player == 1 && Bot.Graveyard.Any(c => c.IsOriginalCode(CardId.FallenOfAlbaz)) && Bot.Hand.Count > 0
+                            () => Duel.Player == 1 && Bot.Graveyard.Any(c => c.Id == CardId.FallenOfAlbaz) && Bot.Hand.Count > 0
                                 && !activatedCardIdList.Contains(CardId.FallenOfAlbaz) && !DefaultWouldCardBeNegatedOnField(CardId.FallenOfAlbaz)},
                         {CardId.TitanikladTheAshDragon, () => Bot.HasInDeck(CardId.GuidingQuemTheVirtuous)},
                         {CardId.SprindTheIrondashDragon, () => Bot.HasInDeck(CardId.SpringansKitt)},
@@ -5025,8 +5077,8 @@ namespace WindBot.Game.AI.Decks
         public int LubellionTheSearingDragonFusionTarget(IList<ClientCard> cards, out ClientCard target)
         {
             target = null;
-            bool hasAlbaz = Bot.Banished.Any(c => c != null && c.IsFaceup() && c.IsOriginalCode(CardId.FallenOfAlbaz));
-            hasAlbaz |= Bot.Graveyard.Any(c => c != null && c.IsFaceup() && c.IsOriginalCode(CardId.FallenOfAlbaz));
+            bool hasAlbaz = Bot.Banished.Any(c => c != null && c.IsFaceup() && c.CurrentCode == CardId.FallenOfAlbaz);
+            hasAlbaz |= Bot.Graveyard.Any(c => c != null && c.IsFaceup() && c.CurrentCode == CardId.FallenOfAlbaz);
             Dictionary<int, Func<bool>> checkDict = new Dictionary<int, Func<bool>>
             {
                 {CardId.MirrorjadeTheIcebladeDragon, () => hasAlbaz && !DefaultWouldCardBeNegatedOnField(CardId.MirrorjadeTheIcebladeDragon) },
@@ -5104,9 +5156,9 @@ namespace WindBot.Game.AI.Decks
                 successFlag |= enemyDragon.Any(c => c.GetDefensePower() >= bestBotPower);
                 if (successFlag)
                 {
-                    if (!enemyDragon.Any(c => c.IsCode(CardId.FallenOfAlbaz)))
+                    if (!enemyDragon.Any(c => c.CurrentCode == CardId.FallenOfAlbaz))
                     {
-                        ClientCard botAlbaz = Bot.MonsterZone.FirstOrDefault(c => c != null && c.IsCode(CardId.FallenOfAlbaz));
+                        ClientCard botAlbaz = Bot.MonsterZone.FirstOrDefault(c => c != null && c.CurrentCode == CardId.FallenOfAlbaz);
                         if (botAlbaz != null)
                         {
                             enemyDragon.Add(botAlbaz);
@@ -5194,7 +5246,7 @@ namespace WindBot.Game.AI.Decks
                     }
                 } else
                 {
-                    ClientCard tg = cards.FirstOrDefault(c => c.IsOriginalCode(pair.Key));
+                    ClientCard tg = cards.FirstOrDefault(c => c.Id == pair.Key);
                     if (tg != null && pair.Value())
                     {
                         target = tg;
@@ -5342,7 +5394,7 @@ namespace WindBot.Game.AI.Decks
             {
                 if (DefaultIsEffectLikelyToBeNegated(Card) || Duel.CurrentChain.Any(c => c.Controller == 0 && c.IsCode(CardId.GuidingQuemTheVirtuous))) return false;
 
-                ClientCard albaz = Bot.Graveyard.FirstOrDefault(c => c.IsOriginalCode(CardId.FallenOfAlbaz));
+                ClientCard albaz = Bot.Graveyard.FirstOrDefault(c => c.Id == CardId.FallenOfAlbaz);
                 bool checkFlag = Card.IsCanRevive() && Enemy.MonsterZone.Any(c => c != null && c.IsFaceup() && c.HasType(CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link));
                 bool albazFlag = CheckAlbazFusion(null, out List<ClientCard> materialList) && albaz != null && !spSummoningAlbaz;
                 if (albazFlag)
@@ -5359,7 +5411,7 @@ namespace WindBot.Game.AI.Decks
 
                 if (checkFlag)
                 {
-                    albaz = Bot.Graveyard.Where(c => c.IsCode(CardId.FallenOfAlbaz)).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
+                    albaz = Bot.Graveyard.Where(c => c.CurrentCode == CardId.FallenOfAlbaz).OrderBy(c => c.GetDefensePower()).FirstOrDefault();
 
                     if (checkFlag && albaz != null)
                     {
@@ -5407,24 +5459,15 @@ namespace WindBot.Game.AI.Decks
                 } },
                 {CardId.LubellionTheSearingDragon, () =>
                 {
-                    if (!activatedCardIdList.Contains(CardId.LubellionTheSearingDragon))
-                    {
-                        List<ClientCard> checkMaterialList = new List<ClientCard>(Bot.GetMonsters());
-                        checkMaterialList.AddRange(Bot.Graveyard);
-                        bool albazChecked = false;
-                        bool hasOriginalAlbaz = checkMaterialList.Any(c => c.IsOriginalCode(CardId.FallenOfAlbaz));
-                        foreach (ClientCard checkCard in checkMaterialList)
-                        {
-                            if (!albazChecked && checkCard.IsCode(CardId.FallenOfAlbaz) && (!hasOriginalAlbaz || !checkCard.IsOriginalCode(CardId.AlbionTheShroudedDragon)))
-                            {
-                                albazChecked = true;
-                                continue;
-                            }
-                            if (checkCard.HasAttribute(CardAttribute.Dark)) return true;
-                        }
-                        if (Bot.HasInHand(CardId.TriBrigadeMercourier) && Bot.Hand.Count >= 2) return true;
-                    }
-                    return false;
+                    if (activatedCardIdList.Contains(CardId.LubellionTheSearingDragon)) return false;
+
+                    List<ClientCard> materials = Bot.GetMonsters().Concat(Bot.GetGraveyardMonsters())
+                        .Concat(Bot.Hand.Where(c => c.IsMonster())).Where(c => !c.IsCode(cannotBeFusionMaterialIdList)).ToList();
+                    // 神炎龙融合成功后还需要丢弃一张手牌才能继续融合。
+                    return materials.Any(albaz => albaz.CurrentCode == CardId.FallenOfAlbaz
+                        && materials.Any(other => other != albaz
+                            && (other.HasAttribute(CardAttribute.Dark) || (other.Attribute == 0 && other.Data?.Attribute == (int)CardAttribute.Dark))
+                            && Bot.Hand.Any(c => c != albaz && c != other)));
                 } },
                 {CardId.BorreloadFuriousDragon, () => {
                     if (Enemy.GetMonsterCount() + Enemy.GetSpellCount() > 0)
@@ -5441,7 +5484,7 @@ namespace WindBot.Game.AI.Decks
                 } },
                 {CardId.AlbionTheSanctifireDragon, () =>
                 {
-                    ClientCard albaz = Bot.Graveyard.FirstOrDefault(c => c.IsCode(CardId.FallenOfAlbaz));
+                    ClientCard albaz = Bot.Graveyard.FirstOrDefault(c => c.CurrentCode == CardId.FallenOfAlbaz);
                     ClientCard lightSpellcaster = Bot.Graveyard.FirstOrDefault(c => c.HasRace(CardRace.SpellCaster) && c.HasAttribute(CardAttribute.Light));
                     int remainMonsterCount = Enemy.GetGraveyardMonsters().Count;
                     remainMonsterCount += Bot.Graveyard.Where(c => c.IsMonster() && c != albaz && c != lightSpellcaster).Count();
@@ -5470,11 +5513,8 @@ namespace WindBot.Game.AI.Decks
                 } },
                 {CardId.TitanikladTheAshDragon, () =>
                 {
-                    ClientCard albaz = Bot.Graveyard.FirstOrDefault(c => c != null && c.IsOriginalCode(CardId.FallenOfAlbaz));
-                    if (albaz == null)
-                    {
-                        albaz = Bot.Graveyard.FirstOrDefault(c => c != null && c.IsCode(CardId.FallenOfAlbaz));
-                    }
+                    ClientCard albaz = Bot.Graveyard.Where(c => c.CurrentCode == CardId.FallenOfAlbaz)
+                        .OrderByDescending(c => c.Id == CardId.FallenOfAlbaz).FirstOrDefault();
                     foreach (ClientCard material in Bot.Graveyard)
                     {
                         if (material != null && material != albaz && material.IsMonster() && material.Attack >= 2500 && !material.IsCode(cannotBeFusionMaterialIdList))
@@ -5490,11 +5530,8 @@ namespace WindBot.Game.AI.Decks
                 {
                     if (Util.GetOneEnemyBetterThanMyBest() == null)
                     {
-                        ClientCard albaz = Bot.Graveyard.FirstOrDefault(c => c != null && c.IsOriginalCode(CardId.FallenOfAlbaz));
-                        if (albaz == null)
-                        {
-                            albaz = Bot.Graveyard.FirstOrDefault(c => c != null && c.IsCode(CardId.FallenOfAlbaz));
-                        }
+                        ClientCard albaz = Bot.Graveyard.Where(c => c.CurrentCode == CardId.FallenOfAlbaz)
+                            .OrderByDescending(c => c.Id == CardId.FallenOfAlbaz).FirstOrDefault();
                         foreach (ClientCard material in Bot.Graveyard)
                         {
                             if (material != null && material != albaz && material.IsMonster() && material.HasRace(CardRace.Dragon) && !material.IsCode(cannotBeFusionMaterialIdList))
@@ -5708,7 +5745,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Owner != 1 && !Card.IsFloodgate()) return false;
             if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
-            if (Executors.Any(e => e != null && e.Type == ExecutorType.Activate && Card.IsOriginalCode(e.CardId))) return false;
+            if (Executors.Any(e => e != null && e.Type == ExecutorType.Activate && Card.Id == e.CardId)) return false;
             if (Duel.LastChainPlayer == 1)
             {
                 ClientCard lastChainCard = Util.GetLastChainCard();

@@ -1,3 +1,4 @@
+using YGOSharp.OCGWrapper;
 using YGOSharp.OCGWrapper.Enums;
 using System.Collections.Generic;
 using WindBot;
@@ -1497,7 +1498,7 @@ namespace WindBot.Game.AI.Decks
             {
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = GetCurrentChainOriginCode();
+                    int code = GetCurrentChainOriginalCodeRule();
                     if (!DefaultShouldNegateLastChain()) return false;
                     ClientCard target = DefaultGetCalledByTheGraveTarget(code);
                     if (target != null)

@@ -22,7 +22,9 @@ namespace WindBot.Game.AI.Enums
         SteelswarmScout = 90727556,
         DiamondDuston = 96857854,
 
-        // 衍生物有别名时，只有卡号与别名的绝对差小于 20 才按异画合并。差值大于或等于 20 的同名衍生物仍按各自的 Id 判断解放限制，需分别列出。
+        // Tokens with the same name may be summoned by different cards and have different Tribute Summon restrictions.
+        // List same-name tokens with larger differences (20 or more) separately because their Tribute Summon restrictions can differ,
+        // and they can not be merged based on OriginalCodeRule.
         SpoolToken = 2625940,
         ScapedgoatToken1 = 3129528,
         VagueShadowToken = 9929399,

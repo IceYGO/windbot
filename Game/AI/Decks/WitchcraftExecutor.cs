@@ -1059,7 +1059,7 @@ namespace WindBot.Game.AI.Decks
                 int[] SS_priority = { CardId.Schmietta, CardId.Pittore, CardId.Genni, CardId.Potterie };
                 foreach (int cardid in SS_priority)
                 {
-                    if (!UseSSEffect.Contains(cardid) && !Card.IsOriginalCode(cardid) && Bot.HasInDeck(cardid)
+                    if (!UseSSEffect.Contains(cardid) && !Card.IsCode(cardid) && Bot.HasInDeck(cardid)
                         && Bot.MonsterZone.GetFirstMatchingCard(card => card.Id == cardid && card.IsFaceup()) == null)
                     {
                         summonId = cardid;
@@ -1728,7 +1728,7 @@ namespace WindBot.Game.AI.Decks
                 // negate
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = GetCurrentChainOriginCode();
+                    int code = GetCurrentChainOriginalCodeRule();
                     if (code == 0) return false;
                     if (!DefaultShouldNegateLastChain()) return false;
                     ClientCard target = DefaultGetCalledByTheGraveTarget(code);
@@ -1747,10 +1747,10 @@ namespace WindBot.Game.AI.Decks
                 // banish target
                 foreach (ClientCard cards in Enemy.Graveyard)
                 {
-                    if (Duel.ChainTargets.Contains(cards))
+                    if (Duel.ChainTargets.Contains(cards) && cards.IsMonster())
                     {
                         AI.SelectCard(cards);
-                        DefaultAddPendingChainNegation(Card, cards.OriginCode);
+                        DefaultAddPendingChainNegation(Card, cards.OriginalCodeRule);
                         return true;
                     }
                 }
@@ -1764,7 +1764,7 @@ namespace WindBot.Game.AI.Decks
                         enemy_monsters.Sort(CardContainer.CompareCardAttack);
                         enemy_monsters.Reverse();
                         AI.SelectCard(enemy_monsters);
-                        DefaultAddPendingChainNegation(Card, enemy_monsters[0].OriginCode);
+                        DefaultAddPendingChainNegation(Card, enemy_monsters[0].OriginalCodeRule);
                         return true;
                     }
                 }
@@ -1779,7 +1779,7 @@ namespace WindBot.Game.AI.Decks
                     SelectSTPlace(null, true);
                 }
                 AI.SelectCard(targets);
-                DefaultAddPendingChainNegation(Card, targets[0].OriginCode);
+                DefaultAddPendingChainNegation(Card, targets[0].OriginalCodeRule);
                 return true;
             }
 
@@ -1825,10 +1825,10 @@ namespace WindBot.Game.AI.Decks
             // negate 
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = GetCurrentChainOriginCode();
+                int code = GetCurrentChainOriginalCodeRule();
                 if (code == 0) return false;
                 if (!DefaultShouldNegateLastChain()) return false;
-                if (Bot.HasInDeckByOriginCode(code))
+                if (Bot.HasInDeckByOriginalCodeRule(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
                     {

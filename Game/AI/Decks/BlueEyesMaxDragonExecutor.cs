@@ -157,7 +157,7 @@ namespace WindBot.Game.AI.Decks
         {
             if(Duel.LastChainPlayer==1)
             {
-                int code = GetCurrentChainOriginCode();
+                int code = GetCurrentChainOriginalCodeRule();
                 if (code == CardId.MaxxC || code == CardId.LockBird || code == CardId.Ghost || code == CardId.AshBlossom)
                 {
                     ClientCard target = DefaultGetCalledByTheGraveTarget(code);
@@ -250,7 +250,7 @@ namespace WindBot.Game.AI.Decks
                     AI.SelectCard(CardId.AdvancedRitualArt);
                     return true;
                 }
-                if(ChaosFormCanUse() && Bot.HasInDeck(CardId.ChaosForm))
+                if(GetChaosFormMaterial() != null && Bot.HasInDeck(CardId.ChaosForm))
                 {
                     AI.SelectCard(CardId.ChaosForm);
                     return true;
@@ -270,7 +270,7 @@ namespace WindBot.Game.AI.Decks
                         AI.SelectCard(CardId.AdvancedRitualArt);
                         return true;
                     }
-                    if (ChaosFormCanUse() && Bot.HasInDeck(CardId.ChaosForm))
+                    if (GetChaosFormMaterial() != null && Bot.HasInDeck(CardId.ChaosForm))
                     {
                         AI.SelectCard(CardId.ChaosForm);
                         return true;
@@ -289,7 +289,7 @@ namespace WindBot.Game.AI.Decks
                     AI.SelectCard(CardId.AdvancedRitualArt);
                     return true;
                 }
-                if (ChaosFormCanUse() && Bot.HasInDeck(CardId.ChaosForm))
+                if (GetChaosFormMaterial() != null && Bot.HasInDeck(CardId.ChaosForm))
                 {
                     AI.SelectCard(CardId.ChaosForm);
                     return true;
@@ -307,7 +307,7 @@ namespace WindBot.Game.AI.Decks
                     AI.SelectCard(CardId.AdvancedRitualArt);
                     return true;
                 }
-                if (ChaosFormCanUse() && Bot.HasInDeck(CardId.ChaosForm))
+                if (GetChaosFormMaterial() != null && Bot.HasInDeck(CardId.ChaosForm))
                 {
                     AI.SelectCard(CardId.ChaosForm);
                     return true;
@@ -317,7 +317,7 @@ namespace WindBot.Game.AI.Decks
             {
                 AI.SelectCard(CardId.AdvancedRitualArt);                
             }
-            if (ChaosFormCanUse() && Bot.HasInDeck(CardId.ChaosForm))
+            if (GetChaosFormMaterial() != null && Bot.HasInDeck(CardId.ChaosForm))
             {
                 AI.SelectCard(CardId.ChaosForm);                
             }
@@ -329,26 +329,10 @@ namespace WindBot.Game.AI.Decks
             return Bot.HasInDeck(CardId.BlueEyesWhiteDragon);
         }
 
-        private bool ChaosFormCanUse()
+        private ClientCard GetChaosFormMaterial()
         {
-            ClientCard check = null;
-            foreach (ClientCard m in Bot.GetGraveyardMonsters())
-            {
-                if (m.IsCode(CardId.BlueEyesAlternativeWhiteDragon, CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesWhiteDragon))
-                    check = m;
-            }
-            
-            foreach (ClientCard m in Bot.Hand)
-            {
-                if (m.IsCode(CardId.BlueEyesWhiteDragon))
-                    check = m;
-            }
-            if (check != null)
-            {
-                
-                return true;
-            }
-            return false;
+            return Bot.Graveyard.LastOrDefault(c => c.CurrentCode == CardId.BlueEyesWhiteDragon)
+                ?? Bot.Hand.LastOrDefault(c => c.IsCode(CardId.BlueEyesWhiteDragon));
         }
 
         private bool DeviritualCheck()
@@ -389,32 +373,11 @@ namespace WindBot.Game.AI.Decks
 
         private bool ChaosFormeff()
         {
-            ClientCard check = null;
-            foreach(ClientCard m in Bot.Graveyard)
-            {
-                if (m.IsCode(CardId.BlueEyesAlternativeWhiteDragon, CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesWhiteDragon))
-                    check = m;
-                
-            }
-            
-            if(check != null)
-            {
-                AI.SelectCard(CardId.BlueEyesChaosMaxDragon);
-                AI.SelectNextCard(check);
-                return true;
-            }
-            foreach(ClientCard m in Bot.Hand)
-            {
-                if (m.IsCode(CardId.BlueEyesWhiteDragon))
-                    check = m;
-            }           
-            if (check != null)
-            {
-                AI.SelectCard(CardId.BlueEyesChaosMaxDragon);
-                AI.SelectNextCard(check);
-                return true;
-            }
-            return false;
+            ClientCard material = GetChaosFormMaterial();
+            if (material == null) return false;
+            AI.SelectCard(CardId.BlueEyesChaosMaxDragon);
+            AI.SelectNextCard(material);
+            return true;
         }
         private bool MissusRadiantsp()
         {

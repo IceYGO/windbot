@@ -336,7 +336,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool CrossoutDesignatorEffect()
         {
-            int originCode = GetCurrentChainOriginCode();
+            int originCode = GetCurrentChainOriginalCodeRule();
             if (Duel.LastChainPlayer != 1 || originCode == 0) return false;
             int[] targets =
             {
@@ -346,7 +346,7 @@ namespace WindBot.Game.AI.Decks
                 CardId.MonsterReborn, CardId.CalledByTheGrave, CardId.CrossoutDesignator,
                 CardId.InfiniteImpermanence,
             };
-            if (!targets.Contains(originCode) || !Bot.HasInDeckByOriginCode(originCode)) return false;
+            if (!targets.Contains(originCode) || !Bot.HasInDeckByOriginalCodeRule(originCode)) return false;
             AI.SelectAnnounceID(originCode);
             return true;
         }

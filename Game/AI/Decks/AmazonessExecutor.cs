@@ -47,7 +47,7 @@ namespace WindBot.Game.AI.Decks
             public const int UnderworldGoddessOfTheClosedWorld = 98127546;
             public const int DragunityLordGeorgius = 70522875;
             public const int CrystronHalqifibraxPrism = 65400671;
-            public const int PrismToken = 65400672;
+            public const int CrystronToken = 55326323;
             public const int SPLittleKnight = 29301450;
             public const int CrossSheep = 50277355;
             public const int CherubiniEbonAngelOfTheBurningAbyss = 58699500;
@@ -1739,9 +1739,9 @@ namespace WindBot.Game.AI.Decks
 
         private ClientCard SwordTributeTarget(IEnumerable<ClientCard> legal, ClientCard sword)
         {
-            // Prism's tokens cannot be released even for a non-summon cost.
+            // Crystron Tokens cannot be released even for a non-summon cost.
             var own = legal.Where(c => c.Controller == 0 && c.Location == CardLocation.MonsterZone &&
-                c.Id != CardId.PrismToken).ToList();
+                !c.IsCode(CardId.CrystronToken)).ToList();
             ClientCard disposable = own.Where(c => c != sword && c != _callSweeper && !c.IsExtraCard() &&
                 (c.HasType(CardType.Token) || c.IsDisabled() ||
                  c.IsCode(Caster, Chief, Fighter, Princess, Harpie) && _usedSearch.Contains(c.Id) &&

@@ -979,7 +979,7 @@ namespace WindBot.Game.AI.Decks
             if (Duel.Player == 1)
             {
                 ClientCard target = Enemy.MonsterZone.GetShouldBeDisabledBeforeItUseEffectMonster();
-                ClientCard graveTarget = target == null ? null : DefaultGetCalledByTheGraveTarget(target.OriginCode);
+                ClientCard graveTarget = target == null ? null : DefaultGetCalledByTheGraveTarget(target.OriginalCodeRule);
                 if (graveTarget != null)
                 {
                     AI.SelectCard(graveTarget);
@@ -998,7 +998,7 @@ namespace WindBot.Game.AI.Decks
                 && DefaultShouldNegateLastChain() && !LastChainCard.IsShouldNotBeTarget()
                 && !LastChainCard.IsShouldNotBeSpellTrapTarget())
             {
-                ClientCard graveTarget = DefaultGetCalledByTheGraveTarget(GetCurrentChainOriginCode());
+                ClientCard graveTarget = DefaultGetCalledByTheGraveTarget(GetCurrentChainOriginalCodeRule());
                 if (graveTarget != null)
                 {
                     AI.SelectCard(graveTarget);

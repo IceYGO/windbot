@@ -182,21 +182,21 @@ namespace WindBot.Game.AI.Decks
             if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = GetCurrentChainOriginCode();
+                int code = GetCurrentChainOriginalCodeRule();
                 ClientCard last = Util.GetLastChainCard();
                 if (last.IsMonster() && (last.HasType(CardType.Fusion) || last.HasType(CardType.Synchro) || last.HasType(CardType.Xyz) || last.HasType(CardType.Link)))
                 {
                     return false;
                 }
                 if (code == 0) return false;
-                if (Bot.HasInDeckByOriginCode(code))
+                if (Bot.HasInDeckByOriginalCodeRule(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
                     {
                         SelectSTPlace(null, true);
                     }
                     AI.SelectAnnounceID(code);
-                    currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.OriginCode == code));
+                    currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.OriginalCodeRule == code));
                     return true;
                 }
             }
@@ -275,7 +275,7 @@ namespace WindBot.Game.AI.Decks
             {
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = GetCurrentChainOriginCode();
+                    int code = GetCurrentChainOriginalCodeRule();
                     if (code == 0) return false;
                     if (code == _CardId.MaxxC && CheckAtAdvantage() && Duel.Turn > 1)
                     {
@@ -1340,11 +1340,11 @@ namespace WindBot.Game.AI.Decks
                 return 0;
             }
 
-            if (Bot.HasInMonstersZone(CardId.Origin, faceUp: true) && Bot.HasInMonstersZone(CardId.SMSkull, faceUp: true))
+            if (Bot.HasInMonstersZone(CardId.Origin, faceUp: true) && HasFaceupSummonedSkull())
                 return 0;
 
             if (!Bot.HasInMonstersZone(CardId.Origin, faceUp: true) && CanPlaytimeSummon(CardId.Origin)) return CardId.Origin;
-            if (!Bot.HasInMonstersZone(CardId.SMSkull, faceUp: true) && CanPlaytimeSummon(CardId.SMSkull)) return CardId.SMSkull;
+            if (!HasFaceupSummonedSkull() && CanPlaytimeSummon(CardId.SMSkull)) return CardId.SMSkull;
             if (CanPlaytimeSummon(CardId.Royal)) return CardId.Royal;
 
             return 0;
@@ -1613,7 +1613,7 @@ namespace WindBot.Game.AI.Decks
                 ClientCard last = Util.GetLastChainCard();
 
                 if (last.IsMonster()
-                    && Bot.HasInMonstersZone(CardId.SMSkull, faceUp: true)
+                    && HasFaceupSummonedSkull()
                     && CheckLastChainShouldNegate())
                 {
                     currentNegateCardList.Add(last);
@@ -1763,10 +1763,16 @@ namespace WindBot.Game.AI.Decks
                 && e.Attack >= 0
                 && e.Attack < afterBoostAtk);
         }
+
+        private bool HasFaceupSummonedSkull()
+        {
+            return Bot.MonsterZone.Any(c => c != null && c.IsFaceup() && c.CurrentCode == CardId.SMSkull);
+        }
+
         private bool IsArchfiendBoardReady()
         {
             bool hasOrigin = Bot.HasInMonstersZone(CardId.Origin, faceUp: true);
-            bool hasSMSkull = Bot.HasInMonstersZone(CardId.SMSkull, faceUp: true);
+            bool hasSMSkull = HasFaceupSummonedSkull();
             bool hasRegen = Bot.HasInHandOrHasInMonstersZone(CardId.RegenArch) && Bot.HasInMonstersZone(CardId.RegenArch, faceUp: true);
 
             if (hasOrigin && hasSMSkull && hasRegen)

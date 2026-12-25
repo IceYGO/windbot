@@ -282,13 +282,13 @@ namespace WindBot.Game.AI.Decks
             if ((loc & CardLocation.Extra) > 0) { temp = player.ExtraDeck.Where(card => card != null).ToList(); if (temp.Count() > 0) res.AddRange(temp); }
             return res;
         }
-        private IList<ClientCard> CardsIdToClientCards(IList<int> cardsId, IList<ClientCard> cardsList, bool uniqueId = true, bool alias = true)
+        private IList<ClientCard> CardsIdToClientCards(IList<int> cardsId, IList<ClientCard> cardsList, bool uniqueId = true)
         {
             if (cardsList?.Count() <= 0 || cardsId?.Count() <= 0) return new List<ClientCard>();
             List<ClientCard> res = new List<ClientCard>();
             foreach (var cardid in cardsId)
             {
-                List<ClientCard> cards = cardsList.Where(card => card != null && (card.Id == cardid || ((card.Alias != 0 && cardid == card.Alias) & alias))).ToList();
+                List<ClientCard> cards = cardsList.Where(card => card != null && card.IsCode(cardid)).ToList();
                 if (cards?.Count <= 0) continue;
                 cards.Sort(CardContainer.CompareCardAttack);
                 if (uniqueId) res.Add(cards.First());
@@ -895,7 +895,7 @@ namespace WindBot.Game.AI.Decks
             {
                 pre_activate_PrimevalPlanetPerlereino = false;
                 List<int> ids = GetCardsIdSendToHand();
-                return Util.CheckSelectCount(CardsIdToClientCards(ids, cards, false, true), cards, min, max);
+                return Util.CheckSelectCount(CardsIdToClientCards(ids, cards, false), cards, min, max);
 
             }
             if ((IS_YGOPRO && hint == HintMsg.OperateCard) || (!IS_YGOPRO && select_TearlamentsKitkallos && hint == HintMsg.AddToHand))

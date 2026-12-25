@@ -72,7 +72,7 @@ namespace WindBot.Game.AI.Decks
             public const int Linkuriboh = 41999284;
             public const int PSY_FramelordOmega = 74586817;
 
-            public const int MechaPhantomBeastToken = 44097051;
+            public const int MechaPhantomBeastToken = 31533705;
         }
         private bool opt_0 = false;
         private bool opt_1 = false;
@@ -294,15 +294,14 @@ namespace WindBot.Game.AI.Decks
                 }
                 return result;
             }
-            public static List<int> ClientCardsToCardsId(IList<ClientCard> cardsList, bool uniqueId = false, bool alias = false)
+            public static List<int> ClientCardsToCardsId(IList<ClientCard> cardsList, bool uniqueId = false)
             {
                 if (cardsList?.Count <= 0) return new List<int>();
                 List<int> res = new List<int>();
                 foreach (var card in cardsList)
                 {
                     if (card == null) continue;
-                    if (card.Alias != 0 && alias && !(res.Contains(card.Alias) & uniqueId)) res.Add(card.Alias);
-                    else if (card.Id != 0 && !(res.Contains(card.Id) & uniqueId)) res.Add(card.Id);
+                    if (card.Id != 0 && (!uniqueId || !res.Contains(card.Id))) res.Add(card.Id);
                 }
                 return res;
             }
@@ -1536,7 +1535,7 @@ namespace WindBot.Game.AI.Decks
                 foreach (var card in Bot.GetMonsters())
                 {
                     if (card == null || IsNoLinkCards(card)) continue;
-                    if (card.Id == CardId.MechaPhantomBeastToken) tRelease.Add(card); else nRelease.Add(card);
+                    if (card.IsCode(CardId.MechaPhantomBeastToken)) tRelease.Add(card); else nRelease.Add(card);
                 }
                 int count = tRelease.Count() + nRelease.Count();
                 opt_0 = false;
@@ -1678,7 +1677,7 @@ namespace WindBot.Game.AI.Decks
             if ((Bot.SpellZone[5] == Card || Bot.SpellZone[0] == Card) && Duel.Player == 0) return BeforeResult(ExecutorType.Activate);
             ClientCard card = Duel.GetCurrentChainCard();
             if (Duel.LastChainPlayer != 1 || card == null || !card.IsMonster()) return false;
-            ClientCard target = DefaultGetCalledByTheGraveTarget(GetCurrentChainOriginCode(), card);
+            ClientCard target = DefaultGetCalledByTheGraveTarget(GetCurrentChainOriginalCodeRule(), card);
             if (target == null) return false;
             AI.SelectCard(target);
             return BeforeResult(ExecutorType.Activate);
@@ -2070,7 +2069,7 @@ namespace WindBot.Game.AI.Decks
                 foreach (var card in cards)
                 {
                     if (card == null || IsNoLinkCards(card)) continue;
-                    if (card.Id == CardId.MechaPhantomBeastToken) tRelease.Add(card);
+                    if (card.IsCode(CardId.MechaPhantomBeastToken)) tRelease.Add(card);
                     else if (card.Id == CardId.Raidraptor_WiseStrix) tRelease.Insert(0, card);
                     else nRelease.Add(card);
                 }

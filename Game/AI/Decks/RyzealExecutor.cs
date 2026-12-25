@@ -2223,12 +2223,12 @@ namespace WindBot.Game.AI.Decks
                 // negate
                 if (lastChainCard != null && lastChainCard.IsMonster())
                 {
-                    int code = GetCurrentChainOriginCode();
+                    int code = GetCurrentChainOriginalCodeRule();
                     if (code == 0) return false;
 
                     // not to negate same card in hand
                     List<int> mulcharmyIdList = new List<int> { _CardId.MulcharmyPurulia, _CardId.MulcharmyFuwalos, _CardId.MulcharmyNyalus };
-                    if (Duel.Player == 0 && Bot.Hand.Any(c => c.OriginCode == code) && !mulcharmyIdList.Contains(code)) return false;
+                    if (Duel.Player == 0 && Bot.Hand.Any(c => c.OriginalCodeRule == code) && !mulcharmyIdList.Contains(code)) return false;
 
                     ClientCard graveTarget = DefaultGetCalledByTheGraveTarget(code);
                     if (graveTarget != null)
@@ -2239,7 +2239,7 @@ namespace WindBot.Game.AI.Decks
                         }
                         AI.SelectCard(graveTarget);
                         currentDestroyCardList.Add(graveTarget);
-                        currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.OriginCode == code));
+                        currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.OriginalCodeRule == code));
                         return true;
                     }
                 }
@@ -2658,16 +2658,16 @@ namespace WindBot.Game.AI.Decks
             // negate 
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = GetCurrentChainOriginCode();
+                int code = GetCurrentChainOriginalCodeRule();
                 if (code == 0) return false;
-                if (Bot.HasInDeckByOriginCode(code))
+                if (Bot.HasInDeckByOriginalCodeRule(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
                     {
                         SelectSTPlace(null, true);
                     }
                     AI.SelectAnnounceID(code);
-                    currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.OriginCode == code));
+                    currentNegateCardList.AddRange(Enemy.MonsterZone.Where(c => c != null && c.IsFaceup() && c.OriginalCodeRule == code));
                     return true;
                 }
             }

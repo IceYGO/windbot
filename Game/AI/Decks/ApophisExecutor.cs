@@ -1030,7 +1030,7 @@ namespace WindBot.Game.AI.Decks
                                 bool canActivateFlag = !activatedCardIdList.Contains(secondLastCode) && !Duel.CurrentChainInfo.Any(c => c.ActivatePlayer == 0 && c.IsActivateCode(secondLastCode));
                                 if (canActivateFlag)
                                 {
-                                    canActivateFlag &= Bot.HasInHand(secondLastCode) || Bot.GetSpells().Any(c => c.IsOriginalCode(secondLastCode) && !placedThisTurn.Contains(c));
+                                    canActivateFlag &= Bot.HasInHand(secondLastCode) || Bot.GetSpells().Any(c => c.IsCode(secondLastCode) && !placedThisTurn.Contains(c));
                                 }
                                 avoidDestroyFlag |= canActivateFlag;
                                 break;
@@ -1041,17 +1041,17 @@ namespace WindBot.Game.AI.Decks
                                 if (canActivateFlag)
                                 {
                                     canActivateFlag &= Bot.HasInHand(secondLastCode) && Bot.Graveyard.Count(c => c.IsMonster()) == 0
-                                        || Bot.GetSpells().Any(c => c.IsOriginalCode(secondLastCode) && !placedThisTurn.Contains(c));
+                                        || Bot.GetSpells().Any(c => c.IsCode(secondLastCode) && !placedThisTurn.Contains(c));
                                 }
                                 avoidDestroyFlag |= canActivateFlag;
                                 break;
                             }
                             case _CardId.InfiniteImpermanence:
                             case CardId.ApophisTheSwampDeity:
-                                avoidDestroyFlag |= Bot.GetSpells().Any(c => c.IsOriginalCode(secondLastCode) && !placedThisTurn.Contains(c));
+                                avoidDestroyFlag |= Bot.GetSpells().Any(c => c.IsCode(secondLastCode) && !placedThisTurn.Contains(c));
                                 break;
                             case CardId.ApophisTheSerpent:
-                                avoidDestroyFlag |= Bot.GetSpells().Any(c => c.IsOriginalCode(secondLastCode) && !placedThisTurn.Contains(c)) && !activatedCardIdList.Contains(secondLastCode);
+                                avoidDestroyFlag |= Bot.GetSpells().Any(c => c.IsCode(secondLastCode) && !placedThisTurn.Contains(c)) && !activatedCardIdList.Contains(secondLastCode);
                                 break;
                         }
                     
@@ -1889,7 +1889,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             // activate from field first
-            if (Duel.MainPhase.ActivableCards.Any(c => c.IsOriginalCode(Card.Id) && c.IsOnField() && c != Card
+            if (Duel.MainPhase.ActivableCards.Any(c => c.IsCode(Card.Id) && c.IsOnField() && c != Card
                 && !infiniteImpermanenceNegatedColumns.Contains(c.Sequence)))
             {
                 return false;
@@ -2836,7 +2836,7 @@ namespace WindBot.Game.AI.Decks
                     case CardId.DominusImpulse:
                     case CardId.DominusPurge:
                     case CardId.DominusSpark:
-                        if (Bot.GetSpells().Any(c => c.IsOriginalCode(Card.Id) && c.IsFacedown()))
+                        if (Bot.GetSpells().Any(c => c.IsCode(Card.Id) && c.IsFacedown()))
                         {
                             return false;
                         }

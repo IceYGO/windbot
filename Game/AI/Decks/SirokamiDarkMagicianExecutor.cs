@@ -174,7 +174,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, 77538567, () => Duel.LastChainPlayer == 1
                 && !ChainTopIs(CardId.UpstartGoblin)
                 // 龙骑士在场：后场不会被效果破坏，羽毛扫不值得康
-                && !(ChainTopIs(_CardId.HarpiesFeatherDuster) && Bot.HasInMonstersZone(CardId.DarkMagicianTheDragonKnight)));
+                && !(ChainTopIs(_CardId.HarpiesFeatherDuster) && Bot.HasInMonstersZone(CardId.DarkMagicianTheDragonKnight, notDisabled: true, faceUp: true)));
             // 毁灭优先：先把场上的黑魔术师变成 2800 的毁灭，再谈 link
             AddExecutor(ExecutorType.SpSummon, CardId.DarkMagicianOfDestruction, DestructionSummon);
             // 魔导书轴放在毁灭之后：只在主轴走完后才拿它们的通招
@@ -232,12 +232,7 @@ namespace WindBot.Game.AI.Decks
 
         private static bool IsDarkMagician(ClientCard card)
         {
-            if (card == null)
-                return false;
-            return card.IsCode(CardId.DarkMagician)
-                || card.IsCode(CardId.ServantOfTheKing)
-                || card.IsCode(CardId.DarkMagicianTheDragonKnight)
-                || card.IsCode(CardId.DarkMagicianOfDestruction);
+            return card?.CurrentCode == CardId.DarkMagician;
         }
 
         private bool HasDarkMagician()
@@ -279,24 +274,6 @@ namespace WindBot.Game.AI.Decks
             if (target != null)
                 return target;
             return Enemy.GetMonsters().FirstOrDefault();
-        }
-
-        private int CountSoulServantKinds()
-        {
-            HashSet<int> kinds = new HashSet<int>();
-            foreach (ClientField field in new[] { Bot, Enemy })
-            {
-                foreach (ClientCard card in field.GetMonsters().Concat(field.Graveyard))
-                {
-                    if (card == null)
-                        continue;
-                    if (card.IsCode(CardId.DarkMagician))
-                        kinds.Add(3);
-                    else if (card.IsCode(CardId.DarkMagicianGirl))
-                        kinds.Add(4);
-                }
-            }
-            return kinds.Count;
         }
 
         /// <summary>
@@ -665,8 +642,7 @@ namespace WindBot.Game.AI.Decks
         /// <summary>对面场上有没有「龙骑士 黑魔术师」（会给自家魔陷破坏抗性）。</summary>
         private bool EnemyHasDragonKnight()
         {
-            return Enemy.GetMonsters().Any(card => card != null && card.IsFaceup()
-                && card.IsCode(CardId.DarkMagicianTheDragonKnight));
+            return Enemy.HasInMonstersZone(CardId.DarkMagicianTheDragonKnight, notDisabled: true, faceUp: true);
         }
 
         /// <summary>
@@ -784,13 +760,9 @@ namespace WindBot.Game.AI.Decks
 
         private bool SoulServantEffect()
         {
+            // 服务器允许时直接抽卡（主轴常常是「毁灭在墓地」这一张，抽上来接眼光）
             if (Card.Location == CardLocation.Grave)
-            {
-                // 种类 ≥1 就抽（主轴常常是「毁灭在墓地」这一张，抽上来接眼光）
-                int kinds = CountSoulServantKinds();
-                AI.Game.Log?.Trace("SoulServant GY: kinds=" + kinds);
-                return kinds >= 1;
-            }
+                return true;
 
             if (Duel.Phase != DuelPhase.Main1 && Duel.Phase != DuelPhase.Main2)
                 return false;
@@ -1024,24 +996,11 @@ namespace WindBot.Game.AI.Decks
         /// </summary>
         private ClientCard PickEternalSoulTarget()
         {
-            ClientCard card = Bot.GetGraveyardMonsters()
-                .FirstOrDefault(c => c.IsCode(CardId.DarkMagicianTheDragonKnight));
-            if (card != null)
-                return card;
-
-            card = Bot.GetGraveyardMonsters().FirstOrDefault(c => c.IsCode(CardId.DarkMagicianOfDestruction));
-            if (card != null)
-                return card;
-
-            card = Bot.GetGraveyardMonsters().FirstOrDefault(c => c.IsCode(CardId.ServantOfTheKing));
-            if (card != null)
-                return card;
-
-            card = Bot.GetGraveyardMonsters().FirstOrDefault(c => c.IsCode(CardId.DarkMagician));
-            if (card != null)
-                return card;
-
-            return Bot.Hand.FirstOrDefault(c => c != null && c.IsCode(CardId.DarkMagician));
+            return Bot.GetGraveyardMonsters().Where(c => IsDarkMagician(c) && c.IsCanRevive())
+                .OrderByDescending(c => c.IsCode(CardId.DarkMagicianTheDragonKnight))
+                .ThenByDescending(c => c.IsCode(CardId.DarkMagicianOfDestruction))
+                .ThenByDescending(c => c.IsCode(CardId.ServantOfTheKing))
+                .FirstOrDefault() ?? Bot.Hand.FirstOrDefault(IsDarkMagician);
         }
 
         /// <summary>阵②想除外的目标：优先对方额外卡组怪兽，其次 2500 以上的大怪。</summary>
@@ -2141,7 +2100,7 @@ namespace WindBot.Game.AI.Decks
             }
             if (fodder == null && Duel.Phase == DuelPhase.Main2
                 && Bot.GetSpells().Any(card => card.IsCode(CardId.EternalSoul) && card.IsFaceup() && !card.IsDisabled()))
-                fodder = Bot.GetMonsters().FirstOrDefault(card => card.IsOriginalCode(CardId.DarkMagician) && card.IsFaceup());
+                fodder = Bot.GetMonsters().FirstOrDefault(card => card.Id == CardId.DarkMagician && card.IsFaceup());
             if (fodder == null)
                 return false;
             AI.SelectCard(fodder);

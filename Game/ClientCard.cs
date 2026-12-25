@@ -10,10 +10,14 @@ namespace WindBot.Game
     {
         internal Duel Duel { get; set; }
 
-        /// <summary>协议和数据库使用的原始卡号，保留异画版本。</summary>
+        /// <summary>
+        /// The raw ID used by the protocol and database, preserving the exact artwork.
+        /// </summary>
         public int RawId { get; private set; }
 
-        /// <summary>AI 使用的卡号。异画共用原版卡号，规则同名卡仍保留各自的卡号。</summary>
+        /// <summary>
+        /// The ID used by the AI. Alternate artworks share the original ID, while distinct cards with the same name by rule retain their own IDs.
+        /// </summary>
         public int Id { get; private set; }
         public NamedCard Data { get; private set; }
         public string Name { get; private set; }
@@ -22,7 +26,7 @@ namespace WindBot.Game
         public int Sequence { get; set; }
         public CardLocation Location { get; set; }
         public CardLocation LastLocation { get; set; }
-        public int Alias { get; private set; }
+        private int Alias { get; set; }
         public int Level { get; private set; }
         public int Rank { get; private set; }
         public int Type { get; private set; }
@@ -38,7 +42,7 @@ namespace WindBot.Game
         public int BaseDefense { get; private set; }
         public int RealPower { get; set; }
 
-        // 用素材位置重建 ClientCard 时仍需要协议中的异画卡号。
+        // Reconstructing a ClientCard from a material index requires the original artwork-specific ID sent by the server.
         internal List<int> RawOverlays { get; private set; }
         public int OverlayCount => RawOverlays.Count;
         public IEnumerable<int> Overlays => RawOverlays.Select(NamedCard.GetNonAltartCode);
@@ -51,10 +55,52 @@ namespace WindBot.Game
         public int OpParam1 { get; set; }
         public int OpParam2 { get; set; }
 
-        /// <summary>规则上的原本卡名，合并异画和规则同名卡，不受改名效果影响。</summary>
-        public int OriginCode => Data?.OriginCode ?? Id;
+        /// <summary>The code for the original name under the rules. It resolves artwork and rule-name aliases and ignores name-changing effects.</summary>
+        public int OriginalCodeRule => Data?.OriginalCodeRule ?? Id;
 
-        public int CurrentCode => Alias != 0 ? Alias : Id;
+        public int CurrentCode
+        {
+            get
+            {
+                int code = Alias != 0 ? Alias : Id;
+                if (Location != CardLocation.Grave || code != Id)
+                    return code;
+
+                if (IsDisabled() && LastLocation != CardLocation.MonsterZone)
+                    return code;
+
+                // Workaround:
+                // YGOPro queries the moved card before ocgcore re-enables effects and normally does not refresh the graveyard again.
+                // A monster leaving the field can still report a field-only disable (e.g. Effect Veiler) until that same refresh.
+                switch (Id)
+                {
+                    case 41721210: // Dark Magician the Dragon Knight
+                    case 47963370: // Magician of Chaos
+                    case 59400890: // Dark Magician of Destruction
+                    case 88570003: // Dark Magician, the Pharaoh's Servant
+                        return 46986414; // Dark Magician
+                    case 38517737: // Blue-Eyes Alternative White Dragon
+                        return 89631139; // Blue-Eyes White Dragon
+                    case 25451383: // Albion the Shrouded Dragon
+                    case 37683547: // Albaz the Ashen
+                    case 45005708: // The Bystial Aluber
+                        return 68468459; // Fallen of Albaz
+                    case 1142880: // Cyber Dragon Nachster
+                    case 23893227: // Cyber Dragon Core
+                    case 56364287: // Cyber Dragon Herz
+                    case 59281922: // Cyber Dragon Drei
+                        return 70095154; // Cyber Dragon
+                    case 17101624: // Harpie Lady the Seductive Dance
+                        return 76812113; // Harpie Lady
+                    case 84539520: // Amazoness Princess
+                        return 15951532; // Amazoness Queen
+                    case 80666118: // Scarlight Red Dragon Archfiend
+                        return 70902743; // Red Dragon Archfiend
+                    default:
+                        return code;
+                }
+            }
+        }
 
         public List<ClientCard> EquipCards { get; set; }
         public ClientCard EquipTarget;
@@ -97,7 +143,7 @@ namespace WindBot.Game
             if (Data != null)
             {
                 Name = Data.Name;
-                Alias = Data.Alias != 0 ? Data.OriginCode : 0;
+                Alias = Data.Alias != 0 ? Data.OriginalCodeRule : 0;
             } else {
                 Name = null;
                 Alias = 0;
@@ -434,24 +480,23 @@ namespace WindBot.Game
             return ProcCompleted != 0 || !(IsExtraCard() || HasType(CardType.Ritual) || HasType(CardType.SpSummon));
         }
 
+        /// <summary>
+        /// Matches Id and, for tokens only, OriginalCodeRule. Tokens from different sources can share a name.
+        /// Compare Id directly to distinguish token sources. Temporary name changes never affect this check.
+        /// </summary>
         public bool IsCode(int id)
         {
-            return IsOriginalCode(id) || Alias != 0 && Alias == id;
+            return Id == id || (HasOriginalType(CardType.Token) && OriginalCodeRule == id);
         }
 
         public bool IsCode(IList<int> ids)
         {
-            return ids.Contains(Id) || RawId != Id && ids.Contains(RawId) || Alias != 0 && ids.Contains(Alias);
+            return ids.Contains(Id) || (HasOriginalType(CardType.Token) && ids.Contains(OriginalCodeRule));
         }
 
         public bool IsCode(params int[] ids)
         {
             return IsCode((IList<int>)ids);
-        }
-
-        public bool IsOriginalCode(int id)
-        {
-            return Id == id || RawId == id;
         }
 
         public bool IsOnField()
