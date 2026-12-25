@@ -215,6 +215,12 @@ namespace WindBot.Game
             return CurrentChain[CurrentChain.Count - 1];
         }
 
+        public ChainInfo GetCurrentChainInfo()
+        {
+            if (SolvingChainIndex != 0 || CurrentChainInfo.Count == 0) return null;
+            return CurrentChainInfo[CurrentChainInfo.Count - 1];
+        }
+
         /// <summary>
         /// Returns the chain link currently being resolved. This is null before the
         /// engine starts resolving the chain, including during activation target selection.

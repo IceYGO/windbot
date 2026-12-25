@@ -68,7 +68,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.Honest, () => DefaultHonestEffect() ||
                 Card.Location == CardLocation.Hand && Bot.BattlingMonster != null && Bot.BattlingMonster.IsAttack() &&
                 Enemy.BattlingMonster != null && Enemy.BattlingMonster.IsAttack() && Enemy.BattlingMonster.Attack > 0 &&
-                Bot.BattlingMonster.Attack == Enemy.BattlingMonster.Attack && !DefaultCheckWhetherCardIsNegated(Card));
+                Bot.BattlingMonster.Attack == Enemy.BattlingMonster.Attack && !DefaultIsEffectLikelyToBeNegated(Card));
             AddExecutor(ExecutorType.Activate, CardId.ThunderKingRaiOh, ThunderKingRaiOhActivate);
 
             AddExecutor(ExecutorType.Activate, CardId.DarkHole, DarkHoleActivate);
@@ -93,7 +93,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.ElementalHERONovaMaster);
             AddExecutor(ExecutorType.Activate, CardId.ElementalHEROTheShining, ElementalHEROTheShiningActivate);
             AddExecutor(ExecutorType.Activate, CardId.ElementalHEROGaia);
-            AddExecutor(ExecutorType.Activate, CardId.TrishulaDragonOfTheIceBarrier, () => !DefaultCheckWhetherCardIsNegated(Card));
+            AddExecutor(ExecutorType.Activate, CardId.TrishulaDragonOfTheIceBarrier, () => !DefaultIsEffectLikelyToBeNegated(Card));
             AddExecutor(ExecutorType.Activate, CardId.BrionacDragonOfTheIceBarrier, DefaultBrionacEffect);
             AddExecutor(ExecutorType.Activate, CardId.Number39Utopia, Number39UtopiaActivate);
             AddExecutor(ExecutorType.Activate, CardId.EvigishkiMerrowgeist);
@@ -174,7 +174,7 @@ namespace WindBot.Game.AI.Decks
             else if (DefaultCanWinBattleWithForbiddenLance(attacker.Attack, defender) &&
                 Bot.Hand.Concat(Bot.GetSpells()).Any(c => c.IsCode(CardId.ForbiddenLance) &&
                     (c.Location == CardLocation.Hand ? !DefaultSpellMustSetFirst() && Bot.GetSpellCountWithoutField() < 5 : c.IsFacedown()) &&
-                    !DefaultSpellWillBeNegated(c)))
+                    !DefaultIsEffectLikelyToBeNegated(c)))
             {
                 defender.RealPower -= 800;
             }

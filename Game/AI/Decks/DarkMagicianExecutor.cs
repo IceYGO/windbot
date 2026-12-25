@@ -503,11 +503,11 @@ namespace WindBot.Game.AI.Decks
 
         private bool ChainEnemy()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Util.GetLastChainCard() != null &&
                 Util.GetLastChainCard().IsCode(CardId.UpstartGoblin))
                 return false;
-            return Duel.LastChainPlayer == 1;
+            return DefaultShouldNegateLastChain();
         }
 
         private bool CrystalWingSynchroDragoneff()
@@ -522,7 +522,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool MaxxCeff()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             return Duel.Player == 1;
         }
         /*
@@ -1213,7 +1213,7 @@ namespace WindBot.Game.AI.Decks
                     Logger.DebugWriteLine("ApprenticeLllusionMagicianadd");
                     return true;
                 }
-                if (Card.IsDisabled()) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true)) return false;
                 if ((Bot.BattlingMonster == null)) return false;
                 if ((Enemy.BattlingMonster == null)) return false;
                 if (Bot.BattlingMonster.Attack < Enemy.BattlingMonster.Attack)
@@ -1408,7 +1408,7 @@ namespace WindBot.Game.AI.Decks
             }
             else
             {
-                if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 if (Bot.HasInMonstersZone(CardId.VentriloauistsClaraAndLucika))
                 {
                     AI.SelectCard(CardId.VentriloauistsClaraAndLucika);

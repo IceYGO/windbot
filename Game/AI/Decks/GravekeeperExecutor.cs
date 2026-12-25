@@ -67,7 +67,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Repos, CardId.Spy, () => Card.IsFacedown() && !resolvedEffectIdList.Contains(CardId.Duality) &&
                 Bot.GetMonstersInMainZone().Count < 5 && Bot.HasInDeck(SpyTargets));
             AddExecutor(ExecutorType.Activate, CardId.Descendant, Destroy);
-            AddExecutor(ExecutorType.Activate, CardId.Duality, () => !SearchBlocked && !DefaultSpellWillBeNegated());
+            AddExecutor(ExecutorType.Activate, CardId.Duality, () => !SearchBlocked && !DefaultIsEffectLikelyToBeNegated(Card));
             AddExecutor(ExecutorType.Summon, CardId.Descendant, () => Enemy.GetFieldCount() > 0 &&
                 Bot.GetFaceupMonsters().Any(c => c.HasSetcode(0x2e)));
             AddExecutor(ExecutorType.MonsterSet, CardId.Spy);
@@ -83,7 +83,7 @@ namespace WindBot.Game.AI.Decks
 
             // 先把怪兽放到场上再发动牲祭，石板留到弃牌之后回收。
             AddExecutor(ExecutorType.Activate, CardId.Tribute, RoyalTribute);
-            AddExecutor(ExecutorType.Activate, CardId.Stele, () => !DefaultSpellWillBeNegated());
+            AddExecutor(ExecutorType.Activate, CardId.Stele, () => !DefaultIsEffectLikelyToBeNegated(Card));
             AddExecutor(ExecutorType.SpellSet, CardId.StarlightRoad, () => Bot.GetSpellCount() > 0 && DefaultSpellSet());
             AddExecutor(ExecutorType.SpellSet, () => (Bot.HasInSpellZone(CardId.StarlightRoad) ||
                 Bot.HasInMonstersZone(CardId.MorphingJar)) ? DefaultSpellSet() : DefaultLimitedSpellSet());
@@ -109,7 +109,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool RoyalTribute()
         {
-            if (resolvedEffectIdList.Contains(CardId.Tribute) || DefaultSpellWillBeNegated())
+            if (resolvedEffectIdList.Contains(CardId.Tribute) || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             var losses = Bot.Hand.Where(c => c.IsMonster()).ToList();
             if (losses.Count == 0)
@@ -122,7 +122,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool Destroy()
         {
-            if (Card.IsDisabled())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             ClientCard cost = Bot.GetFaceupMonsters().Where(c => c != Card && c.HasSetcode(0x2e))
                 .OrderByDescending(c => c.IsCode(CardId.Guard, CardId.Spy)).ThenBy(c => c.Attack).FirstOrDefault();
@@ -144,7 +144,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool BookOfMoon()
         {
-            if (Duel.LastChainPlayer == 0 || Util.HasChainedTrap(0) || DefaultSpellWillBeNegated())
+            if (Duel.LastChainPlayer == 0 || Util.HasChainedTrap(0) || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             if (Duel.Player == 1 && Enemy.BattlingMonster != null)
             {

@@ -88,7 +88,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.LadyLabrynthOfTheSilverCastle, LadyLabrynthOfTheSilverCastleFieldActivate);
             AddExecutor(ExecutorType.Activate, CardId.AriasTheLabrynthButler,        RecycleActivate);
             AddExecutor(ExecutorType.Activate, CardId.SPLittleKnight,                SPLittleKnightActivate);
-            AddExecutor(ExecutorType.Activate, _CardId.DimensionalBarrier,           DimensionalBarrierActivate);
+            AddExecutor(ExecutorType.Activate, _CardId.DimensionalBarrier,           () => DimensionalBarrierActivate(false));
             AddExecutor(ExecutorType.Activate, _CardId.InfiniteImpermanence,         InfiniteImpermanenceActivate);
 
             AddExecutor(ExecutorType.Activate, CardId.MuckrakerFromTheUnderworld,   MuckrakerFromTheUnderworldActivate);
@@ -144,7 +144,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpellSet,    SpellSetCheck);
         }
 
-        const int SetcodeTimeLord = 0x4a;
         const int SetcodePhantom = 0xdb;
         const int SetcodeOrcust = 0x11b;
         const int SetcodeUnchained = 0x130;
@@ -165,7 +164,6 @@ namespace WindBot.Game.AI.Decks
         };
         List<int> notToDestroySpellTrap = new List<int> { 50005218, 6767771 };
 
-        List<int> infiniteImpermanenceList = new List<int>();
         bool summoned = false;
         List<int> activatedCardIdList = new List<int>();
         List<ClientCard> currentNegateMonsterList = new List<ClientCard>();
@@ -182,7 +180,6 @@ namespace WindBot.Game.AI.Decks
         int banSpSummonExceptFiendCount = 0;
         int enemySpSummonFromExLastTurn = 0;
         int enemySpSummonFromExThisTurn = 0;
-        bool enemyActivateInfiniteImpermanenceFromHand = false;
         int rollbackCopyCardId = 0;
         List<int> dimensionalBarrierAnnouced = new List<int>();
         List<int> chainSummoningIdList = new List<int>(3);
@@ -344,14 +341,9 @@ namespace WindBot.Game.AI.Decks
         public List<ClientCard> GetMonsterListForTargetNegate(bool canBeTarget = false, CardType selfType = 0)
         {
             List<ClientCard> resultList = new List<ClientCard>();
-            if (CheckWhetherNegated())
-            {
-                return resultList;
-            }
-
             // negate before used
             ClientCard target = Enemy.MonsterZone.FirstOrDefault(card => card?.Data != null
-                    && card.IsMonsterShouldBeDisabledBeforeItUseEffect() && card.IsFaceup() && !card.IsShouldNotBeTarget()
+                    && card.IsMonsterShouldBeDisabledBeforeItUseEffect() && !DefaultWouldEffectBeNegated(card) && card.IsFaceup() && !card.IsShouldNotBeTarget()
                     && CheckCanBeTargeted(card, canBeTarget, selfType)
                     && !currentNegateMonsterList.Contains(card));
             if (target != null)
@@ -360,10 +352,9 @@ namespace WindBot.Game.AI.Decks
             }
 
             // negate monster effect on the field
-            foreach (ClientCard chainingCard in Duel.CurrentChain)
+            foreach (ClientCard chainingCard in DefaultGetChainingMonstersToNegate())
             {
-                if (chainingCard.Location == CardLocation.MonsterZone && chainingCard.Controller == 1 && !chainingCard.IsDisabled()
-                && CheckCanBeTargeted(chainingCard, canBeTarget, selfType) && !currentNegateMonsterList.Contains(chainingCard))
+                if (CheckCanBeTargeted(chainingCard, canBeTarget, selfType) && !currentNegateMonsterList.Contains(chainingCard))
                 {
                     resultList.Add(chainingCard);
                 }
@@ -415,15 +406,6 @@ namespace WindBot.Game.AI.Decks
             return Enemy.GetMonsterCount() == 0 && !activatedCardIdList.Contains(CardId.SPLittleKnight) && Duel.Turn > 1 && Duel.Player == 0 && Duel.Phase < DuelPhase.Main2;
         }
 
-        /// <summary>
-        /// Check negated turn count of id
-        /// </summary>
-        public int CheckCalledbytheGrave(int id)
-        {
-            if (DefaultCheckWhetherCardIdIsNegated(id)) return 1;
-            return 0;
-        }
-
         public bool CheckCanBeTargeted(ClientCard card, bool canBeTarget, CardType selfType)
         {
             if (card == null) return true;
@@ -438,62 +420,6 @@ namespace WindBot.Game.AI.Decks
             return true;
         }
 
-
-        /// <summary>
-        /// Whether spell or trap will be negate. If so, return true.
-        /// </summary>
-        /// <param name="isCounter">is counter trap</param>
-        /// <param name="target">check target</param>
-        /// <returns></returns>
-        public bool CheckSpellWillBeNegate(bool isCounter = false, ClientCard target = null)
-        {
-            // target default set
-            if (target == null) target = Card;
-            // won't negate if not on field
-            if (target.Location != CardLocation.SpellZone && target.Location != CardLocation.Hand) return false;
-
-            // negate judge
-            if (Enemy.HasInMonstersZone(CardId.NaturalExterio, true) && !isCounter) return true;
-            if (target.IsSpell())
-            {
-                if (Enemy.HasInMonstersZone(CardId.NaturalBeast, true)) return true;
-                if (Enemy.HasInSpellZone(CardId.ImperialOrder, true) || Bot.HasInSpellZone(CardId.ImperialOrder, true)) return true;
-                if (Enemy.HasInMonstersZone(CardId.SwordsmanLV7, true) || Bot.HasInMonstersZone(CardId.SwordsmanLV7, true)) return true;
-            }
-            if (target.IsTrap() && (Enemy.HasInSpellZone(CardId.RoyalDecree, true) || Bot.HasInSpellZone(CardId.RoyalDecree, true))) return true;
-            if (target.Location == CardLocation.SpellZone && (target.IsSpell() || target.IsTrap()))
-            {
-                int selfSeq = -1;
-                for (int i = 0; i < 5; ++i)
-                {
-                    if (Bot.SpellZone[i] == Card) selfSeq = i;
-                }
-                if (infiniteImpermanenceList.Contains(selfSeq)) return true;
-            }
-            // how to get here?
-            return false;
-        }
-
-        /// <summary>
-        /// Check whether'll be negated
-        /// </summary>
-        /// <param name="isCounter">check whether card itself is disabled.</param>
-        public bool CheckWhetherNegated(bool disablecheck = true, bool toFieldCheck = false, CardType type = 0)
-        {
-            if ((Card.IsSpell() || Card.IsTrap() || (((int)type & (int)CardType.Spell) == 0) || (((int)type & (int)CardType.Trap) == 0)) && CheckSpellWillBeNegate())
-                return true;
-            if (CheckCalledbytheGrave(Card.Id) > 0) return true;
-            if ((Card.IsMonster() || (((int)type & (int)CardType.Monster) == 0)) && (toFieldCheck || Card.Location == CardLocation.MonsterZone))
-            {
-                if ((toFieldCheck && (((int)type & (int)CardType.Link) == 0)) || Card.IsDefense())
-                {
-                    if (DefaultCheckWhetherNumber41IsActive()) return true;
-                }
-                if (Enemy.HasInSpellZone(CardId.SkillDrain, true, true)) return true;
-            }
-            if (disablecheck) return Card.IsDisabled();
-            return false;
-        }
 
         /// <summary>
         /// Check whether bot is at advantage.
@@ -542,12 +468,11 @@ namespace WindBot.Game.AI.Decks
         /// <summary>
         /// Check whether last chain card should be disabled.
         /// </summary>
-        public bool CheckLastChainShouldNegated()
+        private bool CheckLastChainShouldNegate()
         {
-            ClientCard lastcard = Util.GetLastChainCard();
-            if (lastcard == null || lastcard.Controller != 1) return false;
-            if (lastcard.IsMonster() && lastcard.HasSetcode(SetcodeTimeLord) && Duel.Phase == DuelPhase.Standby) return false;
-            if (notToNegateIdList.Contains(lastcard.Id)) return false;
+            ChainInfo lastChainInfo = Duel.CurrentChainInfo.LastOrDefault();
+            if (!DefaultShouldNegateLastChain(lastChainInfo)) return false;
+            if (lastChainInfo.IsActivateCode(notToNegateIdList)) return false;
 
             return true;
         }
@@ -627,7 +552,7 @@ namespace WindBot.Game.AI.Decks
                 if (currentSolvingChain.IsActivateCode(CardId.LadyLabrynthOfTheSilverCastle) && min == 1 && max == 1 && hint == HintMsg.Set)
                 {
                     SortedDictionary<int, Func<bool>> trapCheckDict = new SortedDictionary<int, Func<bool>>{
-                        {_CardId.DimensionalBarrier, DimensionalBarrierActivate},
+                        {_CardId.DimensionalBarrier, () => DimensionalBarrierActivate(true)},
                         {CardId.DestructiveDarumaKarmaCannon, DestructiveDarumaKarmaCannonSetCheck},
                         {_CardId.InfiniteImpermanence, InfiniteImpermanenceSetCheck}
                     };
@@ -636,7 +561,7 @@ namespace WindBot.Game.AI.Decks
                         ClientCard target = cards.FirstOrDefault(card => card.IsCode(pair.Key));
                         if (target != null && pair.Value())
                         {
-                            SelectSTPlace(null, true);
+                            SelectSTPlace(avoidImpermanence: true);
                             return Util.CheckSelectCount(new List<ClientCard> { target }, cards, min, max);
                         }
                     }
@@ -684,14 +609,14 @@ namespace WindBot.Game.AI.Decks
                         if (checkPair.Value != null && !Bot.HasInHand(checkPair.Key) && !Bot.HasInGraveyard(checkPair.Key)
                             && !Bot.GetSpells().Any(card => card.IsCode(checkPair.Key) && card.IsFacedown()))
                         {
-                            SelectSTPlace(null, true);
+                            SelectSTPlace(avoidImpermanence: true);
                             return Util.CheckSelectCount(new List<ClientCard> { checkPair.Value }, cards, min, max);
                         }
                     }
                     if (welcomeCheck[CardId.BigWelcomeLabrynth] != null &&
                         !Bot.HasInHand(CardId.BigWelcomeLabrynth) && !Bot.GetSpells().Any(card => card.IsCode(CardId.BigWelcomeLabrynth) && card.IsFacedown()))
                     {
-                        SelectSTPlace(null, true);
+                        SelectSTPlace(avoidImpermanence: true);
                         return Util.CheckSelectCount(new List<ClientCard> { welcomeCheck[CardId.BigWelcomeLabrynth] }, cards, min, max);
                     }
 
@@ -703,7 +628,7 @@ namespace WindBot.Game.AI.Decks
                         ClientCard checkCard = cards.FirstOrDefault(card => card.IsCode(checkId));
                         if (checkCard != null)
                         {
-                            SelectSTPlace(null, true);
+                            SelectSTPlace(avoidImpermanence: true);
                             return Util.CheckSelectCount(new List<ClientCard> { checkCard }, cards, min, max);
                         }
                     }
@@ -732,8 +657,8 @@ namespace WindBot.Game.AI.Decks
                     ClientCard arianna = GetWelcomeOrBigWelcomeTarget(cards, CardId.AriannaTheLabrynthServant);
                     if (arianna != null && !summonInChainList.Any(card => card.IsCode(CardId.AriannaTheLabrynthServant)))
                     {
-                        bool canActivateCheck = !activatedCardIdList.Contains(CardId.AriannaTheLabrynthServant) && !CheckWhetherNegated(true, true, CardType.Monster)
-                            && DefaultCheckWhetherBotCanSearch();
+                        bool canActivateCheck = !activatedCardIdList.Contains(CardId.AriannaTheLabrynthServant)
+                            && !DefaultWouldCardBeNegatedOnField(arianna) && DefaultCheckWhetherBotCanSearch();
                         if (canActivateCheck)
                         {
                             bool checkFlag = !(!activatedCardIdList.Contains(CardId.BigWelcomeLabrynth) &&
@@ -754,7 +679,8 @@ namespace WindBot.Game.AI.Decks
                     ClientCard arias = GetWelcomeOrBigWelcomeTarget(cards, CardId.AriasTheLabrynthButler);
                     if (arias != null && !summonInChainList.Any(card => card.IsCode(CardId.AriasTheLabrynthButler)) && !Bot.HasInHandOrHasInMonstersZone(CardId.AriasTheLabrynthButler))
                     {
-                        bool canActivateCheck = !activatedCardIdList.Contains(CardId.AriasTheLabrynthButler) && !CheckWhetherNegated(true, true, CardType.Monster);
+                        bool canActivateCheck = !activatedCardIdList.Contains(CardId.AriasTheLabrynthButler)
+                            && !DefaultWouldCardBeNegatedOnField(arias, leavesFieldAsCost: true);
                         if (canActivateCheck && Bot.HasInHand(CardId.LovelyLabrynthOfTheSilverCastle))
                         {
                             selection.Add(arias);
@@ -788,7 +714,7 @@ namespace WindBot.Game.AI.Decks
                         int bestPower = -1;
                         foreach (ClientCard target in cards)
                         {
-                            YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(target.Id);
+                            YGOSharp.OCGWrapper.NamedCard cardData = target.Data;
                             if (cardData != null)
                             {
                                 int power = attackFlag ? cardData.Attack : Math.Max(cardData.Attack, cardData.Defense);
@@ -845,9 +771,8 @@ namespace WindBot.Game.AI.Decks
                     // search big welcome to activate this turn
                     if (Duel.Player == 0 && Duel.Phase <= DuelPhase.Main2)
                     {
-                        if (!summoned && !activatedCardIdList.Contains(CardId.AriannaTheLabrynthServant) && !CheckWhetherNegated(true, true, CardType.Monster)
-                            && CheckCalledbytheGrave(CardId.AriannaTheLabrynthServant) == 0 && arianna != null && !Bot.HasInHand(CardId.AriannaTheLabrynthServant)
-                            && DefaultCheckWhetherBotCanSearch())
+                        if (!summoned && arianna != null && !activatedCardIdList.Contains(CardId.AriannaTheLabrynthServant)
+                            && !DefaultWouldCardBeNegatedOnField(arianna) && !Bot.HasInHand(CardId.AriannaTheLabrynthServant) && DefaultCheckWhetherBotCanSearch())
                         {
                             return Util.CheckSelectCount(new List<ClientCard> { arianna }, cards, min, max);
                         }
@@ -885,7 +810,7 @@ namespace WindBot.Game.AI.Decks
                     {
                         SortedDictionary<int, Func<bool>> trapCheckDict = new SortedDictionary<int, Func<bool>> {
                             {CardId.BigWelcomeLabrynth, BigWelcomeLabrynthSetCheck},
-                            {_CardId.DimensionalBarrier, DimensionalBarrierActivate},
+                            {_CardId.DimensionalBarrier, () => DimensionalBarrierActivate(true)},
                             {CardId.DestructiveDarumaKarmaCannon, DestructiveDarumaKarmaCannonSetCheck},
                             {CardId.WelcomeLabrynth, WelcomeLabrynthSetCheck}
                         };
@@ -928,7 +853,7 @@ namespace WindBot.Game.AI.Decks
                         foreach (int furnitureId in furnitureCheckIdList)
                         {
                             if (furnitureId == CardId.LabrynthCooclock) continue;
-                            if (CheckCalledbytheGrave(furnitureId) == 0 && !activatedCardIdList.Contains(furnitureId) && Bot.HasInHand(furnitureId))
+                            if (!DefaultIsEffectLikelyToBeNegated(furnitureId, CardLocation.Hand) && !activatedCardIdList.Contains(furnitureId) && Bot.HasInHand(furnitureId))
                             {
                                 return Util.CheckSelectCount(new List<ClientCard> { cooclock }, cards, min, max);
                             }
@@ -997,9 +922,8 @@ namespace WindBot.Game.AI.Decks
                         return Util.CheckSelectCount(new List<ClientCard> { lady }, cards, min, max);
                     }
 
-                    if (!activatedCardIdList.Contains(CardId.AriannaTheLabrynthServant) && !CheckWhetherNegated(true, true, CardType.Monster)
-                        && CheckCalledbytheGrave(CardId.AriannaTheLabrynthServant) == 0 && arianna != null && !Bot.HasInHand(CardId.AriannaTheLabrynthServant)
-                        && DefaultCheckWhetherBotCanSearch())
+                    if (arianna != null && !activatedCardIdList.Contains(CardId.AriannaTheLabrynthServant)
+                        && !DefaultWouldCardBeNegatedOnField(arianna) && !Bot.HasInHand(CardId.AriannaTheLabrynthServant) && DefaultCheckWhetherBotCanSearch())
                     {
                         return Util.CheckSelectCount(new List<ClientCard> { arianna }, cards, min, max);
                     }
@@ -1220,7 +1144,7 @@ namespace WindBot.Game.AI.Decks
                 foreach (int checkId in checkIdList)
                 {
                     ClientCard targetCard = GetWelcomeOrBigWelcomeTarget(cards, checkId);
-                    if (targetCard != null && !Bot.HasInHandOrInMonstersZoneOrInGraveyard(checkId) && CheckCalledbytheGrave(checkId) == 0 && !activatedCardIdList.Contains(checkId))
+                    if (targetCard != null && !Bot.HasInHandOrInMonstersZoneOrInGraveyard(checkId) && !DefaultIsEffectLikelyToBeNegated(checkId, CardLocation.Hand) && !activatedCardIdList.Contains(checkId))
                     {
                         return targetCard;
                     }
@@ -1228,7 +1152,7 @@ namespace WindBot.Game.AI.Decks
                 foreach (int checkId in checkIdList)
                 {
                     ClientCard targetCard = GetWelcomeOrBigWelcomeTarget(cards, checkId);
-                    if (targetCard != null && CheckCalledbytheGrave(checkId) == 0 && !activatedCardIdList.Contains(checkId))
+                    if (targetCard != null && !DefaultIsEffectLikelyToBeNegated(checkId, CardLocation.Hand) && !activatedCardIdList.Contains(checkId))
                     {
                         return targetCard;
                     }
@@ -1432,8 +1356,8 @@ namespace WindBot.Game.AI.Decks
                 {
                     bool checkFlag = false;
                     if (!activatedCardIdList.Contains(CardId.AriannaTheLabrynthServant) && Bot.HasInHand(CardId.AriannaTheLabrynthServant)
-                        && !CheckWhetherNegated(true, true, CardType.Monster) && !chainSummoningIdList.Contains(CardId.AriannaTheLabrynthServant)
-                        && DefaultCheckWhetherBotCanSearch())
+                        && !DefaultWouldCardBeNegatedOnField(CardId.AriannaTheLabrynthServant)
+                        && !chainSummoningIdList.Contains(CardId.AriannaTheLabrynthServant) && DefaultCheckWhetherBotCanSearch())
                     {
                         checkFlag = true;
                         AI.SelectCard(CardId.AriannaTheLabrynthServant);
@@ -1461,7 +1385,7 @@ namespace WindBot.Game.AI.Decks
                             int attack = 0;
                             foreach (ClientCard hand in Bot.Hand)
                             {
-                                YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(hand.Id);
+                                YGOSharp.OCGWrapper.NamedCard cardData = hand.Data;
                                 if (cardData == null || cardData.Race != (int)CardRace.Fiend) continue;
                                 if (selected == null || attack > hand.Attack)
                                 {
@@ -1483,7 +1407,7 @@ namespace WindBot.Game.AI.Decks
                         int attack = 0;
                         foreach (ClientCard hand in Bot.Hand)
                         {
-                            YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(hand.Id);
+                            YGOSharp.OCGWrapper.NamedCard cardData = hand.Data;
                             if (cardData == null || cardData.Race != (int)CardRace.Fiend) continue;
                             if (selected == null || attack < hand.Attack)
                             {
@@ -1555,7 +1479,6 @@ namespace WindBot.Game.AI.Decks
             rollbackCopyCardId = 0;
 
             if (banSpSummonExceptFiendCount > 0) banSpSummonExceptFiendCount--;
-            infiniteImpermanenceList.Clear();
 
             summoned = false;
             cooclockAffected = false;
@@ -1572,28 +1495,8 @@ namespace WindBot.Game.AI.Decks
         {
             if (card == null) return;
             if (chainSummoningIdList.Count() > 0)
-                Logger.DebugWriteLine("[Welcome] Summoning: " + string.Join(",", chainSummoningIdList) + "\n");
+                Logger.DebugWriteLine("[Welcome] Summoning: " + string.Join(",", chainSummoningIdList) + "\r\n");
 
-            if (player == 1)
-            {
-                if (card.IsCode(_CardId.InfiniteImpermanence))
-                {
-                    if (enemyActivateInfiniteImpermanenceFromHand)
-                    {
-                        enemyActivateInfiniteImpermanenceFromHand = false;
-                    }
-                    else {
-                        for (int i = 0; i < 5; ++i)
-                        {
-                            if (Enemy.SpellZone[i] == card)
-                            {
-                                infiniteImpermanenceList.Add(4-i);
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
             base.OnChaining(player, card);
         }
 
@@ -1620,7 +1523,6 @@ namespace WindBot.Game.AI.Decks
             escapeTargetList.Clear();
             chainSummoningIdList.Clear();
             summonInChainList.Clear();
-            enemyActivateInfiniteImpermanenceFromHand = false;
             for (int idx = enemySetThisTurn.Count() - 1; idx >= 0; idx --)
             {
                 ClientCard checkTarget = enemySetThisTurn[idx];
@@ -1644,8 +1546,6 @@ namespace WindBot.Game.AI.Decks
                 if (previousLocation == (int)CardLocation.Extra && currentLocation == (int)CardLocation.MonsterZone) enemySpSummonFromExThisTurn ++;
                 if (card != null)
                 {
-                    if (card.IsCode(_CardId.InfiniteImpermanence) && previousLocation == (int)CardLocation.Hand && currentLocation == (int)CardLocation.SpellZone)
-                        enemyActivateInfiniteImpermanenceFromHand = true;
                     if (card.Location == CardLocation.SpellZone && card.HasPosition(CardPosition.FaceDown))
                         enemySetThisTurn.Add(card);
                 }
@@ -1706,18 +1606,16 @@ namespace WindBot.Game.AI.Decks
         /// <summary>
         /// Select spell/trap's place randomly to avoid InfiniteImpermanence and so on.
         /// </summary>
-        /// <param name="card">Card to set(default current card)</param>
         /// <param name="avoidImpermanence">Whether need to avoid InfiniteImpermanence</param>
         /// <param name="avoidList">Whether need to avoid set in this place</param>
-        public void SelectSTPlace(ClientCard card = null, bool avoidImpermanence = false, List<int> avoidList = null)
+        private void SelectSTPlace(bool avoidImpermanence = false, List<int> avoidList = null)
         {
-            if (card == null) card = Card;
             List<int> list = new List<int>();
             for (int seq = 0; seq < 5; ++seq)
             {
                 if (Bot.SpellZone[seq] == null)
                 {
-                    if (card != null && card.Location == CardLocation.Hand && avoidImpermanence && infiniteImpermanenceList.Contains(seq)) continue;
+                    if (avoidImpermanence && infiniteImpermanenceNegatedColumns.Contains(seq)) continue;
                     if (avoidList != null && avoidList.Contains(seq)) continue;
                     list.Add(seq);
                 }
@@ -1759,7 +1657,7 @@ namespace WindBot.Game.AI.Decks
         public bool LadyLabrynthOfTheSilverCastleFieldActivate()
         {
             if (Card.Location == CardLocation.MonsterZone && (Util.GetLastChainCard() == null || !Util.GetLastChainCard().IsCode(_CardId.EvenlyMatched))
-                && (!CheckWhetherNegated() || Enemy.HasInMonstersZone(CardId.LadyLabrynthOfTheSilverCastle)))
+                && (!DefaultIsEffectLikelyToBeNegated(Card) || Enemy.HasInMonstersZone(CardId.LadyLabrynthOfTheSilverCastle)))
             {
                 activatedCardIdList.Add(Card.Id + 1);
                 return true;
@@ -1813,7 +1711,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool LovelyLabrynthOfTheSilverCastleActivate()
         {
-            if (CheckWhetherNegated()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (ActivateDescription == Util.GetStringId(CardId.LovelyLabrynthOfTheSilverCastle, 0))
             {
                 // set from GY
@@ -1889,7 +1787,7 @@ namespace WindBot.Game.AI.Decks
             if (Card.Location == CardLocation.Grave)
             {
                 activatedCardIdList.Add(Card.Id + 1);
-                SelectSTPlace(null, false);
+                SelectSTPlace();
                 return true;
             }
 
@@ -1960,6 +1858,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool AriasTheLabrynthButlerActivate()
         {
+            if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true)) return false;
             if (Card.Location != CardLocation.Grave)
             {
                 if (Util.ChainContainsCard(new int[] { _CardId.DivineArsenalAAZEUS_SkyThunder, _CardId.EvenlyMatched, _CardId.EvilswarmExcitonKnight })) return false;
@@ -1967,10 +1866,10 @@ namespace WindBot.Game.AI.Decks
 
                 // set trap to activate
                 SortedList<int, Func<bool>> checkList = new SortedList<int, Func<bool>> {
-                    {CardId.BigWelcomeLabrynth, BigWelcomeLabrynthSetCheck},
-                    {CardId.WelcomeLabrynth, WelcomeLabrynthSetCheck},
+                    {CardId.BigWelcomeLabrynth, () => BigWelcomeLabrynthActivateCheck(true, true, (CurrentTiming & hintTimingMainEnd) > 0)},
+                    {CardId.WelcomeLabrynth, () => WelcomeLabrynthActivateCheck(true, true, (CurrentTiming & hintTimingMainEnd) > 0)},
                     {CardId.DestructiveDarumaKarmaCannon, DestructiveDarumaKarmaCannonSetCheck},
-                    {_CardId.DimensionalBarrier, DimensionalBarrierActivate}
+                    {_CardId.DimensionalBarrier, () => DimensionalBarrierActivate(true)}
                 };
                 foreach (KeyValuePair<int, Func<bool>> pair in checkList)
                 {
@@ -1980,7 +1879,7 @@ namespace WindBot.Game.AI.Decks
                         AI.SelectOption(1);
                         AI.SelectCard(pair.Key);
                         activatedCardIdList.Add(Card.Id);
-                        SelectSTPlace(setTarget, true);
+                        SelectSTPlace(avoidImpermanence: true);
                         return true;
                     }
                 }
@@ -1999,8 +1898,8 @@ namespace WindBot.Game.AI.Decks
                     }
                 }
                 if (Bot.HasInHand(CardId.AriannaTheLabrynthServant) && !activatedCardIdList.Contains(CardId.AriannaTheLabrynthServant)
-                    && !CheckWhetherNegated(true, true) && !chainSummoningIdList.Contains(CardId.AriannaTheLabrynthServant)
-                    && DefaultCheckWhetherBotCanSearch())
+                    && !DefaultWouldCardBeNegatedOnField(CardId.AriannaTheLabrynthServant)
+                    && !chainSummoningIdList.Contains(CardId.AriannaTheLabrynthServant) && DefaultCheckWhetherBotCanSearch())
                 {
                     bool searchFlag = false;
                     if (Duel.Player == 1)
@@ -2033,7 +1932,7 @@ namespace WindBot.Game.AI.Decks
                 return true;
             }
             // for activate effect
-            if (!activatedCardIdList.Contains(Card.Id) && !CheckWhetherNegated(true, true))
+            if (!activatedCardIdList.Contains(Card.Id) && !DefaultWouldCardBeNegatedOnField(Card))
             {
                 bool haveCost = Bot.Hand.Any(card => card.Type == (int)CardType.Trap && !DefaultCheckWhetherBotWillBeBanished(card))
                     || Bot.GetSpells().Any(card => card.IsFacedown() && card.Type == (int)CardType.Trap && !DefaultCheckWhetherBotWillBeBanished(card));
@@ -2065,7 +1964,7 @@ namespace WindBot.Game.AI.Decks
             if (ActivateDescription == Util.GetStringId(Card.Id, 0))
             {
                 bool haveRollback = Bot.HasInHandOrInSpellZone(CardId.TransactionRollback);
-                if (CheckWhetherNegated() && !haveRollback) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card) && !haveRollback) return false;
                 if (CheckShouldNoMoreSpSummon(CardLocation.Deck) && !(haveRollback && Bot.Graveyard.Any(card => card.IsCode(CardId.WelcomeLabrynth, CardId.BigWelcomeLabrynth)))) return false;
                 int specialSummonId = 0;
                 // arianna
@@ -2167,7 +2066,7 @@ namespace WindBot.Game.AI.Decks
         public bool AriannaTheLabrynthServantSummon()
         {
             // summon for search
-            if (!CheckWhetherNegated(true, true) && !activatedCardIdList.Contains(Card.Id) && DefaultCheckWhetherBotCanSearch())
+            if (!DefaultWouldCardBeNegatedOnField(Card) && !activatedCardIdList.Contains(Card.Id) && DefaultCheckWhetherBotCanSearch())
             {
                 summoned = true;
                 return true;
@@ -2184,7 +2083,7 @@ namespace WindBot.Game.AI.Decks
         }
         public bool AriannaTheLabrynthServantActivate()
         {
-            if (CheckWhetherNegated()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             // search or draw
             // search target is overrided in OnSelectCard()
             activatedCardIdList.Add(Card.Id);
@@ -2193,7 +2092,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool AshBlossomActivate()
         {
-            if (CheckWhetherNegated() || !CheckLastChainShouldNegated()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
             if (Util.GetLastChainCard().IsCode(_CardId.MaxxC)) return false;
             if (DefaultAshBlossomAndJoyousSpring())
             {
@@ -2205,7 +2104,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool MaxxCActivate()
         {
-            if (CheckWhetherNegated(true) || Duel.LastChainPlayer == 0) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card) || Duel.LastChainPlayer == 0) return false;
             return DefaultMaxxC();
         }
 
@@ -2214,7 +2113,7 @@ namespace WindBot.Game.AI.Decks
             if (furnitureActivating && (Card.Location == CardLocation.Hand || !DefaultOnBecomeTarget())) return false;
             if (Util.ChainContainsCard(new int[]{ _CardId.DivineArsenalAAZEUS_SkyThunder, _CardId.EvenlyMatched, _CardId.EvilswarmExcitonKnight })) return false;
 
-            if (CheckWhetherNegated()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true)) return false;
             if (Card.Location != CardLocation.Grave)
             {
                 bool becomeTarget = Card.Location == CardLocation.MonsterZone && DefaultOnBecomeTarget() && !escapeTargetList.Contains(Card);
@@ -2244,7 +2143,7 @@ namespace WindBot.Game.AI.Decks
                         AI.SelectNextCard(CardId.BigWelcomeLabrynth);
                         activatedCardIdList.Add(Card.Id);
                         furnitureActivating = true;
-                        SelectSTPlace(null, true);
+                        SelectSTPlace(avoidImpermanence: true);
                         return true;
                     }
                 }
@@ -2283,7 +2182,7 @@ namespace WindBot.Game.AI.Decks
                         } else {
                             AI.SelectNextCard(CardId.BigWelcomeLabrynth);
                         }
-                        SelectSTPlace(null, true);
+                        SelectSTPlace(avoidImpermanence: true);
                         return true;
                     }
                 }
@@ -2364,8 +2263,8 @@ namespace WindBot.Game.AI.Decks
                     {
                         foreach (int checkId in new List<int> { CardId.LabrynthChandraglier, CardId.LabrynthStovieTorbie })
                         {
-                            if (activatedCardIdList.Contains(checkId) || CheckCalledbytheGrave(checkId) > 0) continue;
-                            if (Bot.HasInHand(checkId) && Bot.Hand.Count > 2 || Bot.GetMonsters().Any(card => card.IsFaceup() && !card.IsDisabled() && card.IsCode(checkId)) && Bot.Hand.Count > 1)
+                            if (activatedCardIdList.Contains(checkId) || DefaultIsEffectLikelyToBeNegated(checkId, CardLocation.Hand)) continue;
+                            if (Bot.HasInHand(checkId) && Bot.Hand.Count > 2 || Bot.GetMonsters().Any(card => card.IsFaceup() && !DefaultIsEffectLikelyToBeNegated(card, leavesFieldAsCost: true) && card.IsCode(checkId)) && Bot.Hand.Count > 1)
                             {
                                 haveBigWelcome = true;
                                 break;
@@ -2407,7 +2306,7 @@ namespace WindBot.Game.AI.Decks
                     if (CheckShouldNoMoreSpSummon(CardLocation.Grave) || GetEmptyMainMonsterZoneCount() + chainSummoningIdList.Count() <= 0) return false;
                     chainSummoningIdList.Add(Card.Id);
                 }
-                if (Card.IsCode(CardId.WelcomeLabrynth)) SelectSTPlace(Card, false);
+                if (Card.IsCode(CardId.WelcomeLabrynth)) SelectSTPlace();
                 activatedCardIdList.Add(Card.Id + 1);
                 return true;
             }
@@ -2455,7 +2354,8 @@ namespace WindBot.Game.AI.Decks
             if (CheckShouldNoMoreSpSummon(CardLocation.Extra)) return false;
             if (!Bot.HasInExtra(CardId.ChaosAngel) || dimensionalBarrierAnnouced.Contains(HintMsg.SYNCHRO)) return false;
 
-            bool checkFlag = GetProblematicEnemyCardList(true, selfType: CardType.Monster).Count() > 0 && !CheckWhetherNegated(true, true, CardType.Monster);
+            bool checkFlag = GetProblematicEnemyCardList(true, selfType: CardType.Monster).Count() > 0
+                && !DefaultWouldCardBeNegatedOnField(CardId.ChaosAngel);
             if (Card.IsCode(CardId.LabrynthStovieTorbie))
             {
                 if (!Bot.GetMonsters().Any(card => card.IsFaceup() && !card.HasType(CardType.Xyz | CardType.Link)
@@ -2474,7 +2374,7 @@ namespace WindBot.Game.AI.Decks
         public bool ForAnimaSummon()
         {
             if (banSpSummonExceptFiendCount > 0 || !Bot.HasInExtra(CardId.RelinquishedAnima)) return false;
-            if (CheckWhetherNegated() || Duel.Turn == 1) return false;
+            if (DefaultWouldCardBeNegatedOnField(CardId.RelinquishedAnima) || Duel.Turn == 1) return false;
 
             bool checkFlag = Bot.MonsterZone[1] == null && Enemy.MonsterZone[6] != null && Enemy.MonsterZone[6].HasType(CardType.Link) && Enemy.MonsterZone[6].HasLinkMarker(CardLinkMarker.Top);
             checkFlag |= Bot.MonsterZone[3] == null && Enemy.MonsterZone[5] != null && Enemy.MonsterZone[5].HasType(CardType.Link) && Enemy.MonsterZone[5].HasLinkMarker(CardLinkMarker.Top);
@@ -2496,12 +2396,12 @@ namespace WindBot.Game.AI.Decks
             {
                 // summon highest attack
                 int currentAttack = 0;
-                YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(Card.Id);
+                YGOSharp.OCGWrapper.NamedCard cardData = Card.Data;
                 if (cardData != null) currentAttack = cardData.Attack;
                 List<ClientCard> summonList = Bot.Hand.Where(card => card.IsMonster() && card.Level <= 4 && card.HasSetcode(SetcodeLabrynth)).ToList();
                 foreach (ClientCard checkCard in summonList)
                 {
-                    cardData = YGOSharp.OCGWrapper.NamedCard.Get(checkCard.Id);
+                    cardData = checkCard.Data;
                     if (cardData != null && cardData.Attack < currentAttack) return false;
                 }
 
@@ -2522,8 +2422,8 @@ namespace WindBot.Game.AI.Decks
 
         public bool PotOfExtravaganceActivate()
         {
-            if (CheckWhetherNegated()) return false;
-            SelectSTPlace(Card, true);
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
+            SelectSTPlace(avoidImpermanence: true);
             activatedCardIdList.Add(Card.Id);
             AI.SelectOption(1);
             return true;
@@ -2541,15 +2441,16 @@ namespace WindBot.Game.AI.Decks
         {
             return !CheckShouldNoMoreSpSummon(CardLocation.Deck) && WelcomeLabrynthActivateCheck(true, true);
         }
-        public bool WelcomeLabrynthActivateCheck(bool onlyCheck = false, bool noSelect = false)
+        public bool WelcomeLabrynthActivateCheck(bool onlyCheck = false, bool noSelect = false, bool atMainEnd = false)
         {
-            if (Card.Location == CardLocation.SpellZone || onlyCheck)
+            if (noSelect ? DefaultIsEffectLikelyToBeNegated(CardId.WelcomeLabrynth, CardLocation.Hand) : DefaultIsEffectLikelyToBeNegated(Card)) return false;
+            if (onlyCheck || Card.Location == CardLocation.SpellZone)
             {
                 if (GetEmptyMainMonsterZoneCount() == 0) return false;
                 if (CheckShouldNoMoreSpSummon(CardLocation.Deck)) return false;
-                bool activateTimingFlag = Duel.Phase > DuelPhase.Main2 || (Card.IsCode(CardId.AriasTheLabrynthButler) && (CurrentTiming & hintTimingMainEnd) > 0);
+                bool activateTimingFlag = Duel.Phase > DuelPhase.Main2 || atMainEnd;
 
-                bool becomeTarget = Card.Location == CardLocation.SpellZone && DefaultOnBecomeTarget();
+                bool becomeTarget = !noSelect && Card.Location == CardLocation.SpellZone && DefaultOnBecomeTarget();
                 if ((Duel.Player == 0 && Duel.Phase <= DuelPhase.Main2 || Duel.Player == 1 && activateTimingFlag)
                     && Bot.HasInDeck(CardId.ArianeTheLabrynthServant) && Bot.HasInHandOrInSpellZone(CardId.TransactionRollback)
                     && !chainSummoningIdList.Contains(CardId.ArianeTheLabrynthServant))
@@ -2568,8 +2469,8 @@ namespace WindBot.Game.AI.Decks
                 if (ariannaCheck)
                 {
                     if (Bot.HasInDeck(CardId.AriannaTheLabrynthServant) && !activatedCardIdList.Contains(CardId.AriannaTheLabrynthServant)
-                        && !CheckWhetherNegated(true, true, CardType.Monster) && !chainSummoningIdList.Contains(CardId.AriannaTheLabrynthServant)
-                        && DefaultCheckWhetherBotCanSearch())
+                        && !DefaultWouldCardBeNegatedOnField(CardId.AriannaTheLabrynthServant)
+                        && !chainSummoningIdList.Contains(CardId.AriannaTheLabrynthServant) && DefaultCheckWhetherBotCanSearch())
                     {
                         if (!noSelect)
                         {
@@ -2606,8 +2507,8 @@ namespace WindBot.Game.AI.Decks
                             chainSummoningIdList.Add(CardId.LovelyLabrynthOfTheSilverCastle);
                         }
                         else if (!activatedCardIdList.Contains(CardId.AriannaTheLabrynthServant) && Bot.HasInDeck(CardId.AriannaTheLabrynthServant)
-                            && !CheckWhetherNegated(true, true, CardType.Monster) && !chainSummoningIdList.Contains(CardId.AriannaTheLabrynthServant)
-                            && DefaultCheckWhetherBotCanSearch())
+                            && !DefaultWouldCardBeNegatedOnField(CardId.AriannaTheLabrynthServant)
+                            && !chainSummoningIdList.Contains(CardId.AriannaTheLabrynthServant) && DefaultCheckWhetherBotCanSearch())
                         {
                             chainSummoningIdList.Add(CardId.AriannaTheLabrynthServant);
                         }
@@ -2662,11 +2563,12 @@ namespace WindBot.Game.AI.Decks
 
         public bool TransactionRollbackActivate()
         {
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Location == CardLocation.Grave)
             {
                 SortedList<int, Func<bool>> checkList = new SortedList<int, Func<bool>> {
                     {CardId.BigWelcomeLabrynth, BigWelcomeLabrynthActivateCopy},
-                    {_CardId.DimensionalBarrier, DimensionalBarrierActivate},
+                    {_CardId.DimensionalBarrier, () => DimensionalBarrierActivate(false)},
                     {CardId.EscapeOfTheUnchained, EscapeOfTheUnchainedActivateCopy},
                     {_CardId.InfiniteImpermanence, InfiniteImpermanenceActivateCopy},
                     {CardId.WelcomeLabrynth, WelcomeLabrynthActivateCopy},
@@ -2684,12 +2586,11 @@ namespace WindBot.Game.AI.Decks
             }
             if (Card.Location == CardLocation.SpellZone)
             {
-                if (CheckWhetherNegated()) return false;
                 SortedList<int, Func<bool>> checkList = new SortedList<int, Func<bool>> {
                     {CardId.WelcomeLabrynth, WelcomeLabrynthActivateCopy},
                     {_CardId.CompulsoryEvacuationDevice, DefaultCompulsoryEvacuationDevice },
                     {CardId.DestructiveDarumaKarmaCannon, DestructiveDarumaKarmaCannonActivate},
-                    {_CardId.DimensionalBarrier, DimensionalBarrierActivate},
+                    {_CardId.DimensionalBarrier, () => DimensionalBarrierActivate(false)},
                     {CardId.EscapeOfTheUnchained, EscapeOfTheUnchainedActivateCopy},
                     {_CardId.InfiniteImpermanence, InfiniteImpermanenceActivateCopy},
                     {_CardId.BreakthroughSkill, DefaultBreakthroughSkill},
@@ -2723,12 +2624,12 @@ namespace WindBot.Game.AI.Decks
         }
         public bool InfiniteImpermanenceActivateCheck(bool onlyCheck = false, bool noSelect = false)
         {
-            if (CheckWhetherNegated()) return false;
+            if (noSelect ? DefaultIsEffectLikelyToBeNegated(_CardId.InfiniteImpermanence, CardLocation.Hand) : DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
             ClientCard LastChainCard = Util.GetLastChainCard();
 
             // negate spells
-            if (Card.Location == CardLocation.SpellZone)
+            if (!onlyCheck && Card.Location == CardLocation.SpellZone)
             {
                 int thisSeq = -1;
                 int thatSeq = -1;
@@ -2756,7 +2657,6 @@ namespace WindBot.Game.AI.Decks
                     }
                     if (!onlyCheck)
                     {
-                        infiniteImpermanenceList.Add(thatSeq);
                         if (cooclockAffected && setTrapThisTurn.Contains(Card))
                         {
                             cooclockAffected = false;
@@ -2771,25 +2671,15 @@ namespace WindBot.Game.AI.Decks
             List<ClientCard> shouldNegateList = GetMonsterListForTargetNegate(true, CardType.Trap);
             if (shouldNegateList.Count() > 0)
             {
+                if (noSelect) return true;
                 ClientCard negateTarget = shouldNegateList[0];
                 currentNegateMonsterList.Add(negateTarget);
 
-                if (Card.Location == CardLocation.SpellZone && !onlyCheck)
-                {
-                    for (int i = 0; i < 5; ++ i)
-                    {
-                        if (Bot.SpellZone[i] == Card)
-                        {
-                            infiniteImpermanenceList.Add(i);
-                            break;
-                        }
-                    }
-                }
                 if (Card.Location == CardLocation.Hand)
                 {
-                    SelectSTPlace(Card, true);
+                    SelectSTPlace(avoidImpermanence: true);
                 }
-                if (!noSelect) AI.SelectCard(negateTarget);
+                AI.SelectCard(negateTarget);
                 currentDestroyCardList.Add(negateTarget);
                 ResetCooclockEffect(onlyCheck);
                 return true;
@@ -2808,7 +2698,8 @@ namespace WindBot.Game.AI.Decks
         }
         public bool DestructiveDarumaKarmaCannonActivateCheck(bool noSelect = false)
         {
-            bool becomeTarget = Card.Location == CardLocation.SpellZone && DefaultOnBecomeTarget();
+            if (noSelect ? DefaultIsEffectLikelyToBeNegated(CardId.DestructiveDarumaKarmaCannon, CardLocation.Hand) : DefaultIsEffectLikelyToBeNegated(Card)) return false;
+            bool becomeTarget = !noSelect && Card.Location == CardLocation.SpellZone && DefaultOnBecomeTarget();
             bool activateFlag = becomeTarget && Util.IsOneEnemyBetter(true);
             bool canTriggerLovely =
                 (!activatedCardIdList.Contains(CardId.BigWelcomeLabrynth) && Bot.GetSpells().Any(card => card.IsFacedown() && card.IsCode(CardId.BigWelcomeLabrynth) && (!cooclockAffected || !setTrapThisTurn.Contains(card)))
@@ -2931,10 +2822,10 @@ namespace WindBot.Game.AI.Decks
             return false;
         }
 
-        public bool DimensionalBarrierActivate()
+        public bool DimensionalBarrierActivate(bool noSelect)
         {
             if (Duel.Player == 0 && Duel.Turn == 1) return false;
-            if (CheckWhetherNegated()) return false;
+            if (noSelect ? DefaultIsEffectLikelyToBeNegated(_CardId.DimensionalBarrier, CardLocation.Hand) : DefaultIsEffectLikelyToBeNegated(Card)) return false;
             Dictionary<int, Func<bool>> checkDict = new Dictionary<int, Func<bool>>
             {
                 {HintMsg.RITUAL, DimensionalBarrierForRitual},
@@ -2947,18 +2838,23 @@ namespace WindBot.Game.AI.Decks
             {
                 if (dimensionalBarrierAnnouced.Contains(checkType.Key)) continue;
                 if (checkType.Value()) {
-                    ResetCooclockEffect(false);
+                    ResetCooclockEffect(noSelect);
                     return true;
                 }
             }
 
-            return DefaultOnBecomeTarget();
+            return !noSelect && DefaultOnBecomeTarget();
         }
+        private IEnumerable<ClientCard> GetBarrierChainTargets()
+        {
+            return Duel.CurrentChainInfo.Where(info => DefaultShouldNegateLastChain(info)).Select(info => info.RelatedCard);
+        }
+
         public bool DimensionalBarrierForRitual()
         {
-            foreach (ClientCard chainCard in Duel.CurrentChain)
+            foreach (ClientCard chainCard in GetBarrierChainTargets())
             {
-                if (chainCard != null && chainCard.Controller == 1 && !chainCard.IsDisabled() && chainCard.HasType(CardType.Ritual)
+                if (chainCard.HasType(CardType.Ritual)
                     && (chainCard.HasType(CardType.Spell) || (chainCard.Location == CardLocation.MonsterZone && !currentNegateMonsterList.Contains(chainCard))))
                 {
                     if (dimensionBarrierAnnouncing) currentNegateMonsterList.Add(chainCard);
@@ -2970,9 +2866,9 @@ namespace WindBot.Game.AI.Decks
         }
         public bool DimensionalBarrierForFusion()
         {
-            foreach (ClientCard chainCard in Duel.CurrentChain)
+            foreach (ClientCard chainCard in GetBarrierChainTargets())
             {
-                if (chainCard != null && chainCard.Controller == 1 && !chainCard.IsDisabled() && (chainCard.IsFusionSpell()
+                if ((chainCard.IsFusionSpell()
                     || (chainCard.HasType(CardType.Fusion) && chainCard.Location == CardLocation.MonsterZone && !currentNegateMonsterList.Contains(chainCard))))
                 {
                     if (dimensionBarrierAnnouncing) currentNegateMonsterList.Add(chainCard);
@@ -2984,10 +2880,9 @@ namespace WindBot.Game.AI.Decks
         }
         public bool DimensionalBarrierForSynchro()
         {
-            foreach (ClientCard chainCard in Duel.CurrentChain)
+            foreach (ClientCard chainCard in GetBarrierChainTargets())
             {
-                if (chainCard != null && chainCard.Controller == 1 && !chainCard.IsDisabled()
-                    && chainCard.HasType(CardType.Synchro) && chainCard.Location == CardLocation.MonsterZone && !currentNegateMonsterList.Contains(chainCard))
+                if (chainCard.HasType(CardType.Synchro) && chainCard.Location == CardLocation.MonsterZone && !currentNegateMonsterList.Contains(chainCard))
                 {
                     if (dimensionBarrierAnnouncing) currentNegateMonsterList.Add(chainCard);
                     return true;
@@ -3010,10 +2905,9 @@ namespace WindBot.Game.AI.Decks
         }
         public bool DimensionalBarrierForXyz()
         {
-            foreach (ClientCard chainCard in Duel.CurrentChain)
+            foreach (ClientCard chainCard in GetBarrierChainTargets())
             {
-                if (chainCard != null && chainCard.Controller == 1 && !chainCard.IsDisabled()
-                    && chainCard.HasType(CardType.Xyz) && chainCard.Location == CardLocation.MonsterZone && !currentNegateMonsterList.Contains(chainCard))
+                if (chainCard.HasType(CardType.Xyz) && chainCard.Location == CardLocation.MonsterZone && !currentNegateMonsterList.Contains(chainCard))
                 {
                     if (dimensionBarrierAnnouncing) currentNegateMonsterList.Add(chainCard);
                     return true;
@@ -3038,10 +2932,9 @@ namespace WindBot.Game.AI.Decks
         }
         public bool DimensionalBarrierForPendulum()
         {
-            foreach (ClientCard chainCard in Duel.CurrentChain)
+            foreach (ClientCard chainCard in GetBarrierChainTargets())
             {
-                if (chainCard != null && chainCard.Controller == 1 && !chainCard.IsDisabled()
-                    && chainCard.HasType(CardType.Pendulum) && chainCard.Location == CardLocation.MonsterZone && !currentNegateMonsterList.Contains(chainCard))
+                if (chainCard.HasType(CardType.Pendulum) && chainCard.Location == CardLocation.MonsterZone && !currentNegateMonsterList.Contains(chainCard))
                 {
                     if (dimensionBarrierAnnouncing) currentNegateMonsterList.Add(chainCard);
                     return true;
@@ -3072,20 +2965,20 @@ namespace WindBot.Game.AI.Decks
         {
             return !CheckShouldNoMoreSpSummon() && BigWelcomeLabrynthActivateCheck(true, true);
         }
-        public bool BigWelcomeLabrynthActivateCheck(bool onlyCheck = false, bool noSelect = false)
+        public bool BigWelcomeLabrynthActivateCheck(bool onlyCheck = false, bool noSelect = false, bool atMainEnd = false)
         {
-            if (CheckWhetherNegated()) return false;
-            if (Card.Location != CardLocation.SpellZone && !onlyCheck) return false;
+            if (noSelect ? DefaultIsEffectLikelyToBeNegated(CardId.BigWelcomeLabrynth, CardLocation.Hand) : DefaultIsEffectLikelyToBeNegated(Card)) return false;
+            if (!onlyCheck && Card.Location != CardLocation.SpellZone) return false;
             if (GetEmptyMainMonsterZoneCount() == 0) return false;
             if (CheckShouldNoMoreSpSummon()) return false;
-            bool activateTimingFlag = Duel.Phase > DuelPhase.Main2 || (Card.IsCode(CardId.AriasTheLabrynthButler) && (CurrentTiming & hintTimingMainEnd) > 0);
+            bool activateTimingFlag = Duel.Phase > DuelPhase.Main2 || atMainEnd;
 
             bool needDestroyFlag = GetProblematicEnemyCardList(false).Count() > 0;
             needDestroyFlag |= activatedCardIdList.Contains(CardId.AriannaTheLabrynthServant) && activateTimingFlag;
             needDestroyFlag |= Bot.UnderAttack && (Bot.BattlingMonster?.GetDefensePower() ?? 0) <= (Enemy.BattlingMonster?.GetDefensePower() ?? 0) && Duel.LastChainPlayer != 0;
             needDestroyFlag |= Duel.Turn == 1 && Duel.Player == 0 && !activatedCardIdList.Contains(CardId.LovelyLabrynthOfTheSilverCastle + 1);
             needDestroyFlag |= Duel.Turn == 1 && Enemy.GetMonsterCount() == 0 && Enemy.GetSpellCount() == 0 && Enemy.Hand.Count > 0
-                && (CurrentTiming & hintTimingMainEnd) > 0;
+                && (noSelect ? atMainEnd : (CurrentTiming & hintTimingMainEnd) > 0);
 
             // do not activate when welcome is activating
             bool haveEnemyChain = false;
@@ -3125,7 +3018,7 @@ namespace WindBot.Game.AI.Decks
             if (Bot.GetMonsterCount() > 0)
             {
                 bool flag1 = needDestroyFlag && !activatedCardIdList.Contains(CardId.LovelyLabrynthOfTheSilverCastle + 1) && (Util.ChainContainPlayer(1) || Duel.LastChainPlayer != 0);
-                bool flag2 = DefaultOnBecomeTarget();
+                bool flag2 = !noSelect && DefaultOnBecomeTarget();
                 bool flag3 = Duel.Player == 1 && !activatedCardIdList.Contains(CardId.BigWelcomeLabrynth) && activateTimingFlag;
                 bool flag4 = Duel.Player == 0 && Duel.LastChainPlayer != 0 && !activatedCardIdList.Contains(CardId.BigWelcomeLabrynth);
                 Logger.DebugWriteLine("[BigWelcome count>0]flag: "+ flag1 + " " + flag2 + " " + flag3 + " " + flag4);
@@ -3143,13 +3036,14 @@ namespace WindBot.Game.AI.Decks
                 }
             }
             else {
-                bool activateFlag = DefaultOnBecomeTarget();
+                bool activateFlag = !noSelect && DefaultOnBecomeTarget();
                 activateFlag |= Duel.Player == 1 && !activatedCardIdList.Contains(CardId.BigWelcomeLabrynth) && activateTimingFlag;
                 activateFlag |= Duel.Player == 0 && !summoned && !Bot.HasInHand(CardId.AriannaTheLabrynthServant) && !activatedCardIdList.Contains(CardId.AriannaTheLabrynthServant)
                     && DefaultCheckWhetherBotCanSearch()
                     && !(Duel.Phase < DuelPhase.Main1 && Bot.HasInHand(CardId.PotOfExtravagance) && Bot.ExtraDeck.Count() >= 3)
                     && !(Duel.CurrentChain.Any(card => card.IsCode(CardId.PotOfExtravagance) && card.Controller == 0));
-                if (activateFlag && !noSelect)
+                if (noSelect) return activateFlag;
+                if (activateFlag)
                 {
                     activatedCardIdList.Add(Card.Id);
                     ResetCooclockEffect(onlyCheck);
@@ -3308,7 +3202,8 @@ namespace WindBot.Game.AI.Decks
             level4MonsterList.Sort(CompareUsableAttack);
             level6MonsterList.Sort(CompareUsableAttack);
             level8MonsterList.Sort(CompareUsableAttack);
-            bool checkFlag = GetProblematicEnemyCardList(true, selfType: CardType.Monster).Count() > 0 && !CheckWhetherNegated(true, true, CardType.Monster);
+            bool checkFlag = GetProblematicEnemyCardList(true, selfType: CardType.Monster).Count() > 0
+                && !DefaultWouldCardBeNegatedOnField(CardId.ChaosAngel);
             ClientCard BestEnemyMonster = Util.GetBestEnemyMonster();
             if (BestEnemyMonster != null && Util.GetBestPower(Bot, true) <= Util.GetBestPower(Enemy))
             {
@@ -3370,7 +3265,8 @@ namespace WindBot.Game.AI.Decks
             }
             level2MonsterList.Sort(CompareUsableAttack);
             level4MonsterList.Sort(CompareUsableAttack);
-            bool checkFlag = GetProblematicEnemyCardList(true, selfType: CardType.Monster).Count() > 0 && !CheckWhetherNegated(true, true, CardType.Monster);
+            bool checkFlag = GetProblematicEnemyCardList(true, selfType: CardType.Monster).Count() > 0
+                && !DefaultWouldCardBeNegatedOnField(CardId.ChaosAngel);
             ClientCard BestEnemyMonster = Util.GetBestEnemyMonster();
             if (BestEnemyMonster != null && Util.GetBestPower(Bot, true) <= Util.GetBestPower(Enemy))
             {
@@ -3423,12 +3319,12 @@ namespace WindBot.Game.AI.Decks
             if (Card.Level > 4) return false;
             
             int currentAttack = 0;
-            YGOSharp.OCGWrapper.NamedCard cardData = YGOSharp.OCGWrapper.NamedCard.Get(Card.Id);
+            YGOSharp.OCGWrapper.NamedCard cardData = Card.Data;
             if (cardData != null) currentAttack = cardData.Attack;
             List<ClientCard> summonList = Bot.Hand.Where(card => card.IsMonster() && card.Level <= 4).ToList();
             foreach (ClientCard checkCard in summonList)
             {
-                cardData = YGOSharp.OCGWrapper.NamedCard.Get(checkCard.Id);
+                cardData = checkCard.Data;
                 if (cardData != null && cardData.Attack < currentAttack) return false;
             }
 
@@ -3453,7 +3349,7 @@ namespace WindBot.Game.AI.Decks
         }
         public bool SuperStarslayerTYPHONActivate()
         {
-            if (CheckWhetherNegated()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             List<ClientCard> targetList = new List<ClientCard>();
             targetList.AddRange(Enemy.GetMonsters().Where(c => !currentDestroyCardList.Contains(c) &&
                 c.IsFloodgate() && c.IsFaceup()).OrderByDescending(card => card.Attack));
@@ -3520,7 +3416,7 @@ namespace WindBot.Game.AI.Decks
         }
         public bool UnchainedAbominationActivate()
         {
-            if (CheckWhetherNegated()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             List<ClientCard> targetList = GetNormalEnemyTargetList(true, true, CardType.Monster);
             if (targetList.Count() == 0) return false;
             int logDesc = ActivateDescription;
@@ -3595,7 +3491,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Location == CardLocation.MonsterZone)
             {
-                if (CheckWhetherNegated()) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 List<ClientCard> targetList = Enemy.GetMonsters().Where(card => card.IsFaceup() && !card.IsShouldNotBeTarget() && !card.IsShouldNotBeMonsterTarget()).OrderByDescending(card => card.Attack).ToList();
                 if (targetList.Count() > 0)
                 {
@@ -3677,7 +3573,7 @@ namespace WindBot.Game.AI.Decks
             if (Card.Location == CardLocation.MonsterZone && (ActivateDescription == Util.GetStringId(CardId.UnchainedSoulLordOfYama, 0) || ActivateDescription == -1))
             {
                 // search
-                if (CheckWhetherNegated()) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 AI.SelectCard(CardId.UnchainedSoulOfSharvara, CardId.UnchainedAbomination, CardId.UnchainedSoulOfAnguish, CardId.UnchainedSoulOfRage);
                 activatedCardIdList.Add(Card.Id);
                 return true;
@@ -3755,7 +3651,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool UnchainedSoulOfRageSpSummon()
         {
-            if (CheckShouldNoMoreSpSummon(CardLocation.Extra, false) || CheckWhetherNegated(true, true, CardType.Monster | CardType.Link)) return false;
+            if (CheckShouldNoMoreSpSummon(CardLocation.Extra, false) || DefaultWouldCardBeNegatedOnField(Card)) return false;
             if (Bot.HasInMonstersZone(CardId.UnchainedSoulOfRage)) return false;
 
             ClientCard unchained = Bot.GetMonsters().FirstOrDefault(card => card.IsFaceup() && card.HasSetcode(SetcodeUnchained)
@@ -3789,7 +3685,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Location == CardLocation.MonsterZone)
             {
-                if (CheckWhetherNegated()) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 bool activateFlag = DefaultOnBecomeTarget() && !Util.ChainContainsCard(CardId.EscapeOfTheUnchained);
                 ClientCard problemMonster = GetProblematicEnemyMonster(-1, true, true, CardType.Monster);
                 List<ClientCard> targetList = Enemy.GetMonsters().Where(card => card.IsFaceup() && !card.IsShouldNotBeTarget() && !card.IsShouldNotBeTarget()).OrderBy(card => card.Attack).ToList();
@@ -3846,7 +3742,7 @@ namespace WindBot.Game.AI.Decks
                     AI.SelectMaterials(materialList);
                     return true;
                 }
-            } else if (!CheckWhetherNegated(true, true, CardType.Monster | CardType.Link) && GetProblematicEnemyCardList(true, selfType: CardType.Monster).Count() > 0)
+            } else if (!DefaultWouldCardBeNegatedOnField(Card) && GetProblematicEnemyCardList(true, selfType: CardType.Monster).Count() > 0)
             {
                 // for remove 
                 List<ClientCard> materialList = SPLittleKnightSelectMaterial(true);
@@ -3935,11 +3831,12 @@ namespace WindBot.Game.AI.Decks
         {
             List<ClientCard> materialList = GetCanBeUsedForLinkMaterial(true, card => card.HasType(CardType.Link));
             if (materialList.Count() < 2) return false;
-            bool willBeNegated = CheckWhetherNegated(true, true, CardType.Monster | CardType.Link) && Bot.Hand.Count() > 0;
+            bool willBeNegated = DefaultWouldCardBeNegatedOnField(Card) && Bot.Hand.Count() > 0;
             bool canRebornAngel = Bot.Graveyard.Any(card => card.IsCanRevive() && card.IsCode(CardId.ChaosAngel)) && !willBeNegated;
             bool canRebornLovely = Bot.Graveyard.Any(card => card.IsCode(CardId.LovelyLabrynthOfTheSilverCastle)) && !willBeNegated;
             int bestAttackGrave = 0;
-            bool chaosAngelFlag = GetProblematicEnemyCardList(true, selfType: CardType.Monster).Count() > 0 && !CheckWhetherNegated(true, true, CardType.Monster);
+            bool chaosAngelFlag = GetProblematicEnemyCardList(true, selfType: CardType.Monster).Count() > 0
+                && !DefaultWouldCardBeNegatedOnField(CardId.ChaosAngel);
             foreach (ClientCard grave in Bot.Graveyard)
             {
                 if (grave.IsMonster() && grave.HasRace(CardRace.Fiend))
@@ -3977,7 +3874,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (ActivateDescription == Util.GetStringId(CardId.MuckrakerFromTheUnderworld, 0))
             {
-                if (CheckWhetherNegated()) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 ClientCard chaosAngel = null;
                 ClientCard lovely = null;
                 ClientCard arianna = null;
@@ -4018,7 +3915,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool RelinquishedAnimaSpSummon()
         {
-            if (CheckWhetherNegated()) return false;
+            if (DefaultWouldCardBeNegatedOnField(Card)) return false;
             // summon to use effect
             ClientCard enemyLeftEx = Enemy.MonsterZone[6];
             if (enemyLeftEx != null && enemyLeftEx.HasLinkMarker((int)CardLinkMarker.Top) && !enemyLeftEx.IsShouldNotBeTarget() && !enemyLeftEx.IsShouldNotBeMonsterTarget())
@@ -4102,7 +3999,7 @@ namespace WindBot.Game.AI.Decks
         }
         public bool RelinquishedAnimaActivate()
         {
-            if (CheckWhetherNegated()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             activatedCardIdList.Add(Card.Id);
             Dictionary<int, int> placeList = new Dictionary<int, int>{ {1, 6}, {3, 5}, {5, 3}, {6, 1} };
             foreach (KeyValuePair<int, int> placePair in placeList)
@@ -4190,7 +4087,7 @@ namespace WindBot.Game.AI.Decks
                         return true;
                     } else
                     {
-                        SelectSTPlace(Card, false, avoidList);
+                        SelectSTPlace(avoidList: avoidList);
                         return true;
                     }
                 } else
@@ -4218,7 +4115,7 @@ namespace WindBot.Game.AI.Decks
             if (Card.IsCode(CardId.PotOfExtravagance, CardId.TransactionRollback, CardId.WelcomeLabrynth) && Bot.HasInHand(CardId.UnchainedSoulOfSharvara)
                 && !activatedCardIdList.Contains(CardId.UnchainedSoulOfSharvara))
             {
-                SelectSTPlace(Card, false);
+                SelectSTPlace();
                 return true;
             }
             // set to activate by cooclock
@@ -4227,13 +4124,13 @@ namespace WindBot.Game.AI.Decks
             if (!Card.IsCode(CardId.BigWelcomeLabrynth, CardId.WelcomeLabrynth, _CardId.InfiniteImpermanence, _CardId.DimensionalBarrier)) return false;
             if (haveLabrynth)
             {
-                SelectSTPlace(Card, true);
+                SelectSTPlace(avoidImpermanence: true);
                 return true;
             }
             if (!Card.IsCode(CardId.BigWelcomeLabrynth, CardId.WelcomeLabrynth)) return false;
             if (!summoned && Bot.Hand.Any(card => card.IsMonster() && card.Level <= 4 && card.HasSetcode(SetcodeLabrynth)))
             {
-                SelectSTPlace(Card, true);
+                SelectSTPlace(avoidImpermanence: true);
                 return true;
             }
 

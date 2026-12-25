@@ -170,16 +170,14 @@ namespace WindBot.Game.AI.Decks
 
         public override bool OnPreActivate(ClientCard card)
         {
-            // 睡梦貘无效的是守备怪兽发动的效果，维纳斯本身没有 Disabled 标记，仍会反复支付生命值。
-            if (card.Location == CardLocation.MonsterZone && card.IsDefense() && !card.IsCode(CardId.Gachi) &&
-                DefaultCheckWhetherNumber41IsActive())
+            if (card.Location == CardLocation.MonsterZone && !card.IsCode(CardId.Gachi) && DefaultIsEffectLikelyToBeNegated(card))
                 return false;
             return base.OnPreActivate(card);
         }
 
         protected virtual bool Venus()
         {
-            if (Card.IsDisabled() || Bot.LifePoints <= 500)
+            if (DefaultIsEffectLikelyToBeNegated(Card) || Bot.LifePoints <= 500)
                 return false;
             int balls = Bot.GetFaceupMonsters().Count(c => c.IsCode(CardId.Ball));
             // 第三颗球只在有其他二星素材或能补足斩杀伤害时拉出，避免白付生命值。
@@ -371,7 +369,7 @@ namespace WindBot.Game.AI.Decks
         private bool Honest()
         {
             if (Card.Location == CardLocation.MonsterZone)
-                return Duel.Phase == DuelPhase.Main2 && !Card.IsDisabled();
+                return Duel.Phase == DuelPhase.Main2 && !DefaultIsEffectLikelyToBeNegated(Card);
             ClientCard own = Bot.BattlingMonster;
             ClientCard enemy = Enemy.BattlingMonster;
             return Card.Location == CardLocation.Hand && own != null && own.IsAttack() && enemy != null && enemy.Attack > 0 &&

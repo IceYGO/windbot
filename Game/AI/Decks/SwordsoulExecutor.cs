@@ -132,7 +132,6 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpellSet, SpellSetCheck);
         }
 
-        const int SetcodeTimeLord = 0x4a;
         const int SetcodeYangZing = 0x9e;
         const int SetcodePhantom = 0xdb;
         const int SetcodeOrcust = 0x11b;
@@ -150,9 +149,6 @@ namespace WindBot.Game.AI.Decks
         const int hintReplaceDestroy = 96;
 
 
-        List<int> currentNegatingIdList = new List<int>();
-        bool enemyActivateInfiniteImpermanenceFromHand = false;
-        List<int> infiniteImpermanenceList = new List<int>();
 
         bool summoned = false;
         bool onlyWyrmSpSummon = false;
@@ -363,14 +359,9 @@ namespace WindBot.Game.AI.Decks
         public List<ClientCard> GetMonsterListForTargetNegate(bool canBeMonsterTarget = false, bool canBeTrapTarget = false)
         {
             List<ClientCard> resultList = new List<ClientCard>();
-            if (CheckWhetherNegated())
-            {
-                return resultList;
-            }
-
             // negate before used
             ClientCard target = Enemy.MonsterZone.FirstOrDefault(card => card?.Data != null
-                    && card.IsMonsterShouldBeDisabledBeforeItUseEffect() && card.IsFaceup() && !card.IsShouldNotBeTarget()
+                    && card.IsMonsterShouldBeDisabledBeforeItUseEffect() && !DefaultWouldEffectBeNegated(card) && card.IsFaceup() && !card.IsShouldNotBeTarget()
                     && (!canBeMonsterTarget || !card.IsShouldNotBeMonsterTarget()) && (!canBeTrapTarget || !card.IsShouldNotBeSpellTrapTarget())
                     && !currentNegateMonsterList.Contains(card));
             if (target != null)
@@ -379,10 +370,9 @@ namespace WindBot.Game.AI.Decks
             }
 
             // negate monster effect on the field
-            foreach (ClientCard chainingCard in Duel.CurrentChain)
+            foreach (ClientCard chainingCard in DefaultGetChainingMonstersToNegate())
             {
-                if (chainingCard.Location == CardLocation.MonsterZone && chainingCard.Controller == 1 && !chainingCard.IsDisabled()
-                && (!canBeMonsterTarget || !chainingCard.IsShouldNotBeMonsterTarget()) && (!canBeTrapTarget || !chainingCard.IsShouldNotBeSpellTrapTarget())
+                if ((!canBeMonsterTarget || !chainingCard.IsShouldNotBeMonsterTarget()) && (!canBeTrapTarget || !chainingCard.IsShouldNotBeSpellTrapTarget())
                 && !chainingCard.IsShouldNotBeTarget() && !currentNegateMonsterList.Contains(chainingCard))
                 {
                     resultList.Add(chainingCard);
@@ -405,79 +395,6 @@ namespace WindBot.Game.AI.Decks
                     currentNegateMonsterList.Add(lastChainCard);
                 }
             }
-        }
-
-        /// <summary>
-        /// Check negated turn count of id
-        /// </summary>
-        public int CheckCalledbytheGrave(int id)
-        {
-            if (currentNegatingIdList.Contains(NamedCard.GetOriginalCodeRule(id))) return 1;
-            if (DefaultCheckWhetherCardIdIsNegated(id)) return 1;
-            return 0;
-        }
-
-
-        /// <summary>
-        /// Whether spell or trap will be negate. If so, return true.
-        /// </summary>
-        /// <param name="isCounter">is counter trap</param>
-        /// <param name="target">check target</param>
-        /// <returns></returns>
-        public bool CheckSpellWillBeNegate(bool isCounter = false, ClientCard target = null)
-        {
-            // target default set
-            if (target == null) target = Card;
-            // won't negate if not on field
-            if (target.Location != CardLocation.SpellZone && target.Location != CardLocation.Hand) return false;
-
-            // negate judge
-            if (Enemy.HasInMonstersZone(CardId.NaturalExterio, true) && !isCounter) return true;
-            if (target.IsSpell())
-            {
-                if (Enemy.HasInMonstersZone(CardId.NaturalBeast, true)) return true;
-                if (Enemy.HasInSpellZone(CardId.ImperialOrder, true) || Bot.HasInSpellZone(CardId.ImperialOrder, true)) return true;
-                if (Enemy.HasInMonstersZone(CardId.SwordsmanLV7, true) || Bot.HasInMonstersZone(CardId.SwordsmanLV7, true)) return true;
-            }
-            if (target.IsTrap())
-            {
-                if (Enemy.HasInSpellZone(CardId.RoyalDecree, true) || Bot.HasInSpellZone(CardId.RoyalDecree, true)) return true;
-            }
-            if (target.Location == CardLocation.SpellZone && (target.IsSpell() || target.IsTrap()))
-            {
-                int selfSeq = -1;
-                for (int i = 0; i < 5; ++i)
-                {
-                    if (Bot.SpellZone[i] == Card) selfSeq = i;
-                }
-                if (infiniteImpermanenceList.Contains(selfSeq)) {
-                    return true;
-                }
-            }
-            // how to get here?
-            return false;
-        }
-
-        /// <summary>
-        /// Check whether'll be negated
-        /// </summary>
-        /// <param name="isCounter">check whether card itself is disabled.</param>
-        public bool CheckWhetherNegated()
-        {
-            if ((Card.IsSpell() || Card.IsTrap()) && CheckSpellWillBeNegate()){
-                return true;
-            }
-            if (DefaultCheckWhetherCardIsNegated(Card)) {
-                return true;
-            }
-            if (Card.IsMonster() && Card.Location == CardLocation.MonsterZone && Card.IsDefense())
-            {
-                if (DefaultCheckWhetherNumber41IsActive())
-                {
-                    return true;
-                }
-            }
-            return false;
         }
 
         /// <summary>
@@ -517,13 +434,11 @@ namespace WindBot.Game.AI.Decks
         /// <summary>
         /// Check whether last chain card should be disabled.
         /// </summary>
-        public bool CheckLastChainShouldNegated()
+        private bool CheckLastChainShouldNegate()
         {
-            ClientCard lastcard = Util.GetLastChainCard();
-            if (lastcard == null || lastcard.Controller != 1) return false;
-            if (lastcard.IsMonster() && lastcard.HasSetcode(SetcodeTimeLord) && Duel.Phase == DuelPhase.Standby) return false;
-            if (notToNegateIdList.Contains(lastcard.Id)) return false;
-            if (DefaultCheckWhetherCardIsNegated(lastcard)) return false;
+            ChainInfo lastChainInfo = Duel.CurrentChainInfo.LastOrDefault();
+            if (!DefaultShouldNegateLastChain(lastChainInfo)) return false;
+            if (lastChainInfo.IsActivateCode(notToNegateIdList)) return false;
             if (Duel.CurrentChain.Count >= 2)
             {
                 ClientCard lastlastChainCard = Duel.CurrentChain[Duel.CurrentChain.Count - 2];
@@ -645,41 +560,17 @@ namespace WindBot.Game.AI.Decks
 
         public override void OnNewTurn()
         {
-            infiniteImpermanenceList.Clear();
 
             summoned = false;
             onlyWyrmSpSummon = false;
-            enemyActivateInfiniteImpermanenceFromHand = false;
             activatedCardIdList.Clear();
             currentNegateMonsterList.Clear();
-            currentNegatingIdList.Clear();
             base.OnNewTurn();
-        }
-
-        public override void OnChainSolved(int chainIndex)
-        {
-            ChainInfo currentChain = Duel.GetCurrentSolvingChainInfo();
-            if (currentChain != null && !Duel.IsCurrentSolvingChainNegated() && currentChain.ActivatePlayer == 1)
-            {
-                if (currentChain.IsActivateCode(_CardId.InfiniteImpermanence) && !enemyActivateInfiniteImpermanenceFromHand)
-                {
-                    for (int i = 0; i < 5; ++i)
-                    {
-                        if (Enemy.SpellZone[i] == currentChain.RelatedCard)
-                        {
-                            infiniteImpermanenceList.Add(4 - i);
-                            break;
-                        }
-                    }
-                }
-            }
-            base.OnChainSolved(chainIndex);
         }
 
         public override void OnChainEnd()
         {
             currentNegateMonsterList.Clear();
-            currentNegatingIdList.Clear();
             for (int idx = effectUsedBaronneDeFleurList.Count() - 1; idx >= 0; -- idx)
             {
                 ClientCard checkTarget = effectUsedBaronneDeFleurList[idx];
@@ -688,22 +579,7 @@ namespace WindBot.Game.AI.Decks
                     effectUsedBaronneDeFleurList.RemoveAt(idx);
                 }
             }
-            enemyActivateInfiniteImpermanenceFromHand = false;
             base.OnChainEnd();
-        }
-
-        public override void OnMove(ClientCard card, int previousControler, int previousLocation, int currentControler, int currentLocation)
-        {
-            if (previousControler == 1)
-            {
-                if (card != null)
-                {
-                    if (card.IsCode(_CardId.InfiniteImpermanence) && previousLocation == (int)CardLocation.Hand && currentLocation == (int)CardLocation.SpellZone)
-                        enemyActivateInfiniteImpermanenceFromHand = true;
-                }
-            }
-
-            base.OnMove(card, previousControler, previousLocation, currentControler, currentLocation);
         }
 
         /// <summary>
@@ -720,7 +596,7 @@ namespace WindBot.Game.AI.Decks
             {
                 if (Bot.SpellZone[seq] == null)
                 {
-                    if (card != null && card.Location == CardLocation.Hand && avoidImpermanence && infiniteImpermanenceList.Contains(seq)) continue;
+                    if (card != null && card.Location == CardLocation.Hand && avoidImpermanence && infiniteImpermanenceNegatedColumns.Contains(seq)) continue;
                     if (avoidList != null && avoidList.Contains(seq)) continue;
                     list.Add(seq);
                 }
@@ -748,7 +624,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool NibiruThePrimalBeingActivate()
         {
-            if (CheckWhetherNegated()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Duel.Player == 0 || Bot.GetMonsters().Any(card => card.IsFaceup() && card.HasType(CardType.Synchro)))
             {
                 return false;
@@ -807,7 +683,7 @@ namespace WindBot.Game.AI.Decks
                     return true;
                 }
 
-            } else if (ActivateDescription == Util.GetStringId(CardId.TenyiSpirit_Ashuna, 1) && Card.Location == CardLocation.Grave && CheckCalledbytheGrave(Card.Id) == 0)
+            } else if (ActivateDescription == Util.GetStringId(CardId.TenyiSpirit_Ashuna, 1) && Card.Location == CardLocation.Grave && !DefaultIsEffectLikelyToBeNegated(Card))
             {
                 // deck summon
 
@@ -857,7 +733,7 @@ namespace WindBot.Game.AI.Decks
                     return true;
                 }
 
-            } else if (ActivateDescription == Util.GetStringId(CardId.TenyiSpirit_Vishuda, 1) && Card.Location == CardLocation.Grave && CheckCalledbytheGrave(Card.Id) == 0)
+            } else if (ActivateDescription == Util.GetStringId(CardId.TenyiSpirit_Vishuda, 1) && Card.Location == CardLocation.Grave && !DefaultIsEffectLikelyToBeNegated(Card))
             {
                 // bounce
                 List<ClientCard> dangerList = GetProblematicEnemyCardList(true, true);
@@ -895,7 +771,7 @@ namespace WindBot.Game.AI.Decks
             }
 
             // special summon token
-            if (CheckWhetherNegated() || CheckShouldNoMoreSpSummon(CardLocation.Hand | CardLocation.Extra))
+            if (DefaultIsEffectLikelyToBeNegated(Card) || CheckShouldNoMoreSpSummon(CardLocation.Hand | CardLocation.Extra))
             {
                 return false;
             }
@@ -1026,7 +902,7 @@ namespace WindBot.Game.AI.Decks
                 return true;
             }
 
-            if (CheckWhetherNegated())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -1086,7 +962,7 @@ namespace WindBot.Game.AI.Decks
                 summoned = true;
                 return true;
             }
-            if (CheckWhetherNegated())
+            if (DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfTaia))
             {
                 return false;
             }
@@ -1117,7 +993,7 @@ namespace WindBot.Game.AI.Decks
             }
 
             // special summon token
-            if (CheckWhetherNegated())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -1140,7 +1016,7 @@ namespace WindBot.Game.AI.Decks
                 summoned = true;
                 return true;
             }
-            if (CheckWhetherNegated())
+            if (DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfMoYe))
             {
                 return false;
             }
@@ -1192,12 +1068,12 @@ namespace WindBot.Game.AI.Decks
             {
                 return true;
             }
-            if (Duel.Player == 0 && !CheckWhetherNegated())
+            if (Duel.Player == 0 && !DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true))
             {
                 bool canActivateMoye = !activatedCardIdList.Contains(CardId.SwordsoulOfMoYe) && Bot.HasInDeck(CardId.SwordsoulOfMoYe)
-                    && CheckCalledbytheGrave(CardId.SwordsoulOfMoYe) == 0 && SwordsoulOfMoYeEffectCheck();
+                    && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfMoYe) && SwordsoulOfMoYeEffectCheck();
                 bool canActivateTaia = !activatedCardIdList.Contains(CardId.SwordsoulOfTaia) && Bot.HasInDeck(CardId.SwordsoulOfTaia)
-                    && CheckCalledbytheGrave(CardId.SwordsoulOfTaia) == 0 && SwordsoulOfTaiaEffectCheck();
+                    && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfTaia) && SwordsoulOfTaiaEffectCheck();
                 if (canActivateMoye && !summoned && !Bot.HasInHand(CardId.SwordsoulOfMoYe))
                 {
                     AI.SelectCard(CardId.SwordsoulOfMoYe);
@@ -1229,7 +1105,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool IncredibleEcclesiaTheVirtuousSummon()
         {
-            if (CheckWhetherNegated())
+            if (DefaultWouldCardBeNegatedOnField(Card, leavesFieldAsCost: true))
             {
                 return false;
             }
@@ -1249,7 +1125,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool IncredibleEcclesiaTheVirtuousSpSummon()
         {
-            if (CheckWhetherNegated())
+            if (DefaultWouldCardBeNegatedOnField(Card, leavesFieldAsCost: true))
             {
                 return false;
             }
@@ -1263,7 +1139,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool AshBlossomActivate()
         {
-            if (CheckWhetherNegated() || !CheckLastChainShouldNegated()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
             if (CheckAtAdvantage() && Duel.LastChainPlayer == 1 && Util.GetLastChainCard().IsCode(_CardId.MaxxC))
             {
                 return false;
@@ -1278,13 +1154,13 @@ namespace WindBot.Game.AI.Decks
 
         public bool MaxxCActivate()
         {
-            if (CheckWhetherNegated() || Duel.LastChainPlayer == 0) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card) || Duel.LastChainPlayer == 0) return false;
             return DefaultMaxxC();
         }
 
         public bool EffectVeilerActivate()
         {
-            if (CheckWhetherNegated()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
             List<ClientCard> shouldNegateList = GetMonsterListForTargetNegate(true);
             if (shouldNegateList.Count() > 0)
@@ -1306,7 +1182,7 @@ namespace WindBot.Game.AI.Decks
             }
             // taia check
             if (Bot.HasInExtra(CardId.MonkOfTheTenyi) && Bot.HasInHand(CardId.SwordsoulOfTaia)
-                && !activatedCardIdList.Contains(CardId.SwordsoulOfTaia) && CheckCalledbytheGrave(CardId.SwordsoulOfTaia) == 0)
+                && !activatedCardIdList.Contains(CardId.SwordsoulOfTaia) && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfTaia))
             {
                 return false;
             }
@@ -1385,7 +1261,7 @@ namespace WindBot.Game.AI.Decks
                 }
 
             }
-            else if (ActivateDescription == Util.GetStringId(CardId.TenyiSpirit_Adhara, 1) && Card.Location == CardLocation.Grave && CheckCalledbytheGrave(Card.Id) == 0)
+            else if (ActivateDescription == Util.GetStringId(CardId.TenyiSpirit_Adhara, 1) && Card.Location == CardLocation.Grave && !DefaultIsEffectLikelyToBeNegated(Card))
             {
                 // recycle
                 if (!activatedCardIdList.Contains(CardId.SwordsoulStrategistLongyuan) && SwordsoulOfMoYeEffectCheck()
@@ -1425,7 +1301,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool TenyiSpSummonForTaiaCheck()
         {
-            if (!activatedCardIdList.Contains(CardId.SwordsoulOfTaia) && CheckCalledbytheGrave(CardId.SwordsoulOfTaia) == 0)
+            if (!activatedCardIdList.Contains(CardId.SwordsoulOfTaia) && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfTaia))
             {
                 bool hasTaia = (!summoned && Bot.HasInHand(CardId.SwordsoulOfTaia)) || Bot.HasInMonstersZone(CardId.SwordsoulOfTaia);
                 bool noTargetInGrave = !Bot.Graveyard.Any(card => card.HasRace(CardRace.Wyrm) || card.HasSetcode(SetcodeSwordsoul));
@@ -1492,7 +1368,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool PotOfDesiresActivate()
         {
-            if (CheckWhetherNegated())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -1582,14 +1458,14 @@ namespace WindBot.Game.AI.Decks
                     return false;
                 }
                 if (!activatedCardIdList.Contains(CardId.SwordsoulOfMoYe) && Bot.HasInGraveyard(CardId.SwordsoulOfMoYe)
-                    && CheckCalledbytheGrave(CardId.SwordsoulOfMoYe) == 0 && SwordsoulOfMoYeEffectCheck())
+                    && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfMoYe) && SwordsoulOfMoYeEffectCheck())
                 {
                     AI.SelectCard(CardId.SwordsoulOfMoYe);
                     activatedCardIdList.Add(Card.Id);
                     SelectSTPlace(null, true);
                     return true;
                 }
-                if (!activatedCardIdList.Contains(CardId.SwordsoulOfTaia) && CheckCalledbytheGrave(CardId.SwordsoulOfTaia) == 0)
+                if (!activatedCardIdList.Contains(CardId.SwordsoulOfTaia) && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfTaia))
                 {
                     ClientCard taia = Bot.Graveyard.FirstOrDefault(card => card.IsCode(CardId.SwordsoulOfTaia));
                     if (taia != null && SwordsoulOfTaiaEffectCheck(taia))
@@ -1636,8 +1512,8 @@ namespace WindBot.Game.AI.Decks
 
         public bool CalledbytheGraveActivate()
         {
-            if (CheckWhetherNegated() || !CheckLastChainShouldNegated()) return false;
-            if (CheckAtAdvantage() && Duel.LastChainPlayer == 1 && Util.GetLastChainCard().IsCode(_CardId.MaxxC))
+            if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
+            if (CheckAtAdvantage() && Duel.LastChainPlayer == 1 && Duel.GetCurrentChainInfo()?.IsActivateCode(_CardId.MaxxC) == true)
             {
                 return false;
             }
@@ -1646,14 +1522,9 @@ namespace WindBot.Game.AI.Decks
                 // negate
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = Duel.CurrentChainInfo.Last().ActivateOriginalCodeRule;
+                    int code = GetCurrentChainOriginalCodeRule();
                     if (code == 0) return false;
-                    if (CheckCalledbytheGrave(code) > 0) return false;
-                    if (Util.GetLastChainCard().IsCode(_CardId.MaxxC) && CheckAtAdvantage())
-                    {
-                        return false;
-                    }
-                    ClientCard graveTarget = Enemy.Graveyard.GetFirstMatchingCard(card => card.IsMonster() && card.OriginalCodeRule == code);
+                    ClientCard graveTarget = DefaultGetCalledByTheGraveTarget(code);
                     if (graveTarget != null)
                     {
                         if (!(Card.Location == CardLocation.SpellZone))
@@ -1661,7 +1532,7 @@ namespace WindBot.Game.AI.Decks
                             SelectSTPlace(null, true);
                         }
                         AI.SelectCard(graveTarget);
-                        currentNegatingIdList.Add(code);
+                        DefaultAddPendingChainNegation(Card, code);
                         CheckDeactiveFlag();
                         return true;
                     }
@@ -1676,9 +1547,8 @@ namespace WindBot.Game.AI.Decks
                         {
                             SelectSTPlace(null, true);
                         }
-                        int code = cards.OriginalCodeRule;
                         AI.SelectCard(cards);
-                        currentNegatingIdList.Add(code);
+                        DefaultAddPendingChainNegation(Card, cards.OriginalCodeRule);
                         return true;
                     }
                 }
@@ -1693,7 +1563,7 @@ namespace WindBot.Game.AI.Decks
                         enemyMonsters.Reverse();
                         int code = enemyMonsters[0].OriginalCodeRule;
                         AI.SelectCard(enemyMonsters[0]);
-                        currentNegatingIdList.Add(code);
+                        DefaultAddPendingChainNegation(Card, code);
                         return true;
                     }
                 }
@@ -1709,7 +1579,7 @@ namespace WindBot.Game.AI.Decks
                     SelectSTPlace(null, true);
                 }
                 AI.SelectCard(targets[0]);
-                currentNegatingIdList.Add(code);
+                DefaultAddPendingChainNegation(Card, code);
                 return true;
             }
 
@@ -1718,13 +1588,12 @@ namespace WindBot.Game.AI.Decks
 
         public bool CrossoutDesignatorActivate()
         {
-            if (CheckWhetherNegated() || !CheckLastChainShouldNegated()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
             // negate 
             if (Duel.LastChainPlayer == 1 && Util.GetLastChainCard() != null)
             {
-                int code = Duel.CurrentChainInfo.Last().ActivateOriginalCodeRule;
+                int code = GetCurrentChainOriginalCodeRule();
                 if (code == 0) return false;
-                if (DefaultCheckWhetherCardIdIsNegated(code)) return false;
                 if (Bot.HasInDeckByOriginalCodeRule(code))
                 {
                     if (!(Card.Location == CardLocation.SpellZone))
@@ -1732,7 +1601,7 @@ namespace WindBot.Game.AI.Decks
                         SelectSTPlace(null, true);
                     }
                     AI.SelectAnnounceID(code);
-                    currentNegatingIdList.Add(code);
+                    DefaultAddPendingChainNegation(Card, code);
                     CheckDeactiveFlag();
                     return true;
                 }
@@ -1742,7 +1611,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool InfiniteImpermanenceActivate()
         {
-            if (CheckWhetherNegated()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
             ClientCard LastChainCard = Util.GetLastChainCard();
 
@@ -1771,7 +1640,6 @@ namespace WindBot.Game.AI.Decks
                     } else {
                         AI.SelectCard(Enemy.GetMonsters());
                     }
-                    infiniteImpermanenceList.Add(this_seq);
                     return true;
                 }
             }
@@ -1783,17 +1651,6 @@ namespace WindBot.Game.AI.Decks
                 ClientCard negateTarget = shouldNegateList[0];
                 currentNegateMonsterList.Add(negateTarget);
 
-                if (Card.Location == CardLocation.SpellZone)
-                {
-                    for (int i = 0; i < 5; ++ i)
-                    {
-                        if (Bot.SpellZone[i] == Card)
-                        {
-                            infiniteImpermanenceList.Add(i);
-                            break;
-                        }
-                    }
-                }
                 if (Card.Location == CardLocation.Hand)
                 {
                     SelectSTPlace(Card, true);
@@ -2193,9 +2050,9 @@ namespace WindBot.Game.AI.Decks
                 return false;
             }
             bool shouldSummon = GetProblematicEnemyCardList(true, true).Count() > 0;
-            shouldSummon |= !activatedCardIdList.Contains(CardId.SwordsoulOfMoYe) && CheckCalledbytheGrave(CardId.SwordsoulOfMoYe) == 0
+            shouldSummon |= !activatedCardIdList.Contains(CardId.SwordsoulOfMoYe) && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfMoYe)
                 && Bot.HasInDeck(CardId.SwordsoulOfMoYe) && SwordsoulOfMoYeEffectCheck();
-            shouldSummon |= !activatedCardIdList.Contains(CardId.SwordsoulOfTaia) && CheckCalledbytheGrave(CardId.SwordsoulOfTaia) == 0
+            shouldSummon |= !activatedCardIdList.Contains(CardId.SwordsoulOfTaia) && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfTaia)
                 && Bot.HasInDeck(CardId.SwordsoulOfTaia);
             
             if (shouldSummon)
@@ -2252,9 +2109,9 @@ namespace WindBot.Game.AI.Decks
                 return false;
             }
             // check spsummon target
-            bool hasSpSummonTaret = !activatedCardIdList.Contains(CardId.SwordsoulOfTaia) && CheckCalledbytheGrave(CardId.SwordsoulOfTaia) == 0
+            bool hasSpSummonTaret = !activatedCardIdList.Contains(CardId.SwordsoulOfTaia) && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfTaia)
                 && Bot.HasInHandOrInGraveyard(CardId.SwordsoulOfTaia);
-            hasSpSummonTaret |= !activatedCardIdList.Contains(CardId.SwordsoulOfMoYe) && CheckCalledbytheGrave(CardId.SwordsoulOfMoYe) == 0
+            hasSpSummonTaret |= !activatedCardIdList.Contains(CardId.SwordsoulOfMoYe) && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfMoYe)
                 && Bot.HasInGraveyard(CardId.SwordsoulOfMoYe) && SwordsoulOfMoYeEffectCheck();
             hasSpSummonTaret |= Bot.GetGraveyardMonsters().Any(card => card.HasType(CardType.Synchro) && card.IsCanRevive() && card.HasRace(CardRace.Wyrm));
             if (!hasSpSummonTaret)
@@ -2298,7 +2155,7 @@ namespace WindBot.Game.AI.Decks
             {
                 return true;
             }
-            if (Bot.LifePoints <= 1500 || CheckWhetherNegated())
+            if (Bot.LifePoints <= 1500 || DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -2355,7 +2212,7 @@ namespace WindBot.Game.AI.Decks
             if (ActivateDescription == Util.GetStringId(CardId.BaronneDeFleur, 1))
             {
                 // negate
-                if (CheckWhetherNegated() || !CheckLastChainShouldNegated()) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card) || !CheckLastChainShouldNegate()) return false;
                 if (Duel.LastChainPlayer == 1)
                 {
                     ClientCard lastChainCard = Util.GetLastChainCard();
@@ -2374,7 +2231,7 @@ namespace WindBot.Game.AI.Decks
             } else if (Duel.Phase == DuelPhase.Standby)
             {
                 // special summon after effect used
-                if (effectUsedBaronneDeFleurList.Contains(Card) && !CheckWhetherNegated())
+                if (effectUsedBaronneDeFleurList.Contains(Card) && !DefaultIsEffectLikelyToBeNegated(Card))
                 {
                     if (Duel.Player == 1)
                     {
@@ -2389,12 +2246,12 @@ namespace WindBot.Game.AI.Decks
                     } else if (CheckAtAdvantage()) {
                         if (Bot.ExtraDeck.Any(card => card.IsFacedown() && card.HasType(CardType.Synchro) && card.Level == 8))
                         {
-                            if (Bot.HasInGraveyard(CardId.SwordsoulOfMoYe) && SwordsoulOfMoYeEffectCheck() && CheckCalledbytheGrave(CardId.SwordsoulOfMoYe) == 0)
+                            if (Bot.HasInGraveyard(CardId.SwordsoulOfMoYe) && SwordsoulOfMoYeEffectCheck() && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfMoYe))
                             {
                                 AI.SelectCard(CardId.SwordsoulOfMoYe);
                                 return true;
                             }
-                            if (CheckCalledbytheGrave(CardId.SwordsoulOfTaia) == 0)
+                            if (!DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfTaia))
                             {
                                 ClientCard taia = Bot.Graveyard.FirstOrDefault(card => card.IsCode(CardId.SwordsoulOfTaia));
                                 if (taia != null && SwordsoulOfTaiaEffectCheck(taia))
@@ -2456,7 +2313,7 @@ namespace WindBot.Game.AI.Decks
             // bounce
             if (ActivateDescription == -1 || ActivateDescription == Util.GetStringId(CardId.AdamancipatorRisen_Dragite, 0))
             {
-                if (CheckWhetherNegated())
+                if (DefaultIsEffectLikelyToBeNegated(Card))
                 {
                     return false;
                 }
@@ -2469,7 +2326,7 @@ namespace WindBot.Game.AI.Decks
             }
             
             // negate
-            if (CheckWhetherNegated())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -2493,7 +2350,7 @@ namespace WindBot.Game.AI.Decks
             if (ActivateDescription == Util.GetStringId(CardId.SwordsoulGrandmaster_Chixiao, 1))
             {
                 // negate
-                if (CheckWhetherNegated()) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
 
                 List<ClientCard> negateTargetList = new List<ClientCard>();
 
@@ -2749,9 +2606,9 @@ namespace WindBot.Game.AI.Decks
                 }
 
                 bool canUseMoye = !activatedCardIdList.Contains(CardId.SwordsoulOfMoYe)
-                    && CheckCalledbytheGrave(CardId.SwordsoulOfMoYe) == 0 && SwordsoulOfMoYeEffectCheck();
+                    && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfMoYe) && SwordsoulOfMoYeEffectCheck();
                 bool canUseTaia = !activatedCardIdList.Contains(CardId.SwordsoulOfTaia)
-                    && CheckCalledbytheGrave(CardId.SwordsoulOfTaia) == 0 && SwordsoulOfTaiaEffectCheck();
+                    && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfTaia) && SwordsoulOfTaiaEffectCheck();
 
                 if (canUseMoye && Bot.HasInGraveyard(CardId.SwordsoulOfMoYe))
                 {
@@ -2801,13 +2658,13 @@ namespace WindBot.Game.AI.Decks
             {
                 // special summon
                 if (!activatedCardIdList.Contains(CardId.SwordsoulOfMoYe) && Bot.HasInDeck(CardId.SwordsoulOfMoYe)
-                    && CheckCalledbytheGrave(CardId.SwordsoulOfMoYe) == 0 && SwordsoulOfMoYeEffectCheck())
+                    && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfMoYe) && SwordsoulOfMoYeEffectCheck())
                 {
                     AI.SelectCard(CardId.SwordsoulOfMoYe);
                     return true;
                 }
                 if (!activatedCardIdList.Contains(CardId.SwordsoulOfTaia) && Bot.HasInDeck(CardId.SwordsoulOfTaia)
-                    && CheckCalledbytheGrave(CardId.SwordsoulOfTaia) == 0)
+                    && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfTaia))
                 {
                     AI.SelectCard(CardId.SwordsoulOfTaia);
                     return true;
@@ -2839,18 +2696,18 @@ namespace WindBot.Game.AI.Decks
             } else 
             {
                 // destroy
-                if (CheckWhetherNegated())
+                if (DefaultIsEffectLikelyToBeNegated(Card))
                 {
                     return false;
                 }
                 bool selfDestroy = false;
                 if (!activatedCardIdList.Contains(CardId.SwordsoulOfMoYe) && Bot.HasInDeck(CardId.SwordsoulOfMoYe)
-                    && CheckCalledbytheGrave(CardId.SwordsoulOfMoYe) == 0 && SwordsoulOfMoYeEffectCheck())
+                    && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfMoYe) && SwordsoulOfMoYeEffectCheck())
                 {
                     selfDestroy = true;
                 }
                 if (!activatedCardIdList.Contains(CardId.SwordsoulOfTaia) && Bot.HasInDeck(CardId.SwordsoulOfTaia)
-                    && CheckCalledbytheGrave(CardId.SwordsoulOfTaia) == 0)
+                    && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfTaia))
                 {
                     selfDestroy = true;
                 }
@@ -2885,9 +2742,9 @@ namespace WindBot.Game.AI.Decks
                     return false;
                 }
 
-                bool canUseMoye = Bot.HasInGraveyard(CardId.SwordsoulOfMoYe) && CheckCalledbytheGrave(CardId.SwordsoulOfMoYe) == 0
+                bool canUseMoye = Bot.HasInGraveyard(CardId.SwordsoulOfMoYe) && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfMoYe)
                     && !activatedCardIdList.Contains(CardId.SwordsoulOfMoYe);
-                bool canUseTaia = Bot.HasInHandOrInGraveyard(CardId.SwordsoulOfTaia) && CheckCalledbytheGrave(CardId.SwordsoulOfTaia) == 0
+                bool canUseTaia = Bot.HasInHandOrInGraveyard(CardId.SwordsoulOfTaia) && !DefaultWouldCardBeNegatedOnField(CardId.SwordsoulOfTaia)
                     && !activatedCardIdList.Contains(CardId.SwordsoulOfTaia);
                 bool shouldDiscardTaia = !Bot.HasInGraveyard(CardId.SwordsoulOfTaia) && Bot.HasInHand(CardId.SwordsoulOfTaia);
                 List<ClientCard> sortedReviveTargetList = Bot.GetGraveyardMonsters().Where(card =>

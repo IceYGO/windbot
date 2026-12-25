@@ -416,7 +416,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool AssaultBeast()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (!Bot.HasInSpellZone(CardId.AssaultModeActivate))
                 return true;
             return false;

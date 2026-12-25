@@ -336,32 +336,19 @@ namespace WindBot.Game.AI.Decks
 
         private bool CrossoutDesignatorEffect()
         {
-            ClientCard LastChainCard = Util.GetLastChainCard();
-            if (LastChainCard == null || Duel.LastChainPlayer != 1) return false;
-            return CrossoutDesignatorCheck(LastChainCard, CardId.AquamancerOfTheSanctuary, 3)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.Sangan, 3)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.AshBlossomJoyousSpring, 3)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.MaxxC, 2)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.EffectVeiler, 1)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.RiteofAramesia, 3)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.HarpiesFeatherDuster, 1)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.FusionDestiny, 3)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.FoolishBurial, 1)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.MonsterReborn, 1)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.CalledByTheGrave, 2)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.CrossoutDesignator, 3)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.InfiniteImpermanence, 3)
-                ;
-        }
-
-        private bool CrossoutDesignatorCheck(ClientCard LastChainCard, int id, int count)
-        {
-            if (LastChainCard.IsCode(id) && Bot.HasInDeck(id))
+            int originCode = GetCurrentChainOriginalCodeRule();
+            if (Duel.LastChainPlayer != 1 || originCode == 0) return false;
+            int[] targets =
             {
-                AI.SelectAnnounceID(id);
-                return true;
-            }
-            return false;
+                CardId.AquamancerOfTheSanctuary, CardId.Sangan, CardId.AshBlossomJoyousSpring,
+                CardId.MaxxC, CardId.EffectVeiler, CardId.RiteofAramesia,
+                CardId.HarpiesFeatherDuster, CardId.FusionDestiny, CardId.FoolishBurial,
+                CardId.MonsterReborn, CardId.CalledByTheGrave, CardId.CrossoutDesignator,
+                CardId.InfiniteImpermanence,
+            };
+            if (!targets.Contains(originCode) || !Bot.HasInDeckByOriginalCodeRule(originCode)) return false;
+            AI.SelectAnnounceID(originCode);
+            return true;
         }
 
         private bool DestinyHeroDestroyPhoenixEnforcerEffect()
@@ -495,7 +482,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool AquamancerOfTheSanctuarySearchEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Location == CardLocation.Grave)
             {
                 AI.SelectCard(CardLocation.Deck);
@@ -640,7 +627,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool JetSynchronEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             int[] materials = new[] {
                 CardId.MechaPhantomBeastToken
             };
@@ -801,7 +788,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool PredaplantVerteAnacondaEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (ActivateDescription == Util.GetStringId(CardId.PredaplantVerteAnaconda, 0))
                 return false;
             if (Bot.LifePoints <= 2000) return false;
@@ -875,7 +862,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool DestinyHeroCelestialEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (!Bot.HasInGraveyard(CardId.DestinyHeroDasher))
                 return false;
             AI.SelectCard(CardId.DestinyHeroDasher);
@@ -989,7 +976,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool VirtualWorldKyubiShenshenEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Location == CardLocation.MonsterZone && Bot.HasInBanished(CardId.AquamancerOfTheSanctuary))
             {
                 AI.SelectCard(CardId.AquamancerOfTheSanctuary);

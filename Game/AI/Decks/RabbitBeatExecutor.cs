@@ -69,13 +69,13 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.DarkHole, DefaultDarkHole);
             AddExecutor(ExecutorType.Activate, CardId.Prison, () => !Util.HasChainedTrap(0) && Enemy.BattlingMonster != null);
             AddExecutor(ExecutorType.Activate, CardId.Book, DefaultBookOfMoon);
-            AddExecutor(ExecutorType.Activate, CardId.Disigma, () => !Card.IsDisabled() && DisigmaTarget() != null);
+            AddExecutor(ExecutorType.Activate, CardId.Disigma, () => !DefaultIsEffectLikelyToBeNegated(Card) && DisigmaTarget() != null);
             AddExecutor(ExecutorType.Activate, CardId.Brionac, DefaultBrionacEffect);
 
             AddExecutor(ExecutorType.SpSummon, CardId.CyberDragon);
             AddExecutor(ExecutorType.SpSummon, CardId.Fortress, () => Enemy.GetFaceupMonsters().Any(c => c.HasRace(CardRace.Machine)));
             AddExecutor(ExecutorType.Activate, CardId.Rabbit, Rabbit);
-            AddExecutor(ExecutorType.Summon, CardId.Rabbit, () => !resolvedEffectIdList.Contains(CardId.Duality) && !DefaultCheckWhetherCardIsNegated(Card) &&
+            AddExecutor(ExecutorType.Summon, CardId.Rabbit, () => !resolvedEffectIdList.Contains(CardId.Duality) && !DefaultWouldCardBeNegatedOnField(Card, leavesFieldAsCost: true) &&
                 (Bot.GetCardCountInDeck(CardId.Saber) >= 2 || Bot.GetCardCountInDeck(CardId.Warwolf) >= 2));
             AddExecutor(ExecutorType.Activate, CardId.Breaker, Breaker);
             AddExecutor(ExecutorType.Summon, CardId.Breaker, () => Util.GetBestEnemySpell(canBeTarget: true) != null);
@@ -111,7 +111,7 @@ namespace WindBot.Game.AI.Decks
             // 宣言怪兽也会封住自己的兔子和半鸟龙，等展开结束再决定。
             AddExecutor(ExecutorType.Activate, CardId.ShockMaster, () =>
             {
-                if (Card.IsDisabled() || !Util.IsTurn1OrMain2())
+                if (DefaultIsEffectLikelyToBeNegated(Card) || !Util.IsTurn1OrMain2())
                     return false;
                 AI.SelectOption(Bot.HasInMonstersZone(CardId.Laggia, true, true, true) ||
                     Bot.HasInMonstersZone(CardId.Roach, true, true, true) || Bot.HasInMonstersZone(CardId.ThunderKing, notDisabled: true, faceUp: true) ? 1 : 0);
@@ -123,7 +123,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool Rabbit()
         {
-            if (Card.IsDisabled())
+            if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true))
                 return false;
             bool push = !Util.IsTurn1OrMain2() && (Util.GetBestPower(Enemy) == 1900 ||
                 Enemy.GetMonsterCount() == 0 && Util.GetTotalAttackingMonsterAttack(0) - Card.Attack + 4000 >= Enemy.LifePoints);

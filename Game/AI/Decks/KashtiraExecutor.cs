@@ -76,7 +76,6 @@ namespace WindBot.Game.AI.Decks
         int flag = -1;
         int pre_link_mode = -1;
         List<ClientCard> select_Cards = new List<ClientCard>();
-        List<int> Impermanence_list = new List<int>();
         List<int> should_not_negate = new List<int>
         {
             81275020, 28985331
@@ -417,19 +416,8 @@ namespace WindBot.Game.AI.Decks
             // negate before effect used
             foreach (ClientCard m in Enemy.GetMonsters())
             {
-                if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !m.IsDisabled() && Duel.LastChainPlayer != 0)
+                if (m.IsMonsterShouldBeDisabledBeforeItUseEffect() && !DefaultWouldEffectBeNegated(m) && Duel.LastChainPlayer != 0)
                 {
-                    if (Card.Location == CardLocation.SpellZone)
-                    {
-                        for (int i = 0; i < 5; ++i)
-                        {
-                            if (Bot.SpellZone[i] == Card)
-                            {
-                                Impermanence_list.Add(i);
-                                break;
-                            }
-                        }
-                    }
                     if (Card.Location == CardLocation.Hand)
                     {
                         AI.SelectPlace(SelectSTPlace(Card, true));
@@ -466,28 +454,16 @@ namespace WindBot.Game.AI.Decks
                         if (card.IsFaceup() && !card.IsShouldNotBeTarget() && !card.IsShouldNotBeSpellTrapTarget())
                         {
                             AI.SelectCard(card);
-                            Impermanence_list.Add(this_seq);
                             return true;
                         }
                     }
                 }
             }
             if ((LastChainCard == null || LastChainCard.Controller != 1 || LastChainCard.Location != CardLocation.MonsterZone
-                || LastChainCard.IsDisabled() || LastChainCard.IsShouldNotBeTarget() || LastChainCard.IsShouldNotBeSpellTrapTarget()))
+                || !DefaultShouldNegateLastChain() || LastChainCard.IsShouldNotBeTarget() || LastChainCard.IsShouldNotBeSpellTrapTarget()))
                 return false;
             // negate monsters
             if (is_should_not_negate() && LastChainCard.Location == CardLocation.MonsterZone) return false;
-            if (Card.Location == CardLocation.SpellZone)
-            {
-                for (int i = 0; i < 5; ++i)
-                {
-                    if (Bot.SpellZone[i] == Card)
-                    {
-                        Impermanence_list.Add(i);
-                        break;
-                    }
-                }
-            }
             if (Card.Location == CardLocation.Hand)
             {
                 AI.SelectPlace(SelectSTPlace(Card, true));
@@ -518,7 +494,7 @@ namespace WindBot.Game.AI.Decks
                 int zone = (int)System.Math.Pow(2, seq);
                 if (Bot.SpellZone[seq] == null)
                 {
-                    if (card != null && card.Location == CardLocation.Hand && avoid_Impermanence && Impermanence_list.Contains(seq)) continue;
+                    if (card != null && card.Location == CardLocation.Hand && avoid_Impermanence && infiniteImpermanenceNegatedColumns.Contains(seq)) continue;
                     return zone;
                 };
             }
@@ -566,39 +542,24 @@ namespace WindBot.Game.AI.Decks
             if (Card.Id == CardId.KashtiraScareclaw || (Card.Id == CardId.KashtiraShangriIra && Card.Attack<2000)) return false;
             return DefaultMonsterRepos();
         }
-        private bool CrossoutDesignatorCheck(ClientCard LastChainCard, int id)
-        {
-            if (LastChainCard.IsCode(id) && Bot.HasInDeck(id))
-            {
-                AI.SelectAnnounceID(id);
-                return true;
-            }
-            return false;
-        }
         private bool CrossoutDesignatorEffect()
         {
-            ClientCard LastChainCard = Util.GetLastChainCard();
-            if (LastChainCard == null || Duel.LastChainPlayer != 1) return false;
-            if (CrossoutDesignatorCheck(LastChainCard, CardId.Nibiru)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.AshBlossom)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.G)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.NemesesCorridor)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.InfiniteImpermanence)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.CalledbytheGrave)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.Terraforming)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.PotofProsperity)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.KashtiraPapiyas)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.KashtiraUnicorn)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.KashtiraFenrir)
-                || CrossoutDesignatorCheck(LastChainCard, CardId.KashtiraBirth))
+            int originCode = GetCurrentChainOriginalCodeRule();
+            if (Duel.LastChainPlayer != 1 || originCode == 0) return false;
+            int[] targets =
             {
-                if (Card.Location == CardLocation.Hand)
-                {
-                    AI.SelectPlace(SelectSTPlace(Card, true));
-                }
-                return true;
+                CardId.Nibiru, CardId.AshBlossom, CardId.G,
+                CardId.NemesesCorridor, CardId.InfiniteImpermanence, CardId.CalledbytheGrave,
+                CardId.Terraforming, CardId.PotofProsperity, CardId.KashtiraPapiyas,
+                CardId.KashtiraUnicorn, CardId.KashtiraFenrir, CardId.KashtiraBirth,
+            };
+            if (!targets.Contains(originCode) || !Bot.HasInDeckByOriginalCodeRule(originCode)) return false;
+            AI.SelectAnnounceID(originCode);
+            if (Card.Location == CardLocation.Hand)
+            {
+                AI.SelectPlace(SelectSTPlace(Card, true));
             }
-            return false;
+            return true;
         }
         private bool MekkKnightCrusadiaAvramaxEffect()
         {
@@ -625,29 +586,17 @@ namespace WindBot.Game.AI.Decks
         }
         private bool CalledbytheGraveEffect()
         {
-            ClientCard card = Util.GetLastChainCard();
-            if (card == null) return false;
-            int id = card.Id;
-            List<ClientCard> g_cards = Enemy.GetGraveyardMonsters().Where(g_card => g_card != null && g_card.Id == id).ToList();
-            if (Duel.LastChainPlayer != 0 && card != null)
+            ClientCard card = Duel.GetCurrentChainCard();
+            if (Duel.LastChainPlayer != 1 || card == null || !card.IsMonster()) return false;
+            ClientCard target = DefaultGetCalledByTheGraveTarget(GetCurrentChainOriginalCodeRule(), card);
+            if (target == null) return false;
+            if (Card.Location == CardLocation.Hand)
             {
-                if (Card.Location == CardLocation.Hand)
-                {
-                    AI.SelectPlace(SelectSTPlace(Card, true));
-                }
-                if (card.Location == CardLocation.Grave && card.HasType(CardType.Monster))
-                {
-                    AI.SelectCard(card);
-                }
-                else if (g_cards.Count() > 0 && card.HasType(CardType.Monster))
-                {
-                    AI.SelectCard(g_cards);
-                }
-                else return false;
-                select_CalledbytheGrave = true;
-                return true;
+                AI.SelectPlace(SelectSTPlace(Card, true));
             }
-            return false;
+            AI.SelectCard(target);
+            select_CalledbytheGrave = true;
+            return true;
         }
         private bool CupidPitchSummon()
         {
@@ -946,7 +895,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool KashtiraAriseHeartEffect()
         {
-            if (Card.IsDisabled()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (ActivateDescription == Util.GetStringId(CardId.KashtiraAriseHeart, 1))
             {
                 return true;
@@ -1113,7 +1062,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool KashtiraFenrirEffect()
         {
-            if (Card.IsDisabled()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (ActivateDescription == Util.GetStringId(CardId.KashtiraFenrir, 1))
             {
                 IList<int> cardsId = new List<int>();
@@ -1283,7 +1232,7 @@ namespace WindBot.Game.AI.Decks
         }
         private bool KashtiraUnicornEffect()
         {
-            if (Card.IsDisabled()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (ActivateDescription == Util.GetStringId(CardId.KashtiraUnicorn, 1))
             {
                 if ((!Bot.HasInHand(CardId.KashtiraPapiyas) && !active_KashtiraPapiyas_1)

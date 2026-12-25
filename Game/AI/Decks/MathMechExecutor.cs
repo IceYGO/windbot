@@ -180,7 +180,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool AccesscodeEffect()
         {
-            if (Card.IsDisabled())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             if (ActivateDescription != Util.GetStringId(CardId.Accesscode, 1))
                 return true;

@@ -227,7 +227,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool TourGuideFromTheUnderworldSummon()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultWouldCardBeNegatedOnField(Card)) return false;
             if (!Bot.HasInDeck(CardId.TourGuideFromTheUnderworld) && !Bot.HasInDeck(CardId.Sangan))
                 return false;
             return true;
@@ -317,7 +317,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool MagiciansSoulsEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Card.Location == CardLocation.Hand)
             {
                 if (RedEyesFusionUsed)
@@ -387,7 +387,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool PredaplantVerteAnacondaEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (ActivateDescription == Util.GetStringId(CardId.PredaplantVerteAnaconda, 0))
                 return false;
             if (Bot.LifePoints <= 2000) return false;

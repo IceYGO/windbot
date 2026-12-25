@@ -69,7 +69,6 @@ namespace WindBot.Game.AI.Decks
             return 1;
         }
 
-        List<int> Impermanence_list = new List<int>();
         bool NormalSummoned = false;
         ClientCard stage_locked = null;
         bool pink_ss = false;
@@ -79,8 +78,6 @@ namespace WindBot.Game.AI.Decks
         bool white_eff_used = false;
         bool lockbird_useful = false;
         bool lockbird_used = false;
-        List<int> currentNegatingIdList = new List<int>();
-
         List<int> SkyStrike_list = new List<int> {
             26077387, 8491308, 63288573, 90673288,
             21623008, 25955749, 63166095, 99550630,
@@ -200,7 +197,7 @@ namespace WindBot.Game.AI.Decks
             {
                 if (Bot.SpellZone[seq] == null)
                 {
-                    if (card != null && card.Location == CardLocation.Hand && avoid_Impermanence && Impermanence_list.Contains(seq)) continue;
+                    if (card != null && card.Location == CardLocation.Hand && avoid_Impermanence && infiniteImpermanenceNegatedColumns.Contains(seq)) continue;
                     list.Add(seq);
                 }
             }
@@ -252,27 +249,6 @@ namespace WindBot.Game.AI.Decks
                 // field spells that forbid other fields' activate
                 return !Card.IsCode(71650854, 78082039);
             }
-            return false;
-        }
-
-        public bool spell_trap_activate()
-        {
-            if (Card.Location != CardLocation.SpellZone && Card.Location != CardLocation.Hand) return true;
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
-            if (Enemy.HasInMonstersZone(CardId.Exterio,true) && !Bot.HasInHandOrHasInMonstersZone(CardId.Ghost)) return false;
-            if (Card.IsSpell())
-            {
-                if (Enemy.HasInMonstersZone(_CardId.NaturiaBeast, true) && !Bot.HasInHandOrHasInMonstersZone(CardId.Ghost)) return false;
-                if (Enemy.HasInSpellZone(_CardId.ImperialOrder, true) || Bot.HasInSpellZone(_CardId.ImperialOrder, true)) return false;
-                if (Enemy.HasInMonstersZone(37267041, true) || Bot.HasInMonstersZone(37267041, true)) return false;
-                return true;
-            }
-            if (Card.IsTrap())
-            {
-                if (Enemy.HasInSpellZone(_CardId.RoyalDecreel, true) || Bot.HasInSpellZone(_CardId.RoyalDecreel, true)) return false;
-                return true;
-            }
-            // how to get here?
             return false;
         }
 
@@ -491,7 +467,7 @@ namespace WindBot.Game.AI.Decks
             }
             else
             {
-                if (!spell_trap_activate()) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 foreach (ClientCard card in spells)
                 {
                     if (card.IsFacedown() && card != stage_locked)
@@ -516,7 +492,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool Feather_Act()
         {
-            if (!spell_trap_activate()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Util.GetProblematicEnemySpell() != null)
             {
                 List<ClientCard> grave = Bot.GetGraveyardSpells();
@@ -537,7 +513,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool Sheep_Act()
         {
-            if (!spell_trap_activate()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Duel.Player == 0) return false;
             if (Duel.Phase == DuelPhase.End) return true;
             if (Duel.LastChainPlayer == 1 && (Util.IsChainTarget(Card) || (Util.GetLastChainCard().IsCode(CardId.Feather) && !Bot.HasInSpellZone(CardId.Awaken)))) return true;
@@ -557,7 +533,7 @@ namespace WindBot.Game.AI.Decks
         public bool Stage_act()
         {
             if (Card.Location == CardLocation.SpellZone && Card.HasPosition(CardPosition.FaceUp)) return false;
-            if (!spell_trap_activate()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (!NormalSummoned)
             {
                 if (!Bot.HasInHand(CardId.Yellow))
@@ -601,7 +577,7 @@ namespace WindBot.Game.AI.Decks
                     stage_locked = null;
                     return true;
                 }
-                if (Enemy.GetMonsterCount() > 0 && Util.GetBestEnemyMonster().Attack >= Util.GetBestAttack(Bot) && !Bot.HasInHand(CardId.White) && !DefaultCheckWhetherCardIdIsNegated(CardId.White))
+                if (Enemy.GetMonsterCount() > 0 && Util.GetBestEnemyMonster().Attack >= Util.GetBestAttack(Bot) && !Bot.HasInHand(CardId.White) && !DefaultIsEffectLikelyToBeNegated(CardId.White, CardLocation.Hand))
                 {
                     AI.SelectCard(CardId.White, CardId.Yellow, CardId.Pink, CardId.Red);
                     stage_locked = null;
@@ -623,7 +599,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool Pot_Act()
         {
-            if (!spell_trap_activate()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Bot.Deck.Count > 15)
             {
                 AI.SelectPlace(SelectSTPlace(Card, true));
@@ -634,17 +610,17 @@ namespace WindBot.Game.AI.Decks
 
         public bool Hand_act_eff()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: Card.IsCode(CardId.Ghost))) return false;
             if (Card.IsCode(CardId.Urara) && Util.GetLastChainCard().HasSetcode(0x11e) && Util.GetLastChainCard().Location == CardLocation.Hand) // Danger! archtype hand effect
                 return false;
             if (Card.IsCode(CardId.Urara) && Bot.HasInHand(CardId.LockBird) && Bot.HasInSpellZone(CardId.Re)) return false;
             if (Card.IsCode(CardId.Ghost) && Card.Location == CardLocation.Hand && Bot.HasInMonstersZone(CardId.Ghost)) return false;
-            return (Duel.LastChainPlayer == 1);
+            return (DefaultShouldNegateLastChain());
         }
 
         public bool Exterio_counter()
         {
-            if (Duel.LastChainPlayer == 1)
+            if (DefaultShouldNegateLastChain())
             {
                 AI.SelectCard(Useless_List());
                 return true;
@@ -654,7 +630,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool G_act()
         {
-            return Duel.Player == 1 && !DefaultCheckWhetherCardIsNegated(Card);
+            return Duel.Player == 1 && !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         public bool Pink_eff()
@@ -757,7 +733,7 @@ namespace WindBot.Game.AI.Decks
         public bool Red_ss()
         {
             if ((Util.ChainContainsCard(CardId.DarkHole) || Util.ChainContainsCard(_CardId.InterruptedKaijuSlumber) || Util.ChainContainsCard(_CardId.TorrentialTribute)) && Util.ChainContainsCard(CardId.Red)) return false;
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Duel.LastChainPlayer == 0 && Util.GetLastChainCard().IsCode(CardId.Red))
             {
                 foreach (ClientCard m in Bot.GetMonsters())
@@ -914,7 +890,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool White_eff()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Duel.Phase >= DuelPhase.Main2) return false;
             if (Duel.Phase > DuelPhase.Main1 && Duel.Phase < DuelPhase.Main2)
             {
@@ -971,7 +947,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool LockBird_act()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Duel.Player == 0 || lockbird_used) return false;
             lockbird_useful = true;
             if (Bot.HasInSpellZone(CardId.Re))
@@ -986,7 +962,7 @@ namespace WindBot.Game.AI.Decks
         public bool Reincarnation()
         {
             if (Card.Location == CardLocation.Grave) return Ts_reborn();
-            if (!spell_trap_activate()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Bot.HasInHand(CardId.LockBird))
             {
                 if (lockbird_useful || Util.IsChainTarget(Card) || (Duel.Player == 1 && Util.ChainContainsCard(CardId.Feather))) {
@@ -1002,7 +978,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Location == CardLocation.Hand || (Card.Location == CardLocation.SpellZone && Card.HasPosition(CardPosition.FaceDown)))
             {
-                if (!spell_trap_activate()) return false;
+                if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
                 if (Duel.Phase <= DuelPhase.Main1 && Ts_reborn())
                 {
                     AI.SelectPlace(SelectSTPlace(Card, true));
@@ -1010,7 +986,7 @@ namespace WindBot.Game.AI.Decks
                 }
                 return false;
             }
-            if (Bot.HasInHand(CardId.Pink) && DefaultCheckWhetherCardIdIsNegated(CardId.Pink))
+            if (Bot.HasInHand(CardId.Pink) && DefaultIsEffectLikelyToBeNegated(CardId.Pink, CardLocation.Hand))
             {
                 AI.SelectCard(CardId.Pink);
                 return true;
@@ -1132,7 +1108,7 @@ namespace WindBot.Game.AI.Decks
         public bool Ring_act()
         {
             if (Duel.LastChainPlayer == 0 && Util.GetLastChainCard() != null && Util.GetLastChainCard().IsCode(CardId.Ghost)) return false;
-            if (!spell_trap_activate()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             ClientCard target = Util.GetProblematicEnemyMonster();
             if (target == null && Util.IsChainTarget(Card))
             {
@@ -1517,18 +1493,18 @@ namespace WindBot.Game.AI.Decks
         // unfinished.
         public bool GraveCall_eff()
         {
-            if (!spell_trap_activate()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Duel.LastChainPlayer == 1)
             {
                 if (Util.GetLastChainCard().IsMonster())
                 {
-                    int code = Duel.CurrentChainInfo.Last().ActivateOriginalCodeRule;
-                    if (code == 0 || CheckWhetherNegated(code)) return false;
-                    ClientCard target = Enemy.Graveyard.GetFirstMatchingCard(c => c.IsMonster() && c.OriginalCodeRule == code);
+                    int code = GetCurrentChainOriginalCodeRule();
+                    if (!DefaultShouldNegateLastChain()) return false;
+                    ClientCard target = DefaultGetCalledByTheGraveTarget(code);
                     if (target != null)
                     {
-                        currentNegatingIdList.Add(code);
                         AI.SelectCard(target);
+                        DefaultAddPendingChainNegation(Card, code);
                         return true;
                     }
                 }
@@ -1538,7 +1514,7 @@ namespace WindBot.Game.AI.Decks
 
         public bool DarkHole_eff()
         {
-            if (!spell_trap_activate()) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             if (Bot.GetMonsterCount() == 0)
             {
                 
@@ -1617,41 +1593,7 @@ namespace WindBot.Game.AI.Decks
             white_eff_used = false;
             lockbird_useful = false;
             lockbird_used = false;
-            Impermanence_list.Clear();
-            currentNegatingIdList.Clear();
             base.OnNewTurn();
-        }
-
-        public override void OnChaining(int player, ClientCard card)
-        {
-            if (card == null) return;
-
-            if (player == 1)
-            {
-                if (card.IsCode(_CardId.InfiniteImpermanence))
-                {
-                    for (int i = 0; i < 5; ++i)
-                    {
-                        if (Enemy.SpellZone[i] == card)
-                        {
-                            Impermanence_list.Add(4-i);
-                            break;
-                        }
-                    }
-                }
-            }
-            base.OnChaining(player, card);
-        }
-
-        public override void OnChainEnd()
-        {
-            currentNegatingIdList.Clear();
-            base.OnChainEnd();
-        }
-
-        public bool CheckWhetherNegated(int cardId)
-        {
-            return DefaultCheckWhetherCardIdIsNegated(cardId) || currentNegatingIdList.Contains(NamedCard.GetOriginalCodeRule(cardId));
         }
 
         public override BattlePhaseAction OnSelectAttackTarget(ClientCard attacker, IList<ClientCard> defenders)
@@ -1703,7 +1645,9 @@ namespace WindBot.Game.AI.Decks
         {
             if (!defender.IsMonsterHasPreventActivationEffectInBattle())
             {
-                if (IsTrickstar(attacker) && Bot.HasInHand(CardId.White) && !white_eff_used && !CheckWhetherNegated(CardId.White))
+                ClientCard white = Bot.Hand.FirstOrDefault(card => card.IsCode(CardId.White));
+                if (IsTrickstar(attacker) && white != null && !white_eff_used
+                    && !DefaultIsEffectLikelyToBeNegated(CardId.White, CardLocation.Hand))
                     attacker.RealPower += attacker.Attack;
             }
             return base.OnPreBattleBetween(attacker, defender);

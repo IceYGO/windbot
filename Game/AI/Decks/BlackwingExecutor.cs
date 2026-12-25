@@ -225,7 +225,7 @@ namespace WindBot.Game.AI.Decks
         private bool Gale()
         {
             ClientCard target = Util.GetBestEnemyMonster(Enemy.GetFaceupMonsters().Where(c => !c.IsShouldNotBeMonsterTarget()), true, true);
-            if (target == null || Card.IsDisabled())
+            if (target == null || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             AI.SelectCard(target);
             return true;

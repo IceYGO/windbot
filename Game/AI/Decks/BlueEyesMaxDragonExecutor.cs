@@ -149,7 +149,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool MaxxCeff()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card)) return false;
             return Duel.Player == 1;
         }
 
@@ -157,34 +157,15 @@ namespace WindBot.Game.AI.Decks
         {
             if(Duel.LastChainPlayer==1)
             {
-                ClientCard lastCard = Util.GetLastChainCard();
-                if (lastCard.IsCode(CardId.MaxxC))
+                int code = GetCurrentChainOriginalCodeRule();
+                if (code == CardId.MaxxC || code == CardId.LockBird || code == CardId.Ghost || code == CardId.AshBlossom)
                 {
-                    AI.SelectCard(CardId.MaxxC);
-                    if(Util.ChainContainsCard(CardId.TheMelodyOfAwakeningDragon))
-                        AI.SelectNextCard(CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesAlternativeWhiteDragon);
-                    return UniqueFaceupSpell();
-                }
-                if (lastCard.IsCode(CardId.LockBird))
-                {
-                    AI.SelectCard(CardId.LockBird);
+                    ClientCard target = DefaultGetCalledByTheGraveTarget(code);
+                    if (target == null || !UniqueFaceupSpell()) return false;
+                    AI.SelectCard(target);
                     if (Util.ChainContainsCard(CardId.TheMelodyOfAwakeningDragon))
                         AI.SelectNextCard(CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesAlternativeWhiteDragon);
-                    return UniqueFaceupSpell();
-                }
-                if (lastCard.IsCode(CardId.Ghost))
-                {
-                    AI.SelectCard(CardId.Ghost);
-                    if (Util.ChainContainsCard(CardId.TheMelodyOfAwakeningDragon))
-                        AI.SelectNextCard(CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesAlternativeWhiteDragon);
-                    return UniqueFaceupSpell();
-                }
-                if (lastCard.IsCode(CardId.AshBlossom))
-                {
-                    AI.SelectCard(CardId.AshBlossom);
-                    if (Util.ChainContainsCard(CardId.TheMelodyOfAwakeningDragon))
-                        AI.SelectNextCard(CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesChaosMaxDragon, CardId.BlueEyesAlternativeWhiteDragon);
-                    return UniqueFaceupSpell();
+                    return true;
                 }
             }
             return false;
@@ -438,7 +419,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool Linkuriboheff()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
+            if (DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true)) return false;
             if (Duel.LastChainPlayer == 0 && Util.GetLastChainCard().IsCode(CardId.Linkuriboh)) return false;
             return true;
         }
@@ -465,7 +446,7 @@ namespace WindBot.Game.AI.Decks
         {
             ClientCard target = KnightmareGryphonTarget();
             ClientCard cost = KnightmareCost();
-            if (target == null || cost == null || Card.IsDisabled() || target.IsShouldNotBeMonsterTarget())
+            if (target == null || cost == null || DefaultIsEffectLikelyToBeNegated(Card) || target.IsShouldNotBeMonsterTarget())
                 return false;
             AI.SelectCard(cost);
             AI.SelectNextCard(target);
@@ -547,7 +528,7 @@ namespace WindBot.Game.AI.Decks
         private bool BounceMonster()
         {
             ClientCard target = Util.GetBestEnemyMonster(false, true);
-            if (target == null || target.IsShouldNotBeMonsterTarget() || Card.IsDisabled())
+            if (target == null || target.IsShouldNotBeMonsterTarget() || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             AI.SelectCard(target);
             return true;

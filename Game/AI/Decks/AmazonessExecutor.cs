@@ -693,7 +693,7 @@ namespace WindBot.Game.AI.Decks
         private bool DrollEffect()
         {
             return Duel.Player == 1 && !SearchLocked() && !_ownMaxxC && !_ownFuwalos &&
-                !DefaultCheckWhetherCardIsNegated(Card);
+                !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool FuwalosEffect()
@@ -705,12 +705,12 @@ namespace WindBot.Game.AI.Decks
                 (Duel.Phase == DuelPhase.Draw || Duel.Phase == DuelPhase.Standby || Duel.Phase == DuelPhase.Main1) &&
                 !Duel.CurrentChainInfo.Any(c => c.ActivatePlayer == 0 &&
                     (c.IsActivateCode(_CardId.MaxxC) || c.IsActivateCode(CardId.MulcharmyFuwalos))) &&
-                !DefaultCheckWhetherCardIsNegated(Card);
+                !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool PurgeEffect()
         {
-            if (!FreshResponse() || DefaultCheckWhetherCardIsNegated(Card))
+            if (!FreshResponse() || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             // The server only offers Purge for a negatable draw/search effect.
             // Disrupt now even if the hand restriction costs the full link line.
@@ -722,7 +722,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool TargetedNegate()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             bool imperm = Card.IsCode(CardId.InfiniteImpermanence);
             ClientCard target = ActivatingEnemyMonster();
@@ -749,7 +749,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool NibiruEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
             var enemy = Enemy.GetMonsters().Where(c => c.IsFaceup()).ToList();
             var own = Bot.GetMonsters().Where(c => c.IsFaceup()).ToList();
@@ -771,7 +771,7 @@ namespace WindBot.Game.AI.Decks
                 return !Card.IsDisabled() && (Bot.HasInDeck(CardId.DominusPurge) ||
                     Bot.HasInGraveyard(CardId.DominusPurge));
             return Duel.Player == 1 && !SearchLocked() && !Bot.HasInHandOrInSpellZone(CardId.DominusPurge) &&
-                Bot.HasInDeck(CardId.DominusPurge) && !DefaultCheckWhetherCardIsNegated(Card);
+                Bot.HasInDeck(CardId.DominusPurge) && !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool IsUsefulBackrowTarget(ClientCard card)
@@ -2160,7 +2160,7 @@ namespace WindBot.Game.AI.Decks
                 !Bot.HasInSpellZone(_CardId.ImperialIronWall, true, true) && !Enemy.HasInSpellZone(_CardId.ImperialIronWall, true, true) &&
                 !Bot.HasInSpellZone((int)Enums.Floodgate.Necrovalley, true, true) &&
                 !Enemy.HasInSpellZone((int)Enums.Floodgate.Necrovalley, true, true) &&
-                Bot.Graveyard.Any(c => c.IsCode(Caster) && !DefaultCheckWhetherCardIsNegated(c));
+                Bot.Graveyard.Any(c => c.IsCode(Caster) && !DefaultIsEffectLikelyToBeNegated(c));
         }
 
         private sealed class BattleEstimate

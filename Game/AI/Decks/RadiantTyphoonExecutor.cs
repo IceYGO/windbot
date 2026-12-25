@@ -489,12 +489,12 @@ namespace WindBot.Game.AI.Decks
             {
                 return false;
             }
-            return !DefaultCheckWhetherCardIsNegated(Card);
+            return !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool DrollLockBirdActivate()
         {
-            if (Duel.Player != 1 || DefaultCheckWhetherCardIsNegated(Card))
+            if (Duel.Player != 1 || DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -503,19 +503,19 @@ namespace WindBot.Game.AI.Decks
 
         private bool TotemBirdActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
 
             ClientCard lastChainCard = Util.GetLastChainCard();
             return Duel.LastChainPlayer == 1 && lastChainCard != null &&
-                (lastChainCard.IsSpell() || lastChainCard.IsTrap()) && !lastChainCard.IsDisabled();
+                (lastChainCard.IsSpell() || lastChainCard.IsTrap()) && DefaultShouldNegateLastChain();
         }
 
         private bool VibrantVortexActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -535,7 +535,7 @@ namespace WindBot.Game.AI.Decks
             {
                 ClientCard lastChainCard = Util.GetLastChainCard();
                 bool shouldActivate = Duel.LastChainPlayer == 1 && lastChainCard != null &&
-                    lastChainCard.IsMonster() && !lastChainCard.IsDisabled();
+                    lastChainCard.IsMonster() && DefaultShouldNegateLastChain();
                 if (shouldActivate)
                 {
                     _usedVortexFieldEffect = true;
@@ -558,7 +558,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool FonixActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -667,7 +667,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool SPLittleKnightActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -704,7 +704,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool ShiinaActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -1696,7 +1696,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool MudragonActivate()
         {
-            if (IsDisabledOwnFieldMonster() || Card == null || Card.Location != CardLocation.MonsterZone ||
+            if (DefaultIsEffectLikelyToBeNegated(Card) || Card.Location != CardLocation.MonsterZone ||
                 !Card.IsFaceup())
             {
                 return false;
@@ -1821,7 +1821,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool GallantThiefActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -1840,7 +1840,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool KroseaActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -1867,7 +1867,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool MeghalaActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -1885,7 +1885,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool SwenActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -1904,7 +1904,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool DachsActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -2592,7 +2592,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool SeaSpiritActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -2648,7 +2648,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool FavoriteHEROFlameWingmanActivate()
         {
-            if (IsDisabledOwnFieldMonster() || Card == null || !Card.IsCode(CardId.FavoriteHEROFlameWingman) ||
+            if (DefaultIsEffectLikelyToBeNegated(Card) || !Card.IsCode(CardId.FavoriteHEROFlameWingman) ||
                 Card.Location != CardLocation.MonsterZone || !Card.IsFaceup())
             {
                 return false;
@@ -2676,7 +2676,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool FavoriteHEROShiningFlareWingmanActivate()
         {
-            if (IsDisabledOwnFieldMonster() || Card == null || !Card.IsCode(CardId.FavoriteHEROShiningFlareWingman) ||
+            if (DefaultIsEffectLikelyToBeNegated(Card) || !Card.IsCode(CardId.FavoriteHEROShiningFlareWingman) ||
                 Card.Location != CardLocation.MonsterZone || !Card.IsFaceup())
             {
                 return false;
@@ -2831,7 +2831,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool HraesvelgrActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -2873,7 +2873,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool WynnActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -2909,7 +2909,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool GreatflyActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -2959,7 +2959,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool TyphonActivate()
         {
-            if (IsDisabledOwnFieldMonster())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -4261,12 +4261,6 @@ namespace WindBot.Game.AI.Decks
             return ActivateDescription == Util.GetStringId(cardId, offset);
         }
 
-        private bool IsDisabledOwnFieldMonster()
-        {
-            return Card != null && Card.Controller == 0 &&
-                Card.Location == CardLocation.MonsterZone && Card.IsDisabled();
-        }
-
         private bool IsMarineEidolonSummonTrigger()
         {
             return Card != null && Card.IsCode(CardId.RadiantTyphoonVaruroonTheMarineEidolon) &&
@@ -4291,7 +4285,7 @@ namespace WindBot.Game.AI.Decks
                 return true;
             }
 
-            if (!_marineQuickPlayTriggerPending || Card.IsDisabled())
+            if (!_marineQuickPlayTriggerPending || DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }

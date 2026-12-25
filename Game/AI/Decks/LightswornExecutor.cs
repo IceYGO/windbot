@@ -226,7 +226,7 @@ namespace WindBot.Game.AI.Decks
             if (!defender.IsMonsterHasPreventActivationEffectInBattle() &&
                 attacker.HasAttribute(CardAttribute.Light) &&
                 Bot.HasInHand(CardId.Honest) &&
-                !DefaultCheckWhetherCardIdIsNegated(CardId.Honest))
+                !DefaultIsEffectLikelyToBeNegated(CardId.Honest, CardLocation.Hand))
             {
                 attacker.RealPower += defender.Attack;
             }
@@ -444,7 +444,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool SolarRechargeEffect()
         {
-            if (!ShouldMillCards(4) || DefaultSpellWillBeNegated())
+            if (!ShouldMillCards(4) || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             List<ClientCard> discards = GetDiscardPriority(true);
@@ -460,7 +460,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool ChargeOfTheLightBrigadeEffect()
         {
-            if (!ShouldMillCards(4) || DefaultSpellWillBeNegated())
+            if (!ShouldMillCards(4) || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             List<int> priority = new List<int>();
@@ -488,7 +488,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool ReinforcementOfTheArmyEffect()
         {
-            if (DefaultSpellWillBeNegated())
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             bool hasGoblindberghTarget = Bot.Hand.Any(card =>
@@ -518,7 +518,7 @@ namespace WindBot.Game.AI.Decks
                 return true;
             if (ActivateDescription != Util.GetStringId(CardId.JudgmentDragon, 1))
                 return false;
-            if (Bot.LifePoints <= 1000 || DefaultCheckWhetherCardIsNegated(Card))
+            if (Bot.LifePoints <= 1000 || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             int enemyCards = Enemy.GetFieldCount();
@@ -573,7 +573,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (ActivateDescription != Util.GetStringId(CardId.Lumina, 0))
                 return true;
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             List<ClientCard> discards = GetDiscardPriority(false);
@@ -605,7 +605,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (ActivateDescription != Util.GetStringId(CardId.Lyla, 0))
                 return true;
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             ClientCard target = GetEnemyTargetPriority(Enemy.GetSpells()).FirstOrDefault();
@@ -625,7 +625,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (ActivateDescription != Util.GetStringId(CardId.Raiden, 0))
                 return true;
-            return ShouldMillCards(2, triggersGaroth: true) && !DefaultCheckWhetherCardIsNegated(Card);
+            return ShouldMillCards(2, triggersGaroth: true) && !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool MinervaSummon()
@@ -683,7 +683,7 @@ namespace WindBot.Game.AI.Decks
         private bool ThousandBladesEffect()
         {
             return Card.Location == CardLocation.Grave &&
-                !DefaultCheckWhetherCardIsNegated(Card);
+                !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool RykoSet()
@@ -707,7 +707,7 @@ namespace WindBot.Game.AI.Decks
             if (Card.Location != CardLocation.MonsterZone ||
                 ActivateDescription != Util.GetStringId(CardId.Felis, 1) ||
                 !ShouldMillCards(triggersGaroth: true) ||
-                DefaultCheckWhetherCardIsNegated(Card))
+                DefaultIsEffectLikelyToBeNegated(Card, leavesFieldAsCost: true))
             {
                 return false;
             }
@@ -728,7 +728,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool PerformageTrickClownEffect()
         {
-            if (_clownUsed || Bot.LifePoints <= 1000 || DefaultCheckWhetherCardIsNegated(Card))
+            if (_clownUsed || Bot.LifePoints <= 1000 || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             AI.SelectCard(CardId.PerformageTrickClown);
@@ -739,7 +739,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool GlowUpBulbEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             List<ClientCard> level4NonTuners = Bot.GetMonsters()
@@ -773,7 +773,7 @@ namespace WindBot.Game.AI.Decks
 
             if (onField)
             {
-                if (DefaultCheckWhetherCardIsNegated(Card))
+                if (DefaultIsEffectLikelyToBeNegated(Card))
                     return false;
 
                 SelectXyzDetachMaterial();
@@ -782,7 +782,7 @@ namespace WindBot.Game.AI.Decks
             }
 
             return Card.Location == CardLocation.Grave &&
-                !DefaultCheckWhetherCardIsNegated(Card);
+                !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool MichaelEffect()
@@ -793,7 +793,7 @@ namespace WindBot.Game.AI.Decks
                     return true;
                 if (ActivateDescription != Util.GetStringId(CardId.Michael, 0) ||
                     Bot.LifePoints <= 1000 ||
-                    DefaultCheckWhetherCardIsNegated(Card))
+                    DefaultIsEffectLikelyToBeNegated(Card))
                 {
                     return false;
                 }
@@ -807,7 +807,7 @@ namespace WindBot.Game.AI.Decks
                 return true;
             }
 
-            if (Card.Location != CardLocation.Grave || DefaultCheckWhetherCardIsNegated(Card))
+            if (Card.Location != CardLocation.Grave || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             List<ClientCard> targets = Bot.GetGraveyardMonsters()
@@ -825,9 +825,9 @@ namespace WindBot.Game.AI.Decks
 
         private bool NaturiaBeastEffect()
         {
-            return Duel.LastChainPlayer == 1 &&
+            return DefaultShouldNegateLastChain() &&
                 ShouldMillCards() &&
-                !DefaultCheckWhetherCardIsNegated(Card);
+                !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool PSYFramelordOmegaEffect()
@@ -856,7 +856,7 @@ namespace WindBot.Game.AI.Decks
                 return true;
             }
 
-            if (Card.Location != CardLocation.MonsterZone || DefaultCheckWhetherCardIsNegated(Card))
+            if (Card.Location != CardLocation.MonsterZone || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             if (ActivateDescription == Util.GetStringId(CardId.PSYFramelordOmega, 1) ||
@@ -888,7 +888,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool PSYFramelordZetaEffect()
         {
-            if (Card.Location != CardLocation.MonsterZone || DefaultCheckWhetherCardIsNegated(Card))
+            if (Card.Location != CardLocation.MonsterZone || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             List<ClientCard> candidates = Enemy.GetMonsters()
@@ -930,12 +930,12 @@ namespace WindBot.Game.AI.Decks
 
         private bool TrishulaEffect()
         {
-            return !DefaultCheckWhetherCardIsNegated(Card);
+            return !DefaultIsEffectLikelyToBeNegated(Card);
         }
 
         private bool EvilswarmExcitonKnightEffect()
         {
-            if (!DefaultEvilswarmExcitonKnightEffect() || DefaultCheckWhetherCardIsNegated(Card))
+            if (!DefaultEvilswarmExcitonKnightEffect() || DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             SelectXyzDetachMaterial();
@@ -946,7 +946,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (ActivateDescription == 96) return true;
 
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             List<ClientCard> candidates = Enemy.GetMonsters()
@@ -963,7 +963,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool CastelEffect()
         {
-            if (DefaultCheckWhetherCardIsNegated(Card))
+            if (DefaultIsEffectLikelyToBeNegated(Card))
                 return false;
 
             ClientCard target;
@@ -990,7 +990,7 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Location != CardLocation.MonsterZone ||
                 !ShouldMillCards() ||
-                DefaultCheckWhetherCardIsNegated(Card))
+                DefaultIsEffectLikelyToBeNegated(Card))
             {
                 return false;
             }
@@ -1068,7 +1068,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool NaturiaBeastSummon()
         {
-            if (!ShouldMillCards())
+            if (DefaultWouldCardBeNegatedOnField(CardId.NaturiaBeast) || !ShouldMillCards())
                 return false;
 
             return SelectSynchroMaterials(

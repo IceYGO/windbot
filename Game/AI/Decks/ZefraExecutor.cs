@@ -1675,24 +1675,12 @@ namespace WindBot.Game.AI.Decks
         private bool CalledbytheGraveEffect()
         {
             if ((Bot.SpellZone[5] == Card || Bot.SpellZone[0] == Card) && Duel.Player == 0) return BeforeResult(ExecutorType.Activate);
-            ClientCard card = Util.GetLastChainCard();
-            if (card == null) return false;
-            int id = card.Id;
-            List<ClientCard> g_cards = func.CardsCheckWhere(Enemy.Graveyard, func.IsCode, id);
-            if (Duel.LastChainPlayer != 0)
-            {
-                if (card.Location == CardLocation.Grave && card.HasType(CardType.Monster))
-                {
-                    AI.SelectCard(card);
-                    return BeforeResult(ExecutorType.Activate);
-                }
-                else if (g_cards.Count() > 0 && card.HasType(CardType.Monster))
-                {
-                    AI.SelectCard(g_cards);
-                    return BeforeResult(ExecutorType.Activate);
-                }
-            }
-            return false;
+            ClientCard card = Duel.GetCurrentChainCard();
+            if (Duel.LastChainPlayer != 1 || card == null || !card.IsMonster()) return false;
+            ClientCard target = DefaultGetCalledByTheGraveTarget(GetCurrentChainOriginalCodeRule(), card);
+            if (target == null) return false;
+            AI.SelectCard(target);
+            return BeforeResult(ExecutorType.Activate);
         }
         public override CardPosition OnSelectPosition(int cardId, IList<CardPosition> positions)
         {

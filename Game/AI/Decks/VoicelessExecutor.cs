@@ -63,7 +63,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.Anima);
             AddExecutor(ExecutorType.Activate, CardId.Linkuriboh, () => Card.Location == CardLocation.MonsterZone);
             AddExecutor(ExecutorType.Activate, CardId.Borreload, DefaultBorreloadDragonEffect);
-            AddExecutor(ExecutorType.Activate, CardId.Accesscode, () => !Card.IsDisabled() &&
+            AddExecutor(ExecutorType.Activate, CardId.Accesscode, () => !DefaultIsEffectLikelyToBeNegated(Card) &&
                 (ActivateDescription != Util.GetStringId(CardId.Accesscode, 1) || Enemy.GetFieldCount() > 0 &&
                     Bot.Graveyard.Any(c => c.HasType(CardType.Link) && ((c.Data?.Attribute ?? c.Attribute) & _banishedAttributes) == 0)));
             AddExecutor(ExecutorType.Activate, CardId.Typhon, () => Enemy.GetMonsterCount() > 0);
