@@ -109,7 +109,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.TGHyperLibrarian);
 
             AddExecutor(ExecutorType.SpSummon, CardId.CupidPitch, CupidPitchSummon);
-            AddExecutor(ExecutorType.Activate, CardId.CupidPitch, CupidPitchEffect);
+            AddExecutor(ExecutorType.Activate, CardId.CupidPitch);
 
             AddExecutor(ExecutorType.Activate, CardId.JetSynchron, JetSynchronEffect);
 
@@ -139,6 +139,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.CoralDragon, CoralDragonEffect);
             AddExecutor(ExecutorType.Activate, CardId.TGWonderMagician, TGWonderMagicianEffect);
 
+            AddExecutor(ExecutorType.SpSummon, CardId.CrystronHalqifibrax, CrystronNeedlefiberSummonWithRider);
             AddExecutor(ExecutorType.Activate, CardId.FusionDestiny, FusionDestinyEffect);
 
             AddExecutor(ExecutorType.SpSummon, CardId.PredaplantVerteAnaconda, PredaplantVerteAnacondaSummon);
@@ -283,8 +284,15 @@ namespace WindBot.Game.AI.Decks
         public override int OnSelectOption(IList<int> options)
         {
             if (options.Count == 2 && options[0] == Util.GetStringId(CardId.CupidPitch, 1))
+            {
+                // Keep the 5 + 5 Baronne line when there is no spare level 3 for Savage.
+                if (Bot.HasInExtra(CardId.BorreloadSavageDragon) && !Bot.HasInExtra(CardId.BaronessDeFleur)
+                    && Bot.HasInMonstersZone(CardId.TGHyperLibrarian, faceUp: true)
+                    && !Bot.GetFaceupMonsters().Any(card => card.Level == 3 && !card.IsTuner()))
+                    return 1;
                 return 0;
-            else return base.OnSelectOption(options);
+            }
+            return base.OnSelectOption(options);
         }
 
         private IList<int> GetHandCost()
@@ -418,6 +426,13 @@ namespace WindBot.Game.AI.Decks
 
         private bool BorreloadSavageDragonSummon()
         {
+            if (Bot.GetFaceupMonsters().Any(card => card.IsCode(CardId.CupidPitch) && card.Level == 3)
+                && Bot.HasInMonstersZone(CardId.TGHyperLibrarian, faceUp: true))
+            {
+                AI.SelectMaterials(new[] { CardId.CupidPitch, CardId.TGHyperLibrarian });
+                return true;
+            }
+
             int[] materials = new[] {
                 CardId.CupidPitch,
 
@@ -575,6 +590,30 @@ namespace WindBot.Game.AI.Decks
             return false;
         }
 
+        // Only give up Gryphon's negate after exhausting lines that keep both it and the Adventurer Token.
+        private bool CrystronNeedlefiberSummonWithRider()
+        {
+            if (Duel.Turn != 1 || Bot.GetMonsterCount() != 3 || !Bot.HasInMonstersZone(CardId.BraveToken)
+                || !Bot.HasInMonstersZone(CardId.WanderingGryphonRider) || JetSynchronUsed
+                || !Bot.HasInExtra(CardId.MechaPhantomBeastAuroradon) || !Bot.HasInDeck(CardId.MechaPhantomBeastOLion))
+                return false;
+            ClientCard tuner = Bot.GetFaceupMonsters().FirstOrDefault(card => card.IsTuner());
+            if (tuner == null)
+                return false;
+            // Jet must still have a discard after Halq summons it from the hand or Deck.
+            if (Bot.GetHandCount() <= (Bot.HasInHand(CardId.JetSynchron) ? 1 : 0))
+                return false;
+            if (tuner.IsCode(CardId.JetSynchron))
+            {
+                if (Bot.GetCardCountInDeck(CardId.MechaPhantomBeastOLion) < 2 && !Bot.HasInHand(CardId.MechaPhantomBeastOLion))
+                    return false;
+            }
+            else if (!Bot.HasInDeck(CardId.JetSynchron) && !Bot.HasInHand(CardId.JetSynchron))
+                return false;
+            AI.SelectMaterials(new[] { tuner.Id, CardId.WanderingGryphonRider });
+            return true;
+        }
+
         private bool CrystronNeedlefiberEffect()
         {
             if (Duel.Player == 0)
@@ -606,7 +645,20 @@ namespace WindBot.Game.AI.Decks
 
         private bool MechaPhantomBeastAuroradonSummon()
         {
-            return Bot.GetMonsterCount() <= 4; // has 3 field for tokens
+            // Leave three main zones for tokens. Use Halq as Link-1 only when we need to clear a third material.
+            List<ClientCard> machines = Bot.GetFaceupMonsters().Where(card => card.HasRace(CardRace.Machine))
+                .OrderByDescending(card => card.IsCode(CardId.CrystronHalqifibrax, CardId.JetSynchron)).ToList();
+            List<ClientCard> materials = Util.GetLinkMaterials(machines, 3, 2, 3)
+                .Where(group => Bot.GetMonsterCount() - group.Count <= 2)
+                .OrderBy(group => group.Count).FirstOrDefault();
+            if (materials == null)
+                return false;
+            // Selecting Halq and one other machine ends the selection before the third material.
+            if (materials.Count == 3)
+                materials = materials.OrderBy(card => card.IsCode(CardId.CrystronHalqifibrax)).ToList();
+            if (machines.Count > 2)
+                AI.SelectMaterials(materials);
+            return true;
         }
 
         private bool MechaPhantomBeastAuroradonEffect()
@@ -641,10 +693,10 @@ namespace WindBot.Game.AI.Decks
         private bool JetSynchronEffect()
         {
             if (DefaultCheckWhetherCardIsNegated(Card)) return false;
-            int[] materials = new[] {
-                CardId.MechaPhantomBeastToken
-            };
-            if (Bot.MonsterZone.GetMatchingCardsCount(card => card.IsCode(materials)) >= 2 || Bot.GetMonsterCount() <= 3)
+            int tokens = Bot.GetFaceupMonsters().Count(card => card.IsCode(CardId.MechaPhantomBeastToken));
+            if (Bot.GetMonsterCount() <= 3 || tokens >= 2
+                || (tokens == 1 && Bot.HasInMonstersZone(CardId.TGHyperLibrarian, faceUp: true)
+                    && Bot.HasInExtra(CardId.CupidPitch) && (Bot.HasInExtra(CardId.BaronessDeFleur) || Bot.HasInExtra(CardId.BorreloadSavageDragon))))
             {
                 JetSynchronUsed = true;
                 AI.SelectCard(GetHandCost());
@@ -672,19 +724,6 @@ namespace WindBot.Game.AI.Decks
                 return true;
             }
             return false;
-        }
-
-        private bool CupidPitchEffect()
-        {
-            if (Card.Location == CardLocation.MonsterZone)
-            {
-                AI.SelectOption(1); // level up
-            }
-            else
-            {
-                AI.SelectCard(CardId.NemesesCorridor);
-            }
-            return true;
         }
 
         private bool SalamangreatAlmirajSummonFirst()
@@ -749,6 +788,11 @@ namespace WindBot.Game.AI.Decks
 
         private bool SummonForMaterial()
         {
+            if (Card.IsTuner() && Bot.HasInExtra(CardId.CrystronHalqifibrax)
+                && (Bot.HasInMonstersZone(CardId.AquamancerOfTheSanctuary, faceUp: true)
+                    || (Bot.HasInMonstersZone(CardId.BraveToken) && !Bot.HasInMonstersZone(CardId.WanderingGryphonRider))))
+                return true;
+
             if (Bot.HasInMonstersZone(CardId.PredaplantVerteAnaconda, true) || !Bot.HasInExtra(CardId.PredaplantVerteAnaconda))
                 return false;
             if (Bot.MonsterZone.GetMatchingCardsCount(card => (card.HasType(CardType.Effect) || card.IsTuner()) && card.Level < 8) == 1)

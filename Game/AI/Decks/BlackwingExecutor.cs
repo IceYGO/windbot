@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using YGOSharp.OCGWrapper.Enums;
 
@@ -73,7 +73,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.Book, DefaultBookOfMoon);
             AddExecutor(ExecutorType.Activate, CardId.Prison, () => !Util.HasChainedTrap(0) && Enemy.BattlingMonster != null);
             AddExecutor(ExecutorType.Activate, CardId.Whirlwind, () => Card.IsFaceup() && Card.Location == CardLocation.SpellZone ||
-                Bot.Hand.Any(c => c.HasSetcode(0x33)) && !Bot.HasInMonstersZone(CardId.ThunderKing, true, false, true) &&
+                Bot.Hand.Any(c => c.HasSetcode(0x33) && (c.Level <= 4 || Enemy.GetMonsterCount() > 0)) && !Bot.HasInMonstersZone(CardId.ThunderKing, true, false, true) &&
                 !Enemy.HasInMonstersZone(CardId.ThunderKing, true, false, true));
             AddExecutor(ExecutorType.Activate, CardId.Breeze);
             AddExecutor(ExecutorType.SpSummon, CardId.DarkArmed);
@@ -87,8 +87,13 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Summon, CardId.Shura, () => Bot.HasInSpellZone(CardId.Whirlwind) || Enemy.GetFaceupMonsters().Any(c => c.GetDefensePower() < Card.Attack));
             AddExecutor(ExecutorType.Summon, CardId.Blizzard, () => Bot.GetGraveyardMonsters().Any(c => c.HasSetcode(0x33) && c.Level <= 4 && !c.IsTuner()));
             AddExecutor(ExecutorType.Summon, CardId.Shura);
-            AddExecutor(ExecutorType.SpSummon, CardId.Gale);
-            AddExecutor(ExecutorType.SpSummon, CardId.Bora);
+            AddExecutor(ExecutorType.SpSummon, CardId.Gale, () => !Util.IsTurn1OrMain2() ||
+                Bot.GetFaceupMonsters().Any(c => !c.IsTuner() && c.Level >= 3) || Bot.HasInHand(CardId.Bora));
+            AddExecutor(ExecutorType.SpSummon, CardId.Bora, () => !Util.IsTurn1OrMain2() ||
+                Bot.GetFaceupMonsters().Any(c => c.IsTuner() && !c.IsCode(CardId.Vayu)) ||
+                Bot.HasInHand(CardId.Gale) || Bot.GetMonsterCount() == 1 && Bot.HasInHandOrInSpellZone(CardId.Icarus));
+            AddExecutor(ExecutorType.Summon, CardId.Breeze, () => Bot.HasInHand(CardId.Bora) && Bot.HasInExtra(CardId.ArmorMaster));
+            AddExecutor(ExecutorType.Summon, CardId.Blizzard, () => Bot.HasInHand(CardId.Bora) && !Bot.HasInHand(CardId.Gale));
             AddExecutor(ExecutorType.Summon, CardId.Bora, () => Bot.HasInSpellZone(CardId.Whirlwind) || Bot.HasInHand(CardId.Kalut) || Bot.HasInHand(CardId.Gale));
             AddExecutor(ExecutorType.Summon, CardId.ThunderKing, () => !Bot.HasInSpellZone(CardId.Whirlwind));
             AddExecutor(ExecutorType.Summon, CardId.Bora);
@@ -121,15 +126,21 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Activate, CardId.Silverwind, Silverwind);
             AddExecutor(ExecutorType.Activate, CardId.Sirocco, Sirocco);
             AddExecutor(ExecutorType.Summon, CardId.Kalut, () => Bot.HasInSpellZone(CardId.Whirlwind) || Bot.HasInHand(CardId.Bora) || Bot.Hand.Count(c => c.IsCode(CardId.Kalut)) > 1);
-            AddExecutor(ExecutorType.Summon, CardId.Blizzard, () => Bot.HasInHand(CardId.Bora) || Bot.HasInSpellZone(CardId.Whirlwind));
-            AddExecutor(ExecutorType.Summon, CardId.Breeze, () => Bot.HasInHand(CardId.Bora) || Bot.HasInSpellZone(CardId.Whirlwind));
+            AddExecutor(ExecutorType.Summon, CardId.Blizzard, () => Bot.HasInSpellZone(CardId.Whirlwind));
+            AddExecutor(ExecutorType.Summon, CardId.Breeze, () => Bot.HasInSpellZone(CardId.Whirlwind));
             AddExecutor(ExecutorType.Summon, CardId.ThunderKing);
-            AddExecutor(ExecutorType.Summon, CardId.Kalut, () => Bot.GetMonsterCount() == 0 && !Bot.HasInHand(CardId.Gorz));
+            AddExecutor(ExecutorType.Summon, CardId.Kalut, UseLastBlackwing);
             AddExecutor(ExecutorType.MonsterSet, CardId.Vayu);
-            AddExecutor(ExecutorType.MonsterSet, CardId.Blizzard, () => Bot.GetMonsterCount() == 0 && !Bot.HasInHand(CardId.Gorz));
-            AddExecutor(ExecutorType.MonsterSet, CardId.Breeze, () => Bot.GetMonsterCount() == 0 && !Bot.HasInHand(CardId.Gorz));
+            AddExecutor(ExecutorType.MonsterSet, CardId.Blizzard, UseLastBlackwing);
+            AddExecutor(ExecutorType.MonsterSet, CardId.Breeze, UseLastBlackwing);
             AddExecutor(ExecutorType.Repos, DefaultMonsterRepos);
-            AddExecutor(ExecutorType.SpellSet, DefaultLimitedSpellSet);
+            AddExecutor(ExecutorType.SpellSet, () => (Bot.GetFieldCount() > 0 || !Bot.HasInHand(CardId.Gorz) || Card.IsCode(CardId.Dustshoot)) &&
+                DefaultLimitedSpellSet());
+        }
+
+        private bool UseLastBlackwing()
+        {
+            return Bot.GetMonsterCount() == 0 && (Bot.GetSpellCount() > 0 || !Bot.HasInHand(CardId.Gorz) || Bot.HasInHand(CardId.Icarus));
         }
 
         public override IList<ClientCard> OnSelectCard(IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
@@ -139,7 +150,10 @@ namespace WindBot.Game.AI.Decks
                 return base.OnSelectCard(cards, min, max, hint, cancelable);
 
             if (solving.IsActivateCode(CardId.Allure) && hint == HintMsg.Remove)
-                return cards.OrderByDescending(c => Bot.Hand.Count(h => h.CurrentCode == c.CurrentCode) > 1)
+                return cards.OrderBy(c => c.HasSetcode(0x33) && c.Level <= 4 && Bot.GetMonsterCount() == 0 &&
+                        Bot.HasInHandOrInSpellZone(new[] { CardId.Whirlwind, CardId.Icarus }) &&
+                        !Bot.Hand.Any(h => h != c && h.HasSetcode(0x33) && h.Level <= 4))
+                    .ThenByDescending(c => Bot.Hand.Count(h => h.CurrentCode == c.CurrentCode) > 1)
                     .ThenByDescending(c => c.IsCode(CardId.Breeze, CardId.Vayu))
                     .ThenByDescending(c => c.IsCode(CardId.Sirocco) && (Bot.GetMonsterCount() > 0 || Enemy.GetMonsterCount() == 0))
                     .ThenBy(c => c.IsCode(CardId.Gale, CardId.Kalut, CardId.DarkArmed, CardId.Shura)).Take(1).ToList();
@@ -148,7 +162,14 @@ namespace WindBot.Game.AI.Decks
             {
                 // 多张黑旋风在同一连锁依次处理，后续检索要考虑刚拿到的手牌。
                 bool levelFour = Bot.GetFaceupMonsters().Any(c => c.HasSetcode(0x33) && c.Level == 4 && !c.IsTuner());
+                // 上一个黑旋风刚检索的微风，要等整条连锁处理完才能发动特召。
+                bool breezePending = Bot.HasInHand(CardId.Breeze) && Duel.CurrentChainInfo.Skip(Duel.SolvingChainIndex)
+                    .Any(info => info.ActivatePlayer == 0 && info.IsActivateCode(CardId.Whirlwind));
+                bool needsTuner = levelFour && !breezePending && Util.IsTurn1OrMain2() && Bot.HasInExtra(CardId.ArmorMaster) &&
+                    !Bot.HasInHand(CardId.Gale) && !Bot.HasInHandOrInSpellZone(CardId.Icarus) && !Bot.GetFaceupMonsters().Any(c => c.IsTuner());
+                int tuner = cards.Any(c => c.IsCode(CardId.Breeze)) ? CardId.Breeze : CardId.Gale;
                 return cards.OrderByDescending(c => c.IsCode(CardId.Gale) && !Bot.HasInHand(CardId.Gale) && Util.GetBestPower(Enemy) >= 1700)
+                    .ThenByDescending(c => needsTuner && c.IsCode(tuner))
                     .ThenByDescending(c => c.IsCode(CardId.Kalut) && !Bot.HasInHand(CardId.Kalut))
                     .ThenByDescending(c => c.IsCode(CardId.Bora) && !Bot.HasInHand(CardId.Bora))
                     .ThenByDescending(c => c.IsCode(CardId.Breeze) && levelFour && !Bot.HasInHand(CardId.Gale) && !Bot.HasInHand(CardId.Breeze))
@@ -163,8 +184,10 @@ namespace WindBot.Game.AI.Decks
         {
             if (Enemy.GetMonsterCount() == 0 && Enemy.LifePoints <= 1400)
                 AI.SelectCard(CardId.Kalut, CardId.Gale, CardId.Breeze, CardId.Vayu);
+            else if (Bot.HasInExtra(CardId.ArmorMaster))
+                AI.SelectCard(CardId.Breeze, CardId.Gale, CardId.Vayu, CardId.Kalut);
             else
-                AI.SelectCard(CardId.Vayu, CardId.Breeze, CardId.Gale, CardId.Kalut);
+                AI.SelectCard(CardId.Vayu, CardId.Gale, CardId.Kalut);
             AI.SelectPosition(CardPosition.FaceUpAttack);
             return true;
         }
@@ -260,7 +283,11 @@ namespace WindBot.Game.AI.Decks
                 .Where(c => !c.IsShouldNotBeTarget() && !c.IsShouldNotBeSpellTrapTarget() &&
                     (c.IsFacedown() || c.IsMonster() || c.HasType(CardType.Continuous | CardType.Equip | CardType.Field)))
                 .OrderByDescending(c => c.IsFloodgate()).ThenByDescending(c => c.Attack).Take(2).ToList();
-            if (targets.Count != 2 || cost.Attack >= 1700 && !Util.IsChainTarget(cost) && !Util.IsChainTarget(Card) && !Util.IsOneEnemyBetter())
+            if (targets.Count != 2)
+                return false;
+            bool disrupt = Duel.Player == 1 && targets.All(c => c.IsMonster() && c.IsFaceup()) &&
+                (cost.Attack <= 1800 || targets.Any(c => c.IsFloodgate()));
+            if (!disrupt && cost.Attack >= 1700 && !Util.IsChainTarget(cost) && !Util.IsChainTarget(Card) && !Util.IsOneEnemyBetter())
                 return false;
             AI.SelectCard(cost);
             AI.SelectNextCard(targets);
@@ -281,7 +308,8 @@ namespace WindBot.Game.AI.Decks
 
         private bool Allure()
         {
-            if (Bot.Deck.Count <= 2)
+            if (Bot.Deck.Count <= 2 || Bot.Hand.Count(c => c.IsMonster() && c.HasAttribute(CardAttribute.Dark)) == 1 &&
+                Bot.HasInHandOrInSpellZone(new[] { CardId.Whirlwind, CardId.Icarus }) && Bot.Hand.Any(c => c.HasSetcode(0x33) && c.Level <= 4))
                 return false;
             int darkCount = Bot.GetGraveyardMonsters().Count(c => c.HasAttribute(CardAttribute.Dark));
             return Bot.Hand.Any(c => c.HasAttribute(CardAttribute.Dark) && c.IsMonster() &&

@@ -42,8 +42,8 @@ namespace WindBot.Game.AI.Decks
             public const int WhiteAuraBihamut = 89907227;
             public const int BorreloadSavageDragon = 27548199;
             public const int CrystalWingSynchroDragon = 50954680;
+            public const int DracoBerserkerOfTheTenyi = 5041348;
             public const int ScarlightRedDragonArchfiend = 80666118;
-            public const int PSYFramelordOmega = 74586817;
             public const int ScrapDragon = 76774528;
             public const int BlackRoseMoonlightDragon = 33698022;
             public const int ShootingRiserDragon = 68431965;
@@ -65,7 +65,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Repos, CardId.Number41BagooskaTheTerriblyTiredTapir, MonsterRepos);
 
             AddExecutor(ExecutorType.Activate, CardId.CrystalWingSynchroDragon, CrystalWingSynchroDragonEffect);
-            AddExecutor(ExecutorType.Activate, CardId.BorreloadSavageDragon, BorreloadSavageDragonEffect);
+            AddExecutor(ExecutorType.Activate, CardId.BorreloadSavageDragon);
             AddExecutor(ExecutorType.Activate, CardId.ScrapGolem, ScrapGolemEffect);
 
             // empty field
@@ -145,16 +145,16 @@ namespace WindBot.Game.AI.Decks
             // extra monsters
             AddExecutor(ExecutorType.SpSummon, CardId.BorreloadSavageDragon, BorreloadSavageDragonSummon);
 
+            AddExecutor(ExecutorType.SpSummon, CardId.ScarlightRedDragonArchfiend, ScarlightRedDragonArchfiendSummon);
+            AddExecutor(ExecutorType.Activate, CardId.ScarlightRedDragonArchfiend, DefaultScarlightRedDragonArchfiendEffect);
+
             AddExecutor(ExecutorType.SpSummon, CardId.ScrapDragon, ScrapDragonSummon);
             AddExecutor(ExecutorType.Activate, CardId.ScrapDragon, ScrapDragonEffect);
 
             AddExecutor(ExecutorType.SpSummon, CardId.CrystalWingSynchroDragon);
 
-            AddExecutor(ExecutorType.SpSummon, CardId.ScarlightRedDragonArchfiend, DefaultScarlightRedDragonArchfiendSummon);
-            AddExecutor(ExecutorType.Activate, CardId.ScarlightRedDragonArchfiend, DefaultScarlightRedDragonArchfiendEffect);
-
-            AddExecutor(ExecutorType.SpSummon, CardId.PSYFramelordOmega);
-            AddExecutor(ExecutorType.Activate, CardId.PSYFramelordOmega, PSYFramelordOmegaEffect);
+            AddExecutor(ExecutorType.SpSummon, CardId.DracoBerserkerOfTheTenyi);
+            AddExecutor(ExecutorType.Activate, CardId.DracoBerserkerOfTheTenyi, DracoBerserkerOfTheTenyiEffect);
 
             AddExecutor(ExecutorType.SpSummon, CardId.WhiteAuraBihamut);
             AddExecutor(ExecutorType.Activate, CardId.WhiteAuraBihamut);
@@ -225,10 +225,22 @@ namespace WindBot.Game.AI.Decks
 
         public override IList<ClientCard> OnSelectCard(IList<ClientCard> cards, int min, int max, int hint, bool cancelable)
         {
+            ClientCard chain = Duel.GetCurrentChainCard();
+            if (chain != null && chain.Controller == 0 && min == 1 && max == 1 && cards.Count > 0)
+            {
+                if (chain.IsCode(CardId.ScrapDragon) && hint == HintMsg.SpSummon)
+                    return cards.OrderByDescending(c => c.IsCode(CardId.ScrapGolem))
+                        .ThenByDescending(c => c.IsCode(CardId.ScrapRecycler)).Take(1).ToList();
+                if (chain.IsCode(CardId.BlackRoseMoonlightDragon) && hint == HintMsg.ReturnToHand)
+                    return cards.OrderByDescending(c => c.IsFloodgate()).ThenByDescending(c => c.IsExtraCard())
+                        .ThenByDescending(c => c.Attack).Take(1).ToList();
+            }
             // 同调或连接召唤常触发多个效果，避免让赤蔷薇龙、戏法小丑提前消耗另一段连锁的预选。
             ChainInfo solving = Duel.GetCurrentSolvingChainInfo();
             if (min == 1 && max == 1 && cards.Count > 0 && solving != null && solving.ActivatePlayer == 0)
             {
+                if (hint == HintMsg.Equip && solving.IsActivateCode(CardId.BorreloadSavageDragon))
+                    return cards.OrderByDescending(c => c.LinkCount).ThenByDescending(c => c.Attack).Take(1).ToList();
                 if (hint == HintMsg.ToGrave && solving.IsActivateCode(CardId.WhiteRoseDragon))
                     return cards.OrderByDescending(c => c.IsCode(CardId.WorldCarrotweightChampion)).Take(1).ToList();
                 if (hint == HintMsg.SpSummon && solving.IsActivateCode(CardId.CrystronNeedlefiber) &&
@@ -331,6 +343,11 @@ namespace WindBot.Game.AI.Decks
 
         private bool ReinforcementofTheArmyEffect()
         {
+            if ((Bot.HasInHand(CardId.PhotonThrasher) || Bot.HasInMonstersZone(CardId.PhotonThrasher)) && !Bot.HasInHand(L4Tuners) && Bot.HasInDeck(CardId.RaidenHandofTheLightsworn))
+            {
+                AI.SelectCard(CardId.RaidenHandofTheLightsworn);
+                return true;
+            }
             if (Bot.GetMonsterCount() == 0 && PhotonThrasherSummonFirst() && !Bot.HasInHand(CardId.PhotonThrasher))
             {
                 AI.SelectCard(CardId.PhotonThrasher);
@@ -351,14 +368,19 @@ namespace WindBot.Game.AI.Decks
 
         private bool FoolishBurialEffect()
         {
-            if (!Bot.HasInHandOrInMonstersZoneOrInGraveyard(CardId.ScrapRecycler))
-            {
-                AI.SelectCard(CardId.ScrapRecycler);
-                return true;
-            }
-            if (L4NonTunerSummonFirst() && Bot.HasInDeck(CardId.PerformageTrickClown))
+            if (Bot.HasInMonstersZone(CardId.PhotonThrasher) && Bot.HasInHand(CardId.Goblindbergh) &&
+                (Bot.HasInHand(L4Tuners) || Bot.HasInHand(CardId.ChargeofTheLightBrigade)) && !Bot.HasInHand(CardId.MonsterReborn))
+                return false;
+            if (Bot.HasInDeck(CardId.PerformageTrickClown) && Bot.LifePoints > 1000 &&
+                (Bot.HasInMonstersZone(L4Tuners) || Bot.HasInHand(L4Tuners) && !Bot.HasInHand(CardId.ScrapRecycler) && !Bot.HasInMonstersZone(L4NonTuners)))
             {
                 AI.SelectCard(CardId.PerformageTrickClown);
+                return true;
+            }
+            if (!Bot.HasInHandOrInMonstersZoneOrInGraveyard(CardId.ScrapRecycler) &&
+                (Bot.HasInHandOrInSpellZone(CardId.MonsterReborn) || Bot.HasInMonstersZone(CardId.ScrapBeast)))
+            {
+                AI.SelectCard(CardId.ScrapRecycler);
                 return true;
             }
             AI.SelectCard(new[] {
@@ -372,7 +394,8 @@ namespace WindBot.Game.AI.Decks
 
         private bool ScrapRecyclerSummonFirst()
         {
-            return Bot.HasInDeck(CardId.ScrapGolem) && Bot.HasInDeck(CardId.MechaPhantomBeastOLion) && Bot.HasInDeck(CardId.JetSynchron);
+            return Bot.HasInDeck(CardId.ScrapGolem) && (Bot.HasInDeck(CardId.MechaPhantomBeastOLion) ||
+                Bot.GetMonsterCount() > 0 || Bot.HasInDeck(CardId.JetSynchron) && Bot.Hand.Count > 1);
         }
 
         private bool ScrapRecyclerEffect()
@@ -392,13 +415,10 @@ namespace WindBot.Game.AI.Decks
 
         private bool MechaPhantomBeastOLionEffect()
         {
-            if (ActivateDescription == -1)
-            {
-                BeastOLionUsed = true;
-                return true;
-            }
-            // todo: need tuner check
-            return !BeastOLionUsed;
+            if (ActivateDescription == Util.GetStringId(CardId.MechaPhantomBeastOLion, 0))
+                return Bot.GetFaceupMonsters().Any(c => !c.IsTuner());
+            BeastOLionUsed = true;
+            return true;
         }
 
         private void SelectLinkMaterials(params int[] preferred)
@@ -487,7 +507,7 @@ namespace WindBot.Game.AI.Decks
 
         private bool JetSynchronEffect()
         {
-            if (!Bot.HasInMonstersZone(CardId.BlackRoseMoonlightDragon)
+            if (!Bot.HasInMonstersZone(CardId.BlackRoseMoonlightDragon) && !Bot.HasInMonstersZone(CardId.ScrapRecycler)
                 && Bot.MonsterZone.GetMatchingCardsCount(card => card.IsFaceup() && card.Level >= 2 && card.Level <= 5) < 2)
                 return false;
             AI.SelectCard(HandCosts);
@@ -500,7 +520,13 @@ namespace WindBot.Game.AI.Decks
             if (MaskedChameleonUsed)
                 return false;
             int nonTunerCount = Bot.MonsterZone.GetMatchingCardsCount(card => card.IsFaceup() && !card.IsTuner());
-            if (Bot.GetMonsterCount() < 3 || nonTunerCount == 0)
+            // 两只调整无法直接同调，飞狮作连接素材后留下三星衍生物。
+            if (nonTunerCount == 0 && Bot.GetFaceupMonsters().Count >= 2)
+            {
+                SelectLinkMaterials(CardId.MechaPhantomBeastOLion, CardId.JetSynchron, CardId.AngelTrumpeter);
+                return true;
+            }
+            if (Bot.GetMonsterCount() < 3)
                 return false;
             if (nonTunerCount == 1)
             {
@@ -545,6 +571,8 @@ namespace WindBot.Game.AI.Decks
         {
             if (Duel.Player == 0)
                 return true;
+            if (DefaultCheckWhetherNumber41IsActive() && !DefaultOnBecomeTarget())
+                return false;
             if (Bot.HasInExtra(CardId.ShootingRiserDragon) && Bot.MonsterZone.IsExistingMatchingCard(card => card.Level >= 3 && card.Level <= 5 && card.IsFaceup() && !card.IsTuner()))
             {
                 AI.SelectCard(CardId.ShootingRiserDragon);
@@ -680,21 +708,17 @@ namespace WindBot.Game.AI.Decks
             return true;
         }
 
-        private bool BorreloadSavageDragonEffect()
+        private bool ScarlightRedDragonArchfiendSummon()
         {
-            if (ActivateDescription == -1)
-            {
-                AI.SelectCard(new[] { CardId.MekkKnightCrusadiaAstram, CardId.CrystronNeedlefiber, CardId.ScrapWyvern });
-                return true;
-            }
-            else
-            {
-                return true;
-            }
+            return Duel.Player == 0 &&
+                Enemy.GetFaceupMonsters().Any(c => c.IsSpecialSummoned && c.HasType(CardType.Effect) && c.Attack <= Card.Attack) &&
+                DefaultScarlightRedDragonArchfiendSummon();
         }
 
         private bool ScrapDragonSummon()
         {
+            if (Duel.Turn == 1 && Bot.HasInExtra(CardId.DracoBerserkerOfTheTenyi))
+                return false;
             if (Util.GetProblematicEnemyCard(3000) != null)
             {
                 return true;
@@ -746,40 +770,12 @@ namespace WindBot.Game.AI.Decks
             return Duel.LastChainPlayer != 0;
         }
 
-        private bool PSYFramelordOmegaEffect()
+        private bool DracoBerserkerOfTheTenyiEffect()
         {
-            if (Card.Location == CardLocation.Grave)
-            {
-                // todo
-                return false;
-            }
-            if (Duel.Player == 0)
-            {
-                return DefaultOnBecomeTarget();
-            }
-            if (Duel.Player == 1)
-            {
-                if (Duel.Phase == DuelPhase.Standby)
-                {
-                    if (Bot.HasInBanished(CardId.JetSynchron) && !Bot.HasInGraveyard(CardId.JetSynchron))
-                    {
-                        AI.SelectCard(CardId.JetSynchron);
-                        return true;
-                    }
-                    if (Bot.HasInBanished(CardId.CrystronNeedlefiber))
-                    {
-                        AI.SelectCard(CardId.CrystronNeedlefiber);
-                        return true;
-                    }
-                }
-                else
-                {
-                    if (Enemy.MonsterZone.GetMatchingCards(card => card.IsAttack()).Sum(card => card.Attack) >= Bot.LifePoints)
-                        return false;
-                    return true;// DefaultOnBecomeTarget() || Util.IsOneEnemyBetterThanValue(2800, true);
-                }
-            }
-            return false;
+            ClientCard source = Duel.GetCurrentChainCard();
+            return source != null && Duel.LastChainPlayer == 1 && !DefaultCheckWhetherCardIsNegated(Card) &&
+                (source.Location == CardLocation.MonsterZone || source.Location == CardLocation.Hand ||
+                 source.IsExtraCard() || source.Attack >= 2000);
         }
 
         private bool CoralDragonEffect()
@@ -804,7 +800,9 @@ namespace WindBot.Game.AI.Decks
 
         private bool ShootingRiserDragonEffect()
         {
-            if (ActivateDescription == -1 || (ActivateDescription == Util.GetStringId(CardId.ShootingRiserDragon, 0)))
+            if (DefaultCheckWhetherCardIsNegated(Card) || Card.IsDefense() && DefaultCheckWhetherNumber41IsActive())
+                return false;
+            if (ActivateDescription == -1 || ActivateDescription == Util.GetStringId(CardId.ShootingRiserDragon, 0))
             {
                 int targetLevel = 8;
 
@@ -812,7 +810,10 @@ namespace WindBot.Game.AI.Decks
                 {
                     AI.SelectCard(CardId.MechaPhantomBeastOLion);
                 }
-                else if (Bot.MonsterZone.IsExistingMatchingCard(card => card.Level == targetLevel - 4 && card.IsFaceup() && !card.IsTuner()))
+                // 赤蔷薇在同一连锁拉白蔷薇时，四星非调整还没有进入怪兽区。
+                else if ((Bot.MonsterZone.IsExistingMatchingCard(card => card.Level == targetLevel - 4 && card.IsFaceup() && !card.IsTuner()) ||
+                    Duel.CurrentChainInfo.Any(info => info.ActivatePlayer == 0 && info.IsActivateCode(CardId.RedRoseDragon))) &&
+                    Bot.HasInDeck(CardId.ScrapRecycler, CardId.RedRoseDragon))
                 {
                     AI.SelectCard(new[] {
                         CardId.ScrapRecycler,
@@ -835,7 +836,7 @@ namespace WindBot.Game.AI.Decks
                 }
                 else
                 {
-                    FoolishBurialEffect();
+                    return false;
                 }
                 return true;
             }
@@ -844,8 +845,11 @@ namespace WindBot.Game.AI.Decks
                 if (Duel.LastChainPlayer == 0)
                     return false;
                 AI.SelectCard(new[] {
+                    CardId.CrystalWingSynchroDragon,
+                    CardId.BorreloadSavageDragon,
                     CardId.BlackRoseMoonlightDragon,
-                    CardId.PSYFramelordOmega,
+                    CardId.DracoBerserkerOfTheTenyi,
+                    CardId.ScarlightRedDragonArchfiend,
                     CardId.ScrapDragon,
                 });
                 return true;

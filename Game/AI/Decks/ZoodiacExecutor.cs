@@ -1,5 +1,6 @@
 ﻿using YGOSharp.OCGWrapper.Enums;
 using System.Collections.Generic;
+using System.Linq;
 using WindBot;
 using WindBot.Game;
 using WindBot.Game.AI;
@@ -70,11 +71,10 @@ namespace WindBot.Game.AI.Decks
 
             AddExecutor(ExecutorType.SpSummon, CardId.PhotonThrasher, PhotonThrasherSummon);
 
-            AddExecutor(ExecutorType.SpSummon, CardId.Number39Utopia, DefaultNumberS39UtopiaTheLightningSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.NumberS39UtopiatheLightning);
             AddExecutor(ExecutorType.Activate, CardId.NumberS39UtopiatheLightning, DefaultNumberS39UtopiaTheLightningEffect);
 
-            AddExecutor(ExecutorType.Activate, CardId.InvokedMechaba, DefaultTrap);
+            AddExecutor(ExecutorType.Activate, CardId.InvokedMechaba, InvokedMechabaEffect);
 
             AddExecutor(ExecutorType.Activate, RatpierMaterialEffect);
 
@@ -88,6 +88,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.SpSummon, CardId.Broadbull, BroadbullSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.Drident, DridentSummon);
 
+            AddExecutor(ExecutorType.Summon, CardId.AleisterTheInvoker, AleisterTheInvokerSummonFirst);
             AddExecutor(ExecutorType.Summon, CardId.Ratpier);
             AddExecutor(ExecutorType.Activate, CardId.Ratpier, RatpierEffect);
             AddExecutor(ExecutorType.Summon, CardId.Thoroughblade);
@@ -95,6 +96,7 @@ namespace WindBot.Game.AI.Decks
             AddExecutor(ExecutorType.Summon, CardId.AleisterTheInvoker);
             AddExecutor(ExecutorType.Activate, CardId.AleisterTheInvoker, AleisterTheInvokerEffect);
 
+            AddExecutor(ExecutorType.SpSummon, CardId.Number39Utopia, Number39UtopiaSummon);
             AddExecutor(ExecutorType.SpSummon, CardId.DaigustoEmeral, DaigustoEmeralSummon);
 
             AddExecutor(ExecutorType.SpSummon, CardId.Broadbull, BroadbullXYZSummon);
@@ -134,11 +136,21 @@ namespace WindBot.Game.AI.Decks
             return base.OnPreBattleBetween(attacker, defender);
         }
 
+        private bool InvokedMechabaEffect()
+        {
+            return Duel.LastChainPlayer == 1 && !Card.IsDisabled();
+        }
+
         private bool PhotonThrasherSummon()
         {
             return Bot.HasInHand(CardId.AleisterTheInvoker)
                 && !Bot.HasInHand(CardId.Ratpier)
                 && !Bot.HasInHand(CardId.Thoroughblade);
+        }
+
+        private bool AleisterTheInvokerSummonFirst()
+        {
+            return Bot.HasInMonstersZone(CardId.Drident) && Bot.HasInDeck(CardId.Invocation);
         }
 
         private bool AleisterTheInvokerEffect()
@@ -160,83 +172,28 @@ namespace WindBot.Game.AI.Decks
         {
             if (Card.Location == CardLocation.Grave)
                 return true;
-            IList<ClientCard> materials0 = Bot.Graveyard;
-            IList<ClientCard> materials1 = Enemy.Graveyard;
-            IList<ClientCard> mats = new List<ClientCard>();
-            ClientCard aleister = GetAleisterInGrave();
-            if (aleister != null)
+            // 优先利用双方墓地，保留有素材的龙枪及尚能展开的下级。
+            List<ClientCard> pool = Enemy.GetGraveyardMonsters().Concat(Bot.GetGraveyardMonsters())
+                .Concat(Bot.GetFaceupMonsters().Where(c => !c.IsExtraCard() || c.IsCode(CardId.Broadbull) && !c.HasXyzMaterial()))
+                .Concat(Bot.Hand.Where(c => c.IsMonster())).ToList();
+            ClientCard aleister = pool.FirstOrDefault(c => c.CurrentCode == CardId.AleisterTheInvoker);
+            if (aleister == null)
+                return false;
+            ClientCard material = pool.FirstOrDefault(c => c != aleister && c.HasAttribute(CardAttribute.Light) && Bot.HasInExtra(CardId.InvokedMechaba));
+            int fusion = CardId.InvokedMechaba;
+            if (material == null)
             {
-                mats.Add(aleister);
+                if (Util.IsTurn1OrMain2() && Bot.HasInMonstersZone(CardId.InvokedMagellanica))
+                    return false;
+                material = pool.FirstOrDefault(c => c != aleister && c.HasAttribute(CardAttribute.Earth));
+                if (material == null || !Bot.HasInExtra(CardId.InvokedMagellanica))
+                    return false;
+                fusion = CardId.InvokedMagellanica;
             }
-            ClientCard mat = null;
-            foreach (ClientCard card in materials0)
-            {
-                if (card.HasAttribute(CardAttribute.Light))
-                {
-                    mat = card;
-                    break;
-                }
-            }
-            foreach (ClientCard card in materials1)
-            {
-                if (card.HasAttribute(CardAttribute.Light))
-                {
-                    mat = card;
-                    break;
-                }
-            }
-            if (mat != null)
-            {
-                mats.Add(mat);
-                AI.SelectCard(CardId.InvokedMechaba);
-                AI.SelectMaterials(mats);
-                AI.SelectPosition(CardPosition.FaceUpAttack);
-                return true;
-            }
-            foreach (ClientCard card in materials0)
-            {
-                if (card.HasAttribute(CardAttribute.Earth))
-                {
-                    mat = card;
-                    break;
-                }
-            }
-            foreach (ClientCard card in materials1)
-            {
-                if (card.HasAttribute(CardAttribute.Earth))
-                {
-                    mat = card;
-                    break;
-                }
-            }
-            if (mat != null)
-            {
-                mats.Add(mat);
-                AI.SelectCard(CardId.InvokedMagellanica);
-                AI.SelectMaterials(mats);
-                AI.SelectPosition(CardPosition.FaceUpAttack);
-                return true;
-            }
-            return false;
-        }
-
-        private ClientCard GetAleisterInGrave()
-        {
-            foreach (ClientCard card in Enemy.Graveyard)
-            {
-                if (card.IsCode(CardId.AleisterTheInvoker))
-                {
-                    return card;
-                }
-            }
-            foreach (ClientCard card in Bot.Graveyard)
-            {
-                if (card.IsCode(CardId.AleisterTheInvoker))
-                {
-                    return card;
-                }
-            }
-            return null;
+            AI.SelectCard(fusion);
+            AI.SelectMaterials(new[] { aleister, material });
+            AI.SelectPosition(CardPosition.FaceUpAttack);
+            return true;
         }
 
         private bool ChakanineSummon()
@@ -324,11 +281,12 @@ namespace WindBot.Game.AI.Decks
 
         private bool TigermortarEffect()
         {
-            //if (Card.HasXyzMaterial(CardId.Ratpier) || !Bot.HasInGraveyard(CardId.Ratpier))
-            //    return false;
-            AI.SelectCard(CardId.Chakanine);
+            AI.SelectCard(CardId.Chakanine, CardId.Broadbull, CardId.Ratpier, CardId.Thoroughblade, CardId.Whiptail);
             AI.SelectNextCard(CardId.Tigermortar);
-            AI.SelectThirdCard(CardId.Ratpier, CardId.Whiptail, CardId.Thoroughblade);
+            if (Bot.HasInDeck(CardId.Ratpier) || Bot.HasInHand(CardId.Ratpier))
+                AI.SelectThirdCard(CardId.Ratpier, CardId.Whiptail, CardId.Thoroughblade, CardId.Chakanine, CardId.Broadbull);
+            else
+                AI.SelectThirdCard(CardId.Whiptail, CardId.Thoroughblade, CardId.Ratpier, CardId.Chakanine, CardId.Broadbull);
             return true;
         }
 
@@ -358,9 +316,9 @@ namespace WindBot.Game.AI.Decks
                 BroadbullSpsummoned = true;
                 return true;
             }
-            if (Bot.HasInMonstersZone(CardId.Thoroughblade) && !BroadbullSpsummoned)
+            if ((Bot.HasInMonstersZone(CardId.Thoroughblade) || Bot.HasInMonstersZone(CardId.Whiptail)) && !BroadbullSpsummoned)
             {
-                AI.SelectMaterials(CardId.Thoroughblade);
+                AI.SelectMaterials(new[] { CardId.Thoroughblade, CardId.Whiptail });
                 AI.SelectYesNo(true);
                 AI.SelectPosition(CardPosition.FaceUpDefence);
                 BroadbullSpsummoned = true;
@@ -372,16 +330,19 @@ namespace WindBot.Game.AI.Decks
         private bool BroadbullEffect()
         {
             AI.SelectCard(
+                CardId.AleisterTheInvoker,
+                CardId.PhotonThrasher,
                 CardId.Tigermortar,
                 CardId.Chakanine,
                 CardId.Drident,
-                CardId.AleisterTheInvoker,
-                CardId.PhotonThrasher
+                CardId.Ratpier,
+                CardId.Thoroughblade,
+                CardId.Whiptail
                 );
             if (Bot.HasInHand(CardId.Whiptail) && !Bot.HasInHand(CardId.Ratpier))
-                AI.SelectNextCard(CardId.Ratpier);
+                AI.SelectNextCard(CardId.Ratpier, CardId.Thoroughblade, CardId.Whiptail);
             else
-                AI.SelectNextCard(CardId.Whiptail);
+                AI.SelectNextCard(CardId.Whiptail, CardId.Ratpier, CardId.Thoroughblade);
             return true;
         }
 
@@ -423,37 +384,19 @@ namespace WindBot.Game.AI.Decks
 
         private bool WhiptailEffect()
         {
-            if (Duel.Phase == DuelPhase.Main1 || Duel.Phase == DuelPhase.Main2)
+            if (DefaultCheckWhetherCardIsNegated(Card))
                 return false;
-            if (DefaultCheckWhetherCardIsNegated(Card)) return false;
-            ClientCard target = null;
-            List<ClientCard> monsters = Bot.GetMonsters();
-            foreach (ClientCard monster in monsters)
-            {
-                if (monster.IsFaceup() && monster.IsCode(CardId.Drident) && !monster.HasXyzMaterial())
-                {
-                    target = monster;
-                    break;
-                }
-            }
-            /*if (target == null)
-            {
-                foreach (ClientCard monster in monsters)
-                {
-                    if (monster.IsFaceup() && monster.Type == (int)CardType.Xyz && !monster.IsCode(CardId.DaigustoEmeral) && !monster.HasXyzMaterial())
-                    {
-                        target = monster;
-                        break;
-                    }
-                }
-            }*/
-            if (target == null)
-            {
-                AI.SelectCard(new[]
-                    {
-                        CardId.Drident
-                    });
-            }
+            ClientCard target = Bot.GetFaceupMonsters().FirstOrDefault(c => c.IsCode(CardId.Drident) && !c.HasXyzMaterial());
+            if (target == null && Bot.BattlingMonster != null && Bot.BattlingMonster.HasSetcode(0xf1) && Bot.BattlingMonster.HasType(CardType.Xyz))
+                target = Bot.BattlingMonster;
+            if (target == null && Card.Location == CardLocation.MonsterZone && (Card.IsDisabled() || Util.IsTurn1OrMain2()))
+                target = Bot.GetFaceupMonsters().FirstOrDefault(c => c.IsCode(CardId.Drident));
+            if (target == null && (Util.IsChainTarget(Card) || Duel.Phase == DuelPhase.BattleStart && Duel.Player == 0))
+                target = Bot.GetFaceupMonsters().FirstOrDefault(c => c.HasType(CardType.Xyz) && c.HasSetcode(0xf1) && c.IsAttack());
+            if (target == null || Card.Location == CardLocation.MonsterZone && Card.IsAttack() && Duel.Player == 0 && !Util.IsTurn1OrMain2() &&
+                !Card.Attacked && !Util.IsOneEnemyBetter() && !Util.IsChainTarget(Card))
+                return false;
+            AI.SelectCard(target);
             return true;
         }
 
@@ -462,16 +405,19 @@ namespace WindBot.Game.AI.Decks
             AI.SelectCard(
                 CardId.ZoodiacCombo,
                 CardId.Thoroughblade,
-                CardId.ZoodiacBarrage
+                CardId.ZoodiacBarrage,
+                CardId.Whiptail,
+                CardId.Ratpier
                 );
             return true;
         }
 
         private bool DridentEffect()
         {
-            if (Duel.LastChainPlayer == 0)
+            if (Duel.LastChainPlayer == 0 || Card.IsDisabled())
                 return false;
-            ClientCard target = Util.GetBestEnemyCard(true, true);
+            ClientCard target = Util.GetBestEnemyMonster(Enemy.GetFaceupMonsters().Where(c => !c.IsShouldNotBeMonsterTarget()), true, true)
+                ?? Util.GetBestEnemySpell(true, true);
             if (target == null)
                 return false;
             AI.SelectCard(
@@ -486,27 +432,26 @@ namespace WindBot.Game.AI.Decks
             return true;
         }
 
+        private bool Number39UtopiaSummon()
+        {
+            return !Util.IsTurn1OrMain2() &&
+                Bot.HasInExtra(CardId.NumberS39UtopiatheLightning) && Util.IsOneEnemyBetterThanValue(2400, false);
+        }
+
         private bool DaigustoEmeralSummon()
         {
-            AI.SelectMaterials(new[]
-                {
-                    CardId.PhotonThrasher,
-                    CardId.AleisterTheInvoker
-                });
-            return Bot.GetGraveyardMonsters().Count >= 3;
+            if (Bot.GetGraveyardMonsters().Count < 3)
+                return false;
+            AI.SelectMaterials(new[] { CardId.PhotonThrasher, CardId.AleisterTheInvoker, CardId.Ratpier, CardId.Thoroughblade, CardId.Whiptail });
+            return true;
         }
 
         private bool DaigustoEmeralEffect()
         {
-            AI.SelectCard(
-                CardId.Ratpier,
-                CardId.AleisterTheInvoker,
-                CardId.Whiptail
-                );
-            AI.SelectNextCard(
-                CardId.Ratpier,
-                CardId.DaigustoEmeral
-                );
+            // 让作为翠玉素材的召唤师进入墓地，供召唤魔术除外并回收。
+            AI.SelectCard(CardId.AleisterTheInvoker, CardId.PhotonThrasher, CardId.Ratpier, CardId.Thoroughblade, CardId.Whiptail);
+            AI.SelectNextCard(Bot.GetGraveyardMonsters().OrderByDescending(c => c.IsCode(CardId.Ratpier))
+                .ThenByDescending(c => c.IsExtraCard()).ThenBy(c => c.IsCode(CardId.AleisterTheInvoker)).ToList());
             return true;
         }
 
@@ -516,11 +461,11 @@ namespace WindBot.Game.AI.Decks
                || Bot.HasInSpellZone(CardId.ZoodiacBarrage)
                || Bot.HasInHand(CardId.Ratpier))
             {
-                AI.SelectCard(CardId.Whiptail);
+                AI.SelectCard(CardId.Whiptail, CardId.Thoroughblade, CardId.Ratpier);
             }
             else
             {
-                AI.SelectCard(CardId.Ratpier);
+                AI.SelectCard(CardId.Ratpier, CardId.Thoroughblade, CardId.Whiptail);
             }
             AI.SelectYesNo(true);
             return true;
@@ -528,11 +473,15 @@ namespace WindBot.Game.AI.Decks
 
         private bool ZoodiacBarrageEffect()
         {
-            foreach (ClientCard spell in Bot.GetSpells())
+            if (Card.Location == CardLocation.Grave)
             {
-                if (spell.IsCode(CardId.ZoodiacBarrage) && !Card.Equals(spell))
-                    return false;
+                AI.SelectCard(CardId.Drident, CardId.Broadbull, CardId.Tigermortar);
+                return true;
             }
+            if (Card.Location != CardLocation.SpellZone || Card.IsFacedown())
+                return !Bot.HasInSpellZone(CardId.ZoodiacBarrage, true);
+            if (Bot.GetMonsterCountWithoutExtraMonster() == 5)
+                return false;
             AI.SelectCard(
                 CardId.FireFormationTenki,
                 CardId.MagicalMeltdown,
@@ -553,7 +502,7 @@ namespace WindBot.Game.AI.Decks
                 return false;
             if (Card.Location != CardLocation.Grave)
             {
-                AI.SelectCard(CardId.Drident);
+                AI.SelectCard(CardId.Drident, CardId.Broadbull, CardId.Tigermortar, CardId.Chakanine);
                 AI.SelectNextCard(
                     CardId.Whiptail,
                     CardId.Ratpier,
