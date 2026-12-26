@@ -2,9 +2,20 @@
 
 ## Current (latest)
 
+ - New decks: CatSynchro, DragonRuler, GoodStuff506, Inzektor, LSixSamurai, RitualArt506, Zombie506
+ - Update the DebrisPlant, Level8, TimeThief, ZexalWeapons, and Zoodiac AIs and deck lists
+ - Move Level8, TimeThief, and ZexalWeapons from Level 2 to Level 3 in BotWrapper
+ - Improve the Blackwing, Brave, Monarch506, SixSamurai506, and TGGadget AIs
+ - Raise the bot's per-turn activation limit for Card of Safe Return from 9 to 27
+ - Improve Albaz fusion material selection to preserve a discard for Lubellion the Searing Dragon
+ - Treat alternate artworks as the same card ID and distinguish card IDs from current and original card names with `ClientCard.Id`, `CurrentCode`, and `OriginalCodeRule`
+ - Fall back to the database when the current card type is unavailable and add `ClientCard.HasOriginalType`
+ - Save compressed JSONL duel logs by default with `Debug=True` and add [LogViewer](LogViewer/README.md) to review duels and trace AI decisions
+ - Add `DebugLogSave` to filter saved logs and `DebugLogCache` to let server clients save selected duels on demand by `logid`
+ - Breaking: `/runbot` ignores the `debug` parameter. Set `Debug=True` when starting the server to enable logging
  - New deck: Amazoness
  - Support Base64-encoded custom deck lists via `DeckCode` or the `/runbot` parameter `deckcode`. `DeckCode` takes precedence over `DeckFile`
- - Add `Seed` for repeatable bot decisions
+ - Add `Seed` for repeatable bot decisions and use `RandomNumberGenerator` for automatic seeding
  - Go first by default unless the deck AI chooses otherwise.
  - Add `GoFirst=True` or `/runbot` parameter `gofirst=true` to override the choice of the deck AI
  - Prioritize fallback card selections by selection hint, controller, and card location
@@ -56,7 +67,6 @@
  - Improve RadiantTyphoon's Gallant Thief tribute and Synchro material selection
  - Fix BlueEyes Synchro material selection when mandatory materials are present
  - Refresh the bot level assignments
- - Rebalance TimeThief for Level 2
  - Fix `ActivateDescription` propagation
  - Reduce unnecessary combos under Maxx "C" and Mulcharmy based on the summon location
  - Refactor SkyStriker
