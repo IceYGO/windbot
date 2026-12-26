@@ -3090,7 +3090,7 @@ namespace WindBot.Game.AI.Decks
                             {
                                 ClientCard material = materialList[0];
                                 albazFlag |= material.HasType(CardType.Ritual | CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link);
-                                albazFlag |= material.IsFloodgate() || material.IsOneForXyz() || Util.GetWorstBotMonster().GetDefensePower() < material.Attack;
+                                albazFlag |= material.IsFloodgate() || material.IsOneForXyz() || material.IsOneForSynchro() || Util.GetWorstBotMonster().GetDefensePower() < material.Attack;
                             }
                             return albazFlag;
                         }
@@ -4931,7 +4931,7 @@ namespace WindBot.Game.AI.Decks
                     {
                         ClientCard material = materialList[0];
                         albazFlag |= material.HasType(CardType.Ritual | CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link);
-                        albazFlag |= material.IsFloodgate() || material.IsOneForXyz() || Util.GetWorstBotMonster().GetDefensePower() < material.Attack;
+                        albazFlag |= material.IsFloodgate() || material.IsOneForXyz() || material.IsOneForSynchro() || Util.GetWorstBotMonster().GetDefensePower() < material.Attack;
                         albazFlag |= Duel.Player == 1 && Duel.Phase == DuelPhase.End && Duel.LastChainPlayer == -1;
                     }
 
@@ -5529,7 +5529,7 @@ namespace WindBot.Game.AI.Decks
                     {
                         ClientCard material = materialList[0];
                         checkFlag |= material.HasType(CardType.Ritual | CardType.Fusion | CardType.Synchro | CardType.Xyz | CardType.Link);
-                        checkFlag |= material.IsFloodgate() || material.IsOneForXyz() || Util.GetWorstBotMonster()?.GetDefensePower() < material.Attack;
+                        checkFlag |= material.IsFloodgate() || material.IsOneForXyz() || material.IsOneForSynchro() || Util.GetWorstBotMonster()?.GetDefensePower() < material.Attack;
                         checkFlag |= Duel.Player == 1 && Duel.Phase == DuelPhase.End && Duel.LastChainPlayer == -1;
                     }
                 }
