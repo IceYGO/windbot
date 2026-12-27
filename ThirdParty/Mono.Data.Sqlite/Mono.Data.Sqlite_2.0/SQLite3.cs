@@ -238,6 +238,46 @@ namespace Mono.Data.Sqlite
       return 0; // We reset OK, no schema changes
     }
 
+    internal override void Deserialize(System.IO.Stream source, int length)
+    {
+      const uint SQLITE_DESERIALIZE_FREEONCLOSE = 1;
+      const uint SQLITE_DESERIALIZE_READONLY = 4;
+      // SQLite recommends 20 bytes of padding for reads past the end of malformed images.
+      long capacity = (long)length + 20;
+      IntPtr data = UnsafeNativeMethods.sqlite3_malloc64((ulong)capacity);
+      if (data == IntPtr.Zero) throw new OutOfMemoryException();
+
+      try
+      {
+        byte[] buffer = new byte[Math.Min(length, 65536)];
+        int offset = 0;
+        while (offset < length)
+        {
+          int count = source.Read(buffer, 0, Math.Min(buffer.Length, length - offset));
+          if (count == 0) throw new System.IO.EndOfStreamException();
+          Marshal.Copy(buffer, 0, IntPtr.Add(data, offset), count);
+          offset += count;
+        }
+
+        // A standalone image cannot use a WAL. Only change the private copy.
+        if (length >= 20 && Marshal.ReadByte(data, 18) == 2)
+        {
+          Marshal.WriteByte(data, 18, 1);
+          Marshal.WriteByte(data, 19, 1);
+        }
+
+        int rc = UnsafeNativeMethods.sqlite3_deserialize(_sql, IntPtr.Zero, data, length, capacity,
+          SQLITE_DESERIALIZE_FREEONCLOSE | SQLITE_DESERIALIZE_READONLY);
+        // FREEONCLOSE transfers ownership even when SQLite returns an error.
+        data = IntPtr.Zero;
+        if (rc != 0) throw new SqliteException(rc, SQLiteLastError());
+      }
+      finally
+      {
+        if (data != IntPtr.Zero) UnsafeNativeMethods.sqlite3_free(data);
+      }
+    }
+
     internal override string SQLiteLastError()
     {
       return SQLiteBase.SQLiteLastError(_sql);

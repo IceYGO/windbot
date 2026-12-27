@@ -765,7 +765,13 @@ namespace Mono.Data.Sqlite
 #else
     [DllImport(SQLITE_DLL)]
 #endif
-    internal static extern int sqlite3_free (IntPtr ptr);
+    internal static extern void sqlite3_free (IntPtr ptr);
+
+    [DllImport(SQLITE_DLL, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern IntPtr sqlite3_malloc64(ulong size);
+
+    [DllImport(SQLITE_DLL, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int sqlite3_deserialize(IntPtr db, IntPtr schema, IntPtr data, long size, long capacity, uint flags);
 
 #if !PLATFORM_COMPACTFRAMEWORK
     [DllImport(SQLITE_DLL, CallingConvention = CallingConvention.Cdecl)]

@@ -809,6 +809,29 @@ namespace Mono.Data.Sqlite
     }
 
     /// <summary>
+    /// Opens a read-only in-memory database from a standalone SQLite image.
+    /// Reads exactly length bytes from the current position and leaves the stream open.
+    /// </summary>
+    public static SqliteConnection Deserialize(Stream source, int length)
+    {
+      if (source == null) throw new ArgumentNullException("source");
+      if (length <= 0) throw new ArgumentOutOfRangeException("length");
+
+      SqliteConnection connection = new SqliteConnection("Data Source=:memory:;Pooling=False");
+      try
+      {
+        connection.Open();
+        connection._sql.Deserialize(source, length);
+        return connection;
+      }
+      catch
+      {
+        connection.Dispose();
+        throw;
+      }
+    }
+
+    /// <summary>
     /// Opens the connection using the parameters found in the <see cref="ConnectionString">ConnectionString</see>
     /// </summary>
     public override void Open()

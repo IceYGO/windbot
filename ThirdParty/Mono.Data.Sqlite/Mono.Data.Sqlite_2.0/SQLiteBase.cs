@@ -43,6 +43,7 @@ namespace Mono.Data.Sqlite
     /// <param name="maxPoolSize">The maximum size of the pool for the given filename</param>
     /// <param name="usePool">If true, the connection can be pulled from the connection pool</param>
     internal abstract void Open(string strFilename, SQLiteOpenFlagsEnum flags, int maxPoolSize, bool usePool);
+    internal abstract void Deserialize(System.IO.Stream source, int length);
     /// <summary>
     /// Closes the currently-open database.
     /// </summary>
